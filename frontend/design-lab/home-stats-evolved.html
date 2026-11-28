@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>首页顶部 · 进化方案 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-surface-subtle: #fbfbfc;
+        --color-surface-hover: #fdfdfe;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-soft: #edf3ff;
+        --color-primary-softer: #f6f9ff;
+        --color-success: #1b6e43;
+        --color-danger: #b42318;
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --text-sm: 14px;
+        --text-sm-leading: 22px;
+        --text-base: 16px;
+        --text-base-leading: 28px;
+        --text-lg: 18px;
+        --text-lg-leading: 28px;
+        --text-xl: 22px;
+        --text-xl-leading: 32px;
+        --text-2xl: 28px;
+        --text-2xl-leading: 36px;
+        --text-3xl: 34px;
+        --text-3xl-leading: 42px;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-7: 32px;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+        --radius-frame: 10px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 20px;
+        -webkit-font-smoothing: antialiased;
+      }
+      button { font-family: inherit; }
+      :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+      .lab-bar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--color-surface);
+        border-bottom: 1px solid var(--color-border);
+      }
+      .lab-bar__inner { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
+      .lab-bar__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding: 12px 0;
+      }
+      .lab-wordmark {
+        color: var(--color-text-3);
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+      }
+      .lab-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .seg {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+      }
+      .seg__btn {
+        min-height: 32px;
+        padding: 0 12px;
+        border: 0;
+        border-left: 1px solid var(--color-border);
+        background: transparent;
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .seg__btn:first-child { border-left: 0; }
+      .seg__btn.is-active { background: var(--color-primary-soft); color: var(--color-primary); }
+      .replay-btn {
+        min-height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .lab-main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 64px; }
+      .stage {
+        width: 1180px;
+        max-width: 100%;
+        margin: 0 auto;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-frame);
+        background: var(--color-surface);
+        container: stage / inline-size;
+        transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .stage[data-width="mobile"] { width: 390px; }
+      .view { display: none; }
+      .view.is-active { display: block; }
+
+      .rationale {
+        margin-top: 16px;
+        padding: 20px 24px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .rationale h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+      .rationale__lead { margin: 6px 0 0; color: var(--color-text-2); font-size: 14px; line-height: 22px; }
+      .rationale__note { margin: 4px 0 0; color: var(--color-text-3); font-size: 12px; line-height: 20px; }
+      .rationale__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 16px; }
+      .rationale__col h3 { margin: 0 0 6px; color: var(--color-text-3); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.08em; }
+      .rationale__col ul { margin: 0; padding: 0 0 0 16px; color: var(--color-text-2); font-size: 14px; line-height: 22px; }
+      .rationale__col li + li { margin-top: 4px; }
+
+      .num { display: inline-block; font-variant-numeric: tabular-nums; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease;
+      }
+      .btn:hover { border-color: var(--color-text-3); color: var(--color-text-1); }
+      .refresh__icon { transform-origin: 50% 50%; transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+      .dot { display: inline-block; width: 4px; height: 4px; border-radius: 50%; flex: 0 0 auto; }
+      .dot--ok { background: var(--color-success); }
+      .dot--bad { background: var(--color-danger); }
+      .dot--idle { background: var(--color-text-3); }
+
+      .mock { padding: 32px; }
+
+      /* current */
+      .current .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 20px; }
+      .current .page-head h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--text-2xl-leading); font-weight: 650; letter-spacing: -0.012em; }
+      .current .page-head p { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; line-height: 24px; }
+      .current .status-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+      .current .status-strip__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label arrow" "value arrow"; align-items: center; gap: 1px 8px; min-width: 0; padding: 16px 20px; color: inherit; text-decoration: none; transition: background-color 0.15s ease; }
+      .current .status-strip__item + .status-strip__item { border-left: 1px solid var(--color-border); }
+      .current .status-strip__item:hover { background: var(--color-surface-hover); }
+      .current .status-strip__label { grid-area: label; color: var(--color-text-3); font-size: 14px; line-height: 20px; font-weight: 500; }
+      .current .status-strip__value { grid-area: value; color: var(--color-text-1); font-family: var(--font-mono); font-size: 18px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .current .status-strip__unit { margin-left: 2px; color: var(--color-text-3); font-family: var(--font-sans); font-size: 14px; font-weight: 400; }
+      .current .status-strip__arrow { grid-area: arrow; width: 15px; height: 15px; color: var(--color-text-3); transition: transform 0.15s ease; }
+      .current .status-strip__item:hover .status-strip__arrow { transform: translateX(2px); }
+      .current .stat-line { margin-top: 12px; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+      .current .stat-line__items { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+      .current .stat-line__item { min-width: 0; padding: 11px 20px 12px; }
+      .current .stat-line__item + .stat-line__item { border-left: 1px solid var(--color-border); }
+      .current .stat-line dt { color: var(--color-text-3); font-size: 14px; line-height: 20px; }
+      .current .stat-line dd { margin: 3px 0 0; color: var(--color-text-1); font-family: var(--font-mono); font-size: 22px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .current .kpi-meta { display: flex; justify-content: flex-end; margin: 12px 0 0; color: var(--color-text-3); font-size: 14px; line-height: 20px; }
+      .current .kpi-meta time { font-family: var(--font-mono); }
+
+      /* evolved */
+      .evo {
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .evo__meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 24px 0;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+        letter-spacing: 0.08em;
+      }
+      .evo__meta time { font-family: var(--font-mono); letter-spacing: 0; }
+      .evo__head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 6px 24px 18px;
+        flex-wrap: wrap;
+      }
+      .evo h1 { margin: 0; color: var(--color-text-1); font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: -0.02em; }
+      .evo .sub { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; line-height: 24px; }
+      .evo__rule { position: relative; height: 1px; margin: 0 24px; background: var(--color-border); }
+      .evo__rule i {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 120px;
+        height: 1px;
+        background: var(--color-primary);
+        transform-origin: left center;
+      }
+      .evolved.is-playing .evo__rule i { animation: ruleDraw 0.32s ease-out both; }
+      @keyframes ruleDraw { from { transform: scaleX(0); } }
+      .evo__status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--color-border); }
+      .evo__status a {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "label chevron" "value chevron";
+        gap: 2px 8px;
+        padding: 14px 24px;
+        color: inherit;
+        text-decoration: none;
+      }
+      .evo__status a + a { border-left: 1px solid var(--color-border); }
+      .evo__status a::after {
+        content: "";
+        position: absolute;
+        right: 24px;
+        bottom: 0;
+        left: 24px;
+        height: 1px;
+        background: var(--color-primary);
+        transform: scaleX(0);
+        transform-origin: left center;
+        transition: transform 0.16s ease;
+      }
+      .evo__status a:hover::after { transform: scaleX(1); }
+      .evo__label {
+        display: flex;
+        grid-area: label;
+        align-items: center;
+        gap: 8px;
+        color: var(--color-text-3);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+      }
+      .evo__value {
+        grid-area: value;
+        color: var(--color-text-1);
+        font-family: var(--font-mono);
+        font-size: 18px;
+        line-height: 24px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .evo__value small { margin-left: 2px; color: var(--color-text-3); font-family: var(--font-sans); font-size: 14px; font-weight: 400; }
+      .evo__status .icon { grid-area: chevron; align-self: center; width: 15px; height: 15px; color: var(--color-text-3); transition: transform 0.15s ease; }
+      .evo__status a:hover .icon { transform: translateX(2px); }
+      .evo__stats { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; }
+      .evo__stat {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 136px;
+        padding: 18px 24px 20px;
+      }
+      .evo__stat + .evo__stat { border-left: 1px solid var(--color-border); }
+      .evo__stat--hero { background: var(--color-primary-softer); }
+      .evo__stat-label { color: var(--color-text-3); font-size: 14px; line-height: 20px; font-weight: 500; }
+      .evo__stat-value {
+        display: flex;
+        align-items: flex-end;
+        min-height: 56px;
+        margin-top: 8px;
+        color: var(--color-text-1);
+        font-family: var(--font-mono);
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      .evo__stat--hero .evo__stat-value { min-height: 64px; font-size: 44px; line-height: 52px; }
+      .evo__stat-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+      .evo__pulse-label { color: var(--color-text-3); font-size: 12px; line-height: 18px; white-space: nowrap; }
+      .evo__pulse-label b { color: var(--color-primary); font-family: var(--font-mono); font-size: 13px; }
+      .evo__hero-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 8px; }
+      .evo__pulse {
+        display: flex;
+        align-items: flex-end;
+        gap: 4px;
+        width: 88px;
+        height: 40px;
+        padding-bottom: 2px;
+        border-bottom: 1px solid var(--color-border);
+      }
+      .evo__pulse i {
+        flex: 1;
+        height: var(--h);
+        min-height: 2px;
+        border-radius: 2px 2px 0 0;
+        background: rgba(22, 93, 255, 0.28);
+        transform-origin: bottom center;
+      }
+      .evo__pulse i.is-today { background: var(--color-primary); }
+      .evolved.is-playing .evo__pulse i { animation: barGrow 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+      .evolved.is-playing .evo__pulse i:nth-child(2) { animation-delay: 30ms; }
+      .evolved.is-playing .evo__pulse i:nth-child(3) { animation-delay: 60ms; }
+      .evolved.is-playing .evo__pulse i:nth-child(4) { animation-delay: 90ms; }
+      .evolved.is-playing .evo__pulse i:nth-child(5) { animation-delay: 120ms; }
+      .evolved.is-playing .evo__pulse i:nth-child(6) { animation-delay: 150ms; }
+      .evolved.is-playing .evo__pulse i:nth-child(7) { animation-delay: 180ms; }
+      @keyframes barGrow { from { transform: scaleY(0); } }
+      .evo__ratio { color: var(--color-text-3); font-family: var(--font-mono); font-size: 12px; line-height: 18px; }
+      .evo__mastery { position: absolute; right: 0; bottom: 0; left: 0; height: 1px; background: var(--color-border); }
+      .evo__mastery i { display: block; height: 1px; background: var(--color-primary); transform-origin: left center; }
+      .evolved.is-playing .evo__mastery i { animation: masteryGrow 0.32s ease-out both; }
+      @keyframes masteryGrow { from { transform: scaleX(0); } }
+      .evo__foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 24px;
+        border-top: 1px solid var(--color-border);
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .evo__next { color: var(--color-text-2); text-decoration: none; }
+      .evo__next:hover { color: var(--color-primary); }
+      .evo__more { color: var(--color-primary); text-decoration: none; white-space: nowrap; }
+      .evo__next span { margin-left: 2px; }
+      .evolved.is-playing .evo__stat { animation: rise 0.16s ease-out both; }
+      .evolved.is-playing .evo__stat:nth-child(2) { animation-delay: 40ms; }
+      .evolved.is-playing .evo__stat:nth-child(3) { animation-delay: 80ms; }
+      .evolved.is-playing .evo__stat:nth-child(4) { animation-delay: 120ms; }
+      @keyframes rise { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+      .evolved.is-playing .evo__status .dot { animation: dotPulse 0.32s ease-in-out both; }
+      .evolved.is-playing .evo__status a:nth-child(2) .dot { animation-delay: 80ms; }
+      .evolved.is-playing .evo__status a:nth-child(3) .dot { animation-delay: 160ms; }
+      @keyframes dotPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+      @container stage (max-width: 767px) {
+        .mock { padding: 20px 16px; }
+        .current .page-head h1 { font-size: 24px; line-height: 32px; }
+        .current .page-head p { font-size: 14px; line-height: 22px; }
+        .current .status-strip__item { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "value"; gap: 0; padding: 12px 8px; }
+        .current .status-strip__arrow { display: none; }
+        .current .stat-line__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .current .stat-line__item { padding: 10px 20px 11px; }
+        .current .stat-line__item:nth-child(odd) { border-left: 0; }
+        .current .stat-line__item:nth-child(even) { border-left: 1px solid var(--color-border); }
+        .current .stat-line__item:nth-child(n + 3) { border-top: 1px solid var(--color-border); }
+
+        .evo__meta { flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 16px 0; font-size: 11px; }
+        .evo__head { padding: 4px 16px 16px; gap: 12px; }
+        .evo h1 { font-size: 28px; line-height: 36px; }
+        .evo .sub { font-size: 14px; line-height: 22px; }
+        .evo__rule { margin: 0 16px; }
+        .evo__rule i { width: 80px; }
+        .evo__status a { padding: 12px 10px; }
+        .evo__label { gap: 6px; font-size: 14px; }
+        .evo__status .icon { display: none; }
+        .evo__status a::after { right: 10px; left: 10px; }
+        .evo__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .evo__stat { min-height: 108px; padding: 14px 10px 16px; }
+        .evo__stat--hero { grid-column: 1 / -1; min-height: 128px; padding: 16px; border-bottom: 1px solid var(--color-border); }
+        .evo__stat + .evo__stat { border-left: 1px solid var(--color-border); }
+        .evo__stat--hero + .evo__stat { border-left: 0; }
+        .evo__stat-label { font-size: 14px; }
+        .evo__stat-value { font-size: 24px; line-height: 32px; }
+        .evo__stat--hero .evo__stat-value { font-size: 40px; line-height: 48px; }
+        .evo__hero-main { gap: 12px; }
+        .evo__pulse { width: 80px; height: 36px; }
+        .evo__foot { flex-wrap: wrap; gap: 4px 12px; padding: 10px 16px; }
+        .evo__next { flex: 1 1 100%; }
+        .evo__more { margin-left: auto; }
+      }
+
+      @media (max-width: 767px) {
+        .rationale__grid { grid-template-columns: 1fr; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.001ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+        <path d="M20 5v6h-6" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m9 6 6 6-6 6" />
+      </symbol>
+    </svg>
+
+    <header class="lab-bar">
+      <div class="lab-bar__inner">
+        <div class="lab-bar__top">
+          <span class="lab-wordmark">BABABOI · HEADER EVOLUTION</span>
+          <div class="lab-controls">
+            <div class="seg" role="group" aria-label="对比版本">
+              <button class="seg__btn is-active" type="button" data-view="current" aria-pressed="true">当前版本</button>
+              <button class="seg__btn" type="button" data-view="evolved" aria-pressed="false">进化方案</button>
+            </div>
+            <div class="seg" role="group" aria-label="预览宽度">
+              <button class="seg__btn is-active" type="button" data-width="desktop" aria-pressed="true">桌面 1180</button>
+              <button class="seg__btn" type="button" data-width="mobile" aria-pressed="false">手机 390</button>
+            </div>
+            <button class="replay-btn" type="button" id="replay">重播动效</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="lab-main">
+      <div class="stage" data-width="desktop" id="stage">      <section class="view view-current is-active" data-view-panel="current">
+        <div class="mock current">
+          <header class="page-head">
+            <div>
+              <h1>学习首页</h1>
+              <p>11月28日 星期六 · 继续你的错题闭环。</p>
+            </div>
+            <button class="btn refresh" type="button">
+              <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+              刷新
+            </button>
+          </header>
+          <section class="status-strip" aria-label="学习状态">
+            <a class="status-strip__item" href="#" data-noop>
+              <span class="status-strip__label">进行中任务</span>
+              <span class="status-strip__value"><span class="num" data-count="0">0</span><span class="status-strip__unit">个</span></span>
+              <svg class="status-strip__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </a>
+            <a class="status-strip__item" href="#" data-noop>
+              <span class="status-strip__label">失败任务</span>
+              <span class="status-strip__value"><span class="num" data-count="0">0</span><span class="status-strip__unit">个</span></span>
+              <svg class="status-strip__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </a>
+            <a class="status-strip__item" href="#" data-noop>
+              <span class="status-strip__label">未完成草稿</span>
+              <span class="status-strip__value">无</span>
+              <svg class="status-strip__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </a>
+          </section>
+          <section class="stat-line" aria-label="学习数据概览">
+            <dl class="stat-line__items">
+              <div class="stat-line__item"><dt>错题总数</dt><dd>12</dd></div>
+              <div class="stat-line__item"><dt>练习次数</dt><dd>24</dd></div>
+              <div class="stat-line__item"><dt>正确率</dt><dd>67%</dd></div>
+              <div class="stat-line__item"><dt>已掌握</dt><dd>3</dd></div>
+            </dl>
+          </section>
+          <p class="kpi-meta">统计更新于 <time>11-28 16:03</time></p>
+        </div>
+      </section>
+
+      <section class="view view-evolved" data-view-panel="evolved" hidden>
+        <div class="mock evolved">
+          <div class="evo">
+            <div class="evo__meta">
+              <span>学习脉搏 · 11月28日 星期六</span>
+              <span>上次练习 15:03 · 更新于 <time>16:03</time></span>
+            </div>
+            <div class="evo__head">
+              <div>
+                <h1>学习首页</h1>
+                <p class="sub">继续你的错题闭环。</p>
+              </div>
+              <button class="btn refresh" type="button">
+                <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+                刷新
+              </button>
+            </div>
+            <div class="evo__rule"><i></i></div>
+            <div class="evo__status">
+              <a href="#" data-noop>
+                <span class="evo__label"><i class="dot dot--ok"></i>进行中任务</span>
+                <span class="evo__value">0<small>个</small></span>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </a>
+              <a href="#" data-noop>
+                <span class="evo__label"><i class="dot dot--bad"></i>失败任务</span>
+                <span class="evo__value">0<small>个</small></span>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </a>
+              <a href="#" data-noop>
+                <span class="evo__label"><i class="dot dot--idle"></i>未完成草稿</span>
+                <span class="evo__value">无</span>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </a>
+            </div>
+            <div class="evo__stats">
+              <div class="evo__stat evo__stat--hero">
+                <div class="evo__stat-top">
+                  <span class="evo__stat-label">错题总数</span>
+                  <span class="evo__pulse-label">近 7 天练习 <b>12</b> 次</span>
+                </div>
+                <div class="evo__hero-main">
+                  <span class="evo__stat-value"><span class="num" data-count="12">12</span></span>
+                  <div class="evo__pulse" role="img" aria-label="近 7 天练习：2、1、3、0、4、2、0 次">
+                    <i style="--h: 50%"></i>
+                    <i style="--h: 25%"></i>
+                    <i style="--h: 75%"></i>
+                    <i style="--h: 4%"></i>
+                    <i style="--h: 100%"></i>
+                    <i style="--h: 50%"></i>
+                    <i class="is-today" style="--h: 4%"></i>
+                  </div>
+                </div>
+              </div>
+              <div class="evo__stat"><span class="evo__stat-label">练习次数</span><span class="evo__stat-value"><span class="num" data-count="24">24</span></span></div>
+              <div class="evo__stat"><span class="evo__stat-label">正确率</span><span class="evo__stat-value"><span class="num" data-count="67" data-suffix="%">67%</span></span></div>
+              <div class="evo__stat">
+                <div class="evo__stat-top">
+                  <span class="evo__stat-label">已掌握</span>
+                  <span class="evo__ratio">3 / 12</span>
+                </div>
+                <span class="evo__stat-value"><span class="num" data-count="3">3</span></span>
+                <div class="evo__mastery" aria-hidden="true"><i style="width: 25%"></i></div>
+              </div>
+            </div>
+            <div class="evo__foot">
+              <a class="evo__next" href="#" data-noop>下一步：先复习「单调性」的 8 道错题 <span aria-hidden="true">→</span></a>
+              <a class="evo__more" href="#" data-noop>查看统计 <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+        </div>
+      </section></div>
+
+      <section class="rationale" aria-label="设计说明">
+        <h2>为什么是这一版</h2>
+        <p class="rationale__lead">不是换一套皮肤，而是把同一套纸面语言用得更准：一个焦点、一条蓝色脉搏、一套严格的基线。</p>
+        <p class="rationale__note">脉搏柱、掌握进度、下一步入口与上次练习时间的位置，分别对应 stats.recent_trend、mastery、weak_points、practice-records；本页数字为示例，落地直接取接口。</p>
+        <div class="rationale__grid">
+          <div class="rationale__col">
+            <h3>演化点</h3>
+            <ul>
+              <li>两段等权重的条，收成一块「学习脉搏」面板。</li>
+              <li>错题总数成为唯一主指标：44px，其余 28px。</li>
+              <li>一条 120px 蓝色脉搏线 + 近 7 天练习条。</li>
+              <li>状态从「三格卡片」变成一条可悬停的状态轨。</li>
+              <li>新增：3 / 12 掌握进度、下一步复习入口、上次练习时间。</li>
+            </ul>
+          </div>
+          <div class="rationale__col">
+            <h3>没有改变</h3>
+            <ul>
+              <li>冷灰底、白纸、1px 细线、8px 圆角。</li>
+              <li>系统字体；14px UI 下限。</li>
+              <li>单一 Arco 蓝；没有新增色板。</li>
+              <li>无阴影、无玻璃、无大面积渐变。</li>
+            </ul>
+          </div>
+          <div class="rationale__col">
+            <h3>动效原则</h3>
+            <ul>
+              <li>蓝线从左绘出，数字计数，脉搏柱生长。</li>
+              <li>状态点单次呼吸，hover 才出现蓝色下划线。</li>
+              <li>160–320ms，ease-out，没有弹跳。</li>
+              <li>减少动态时全部直接呈现。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      window.__labErrors = [];
+      window.addEventListener("error", function (event) {
+        window.__labErrors.push(String(event.message || event.error || "unknown"));
+      });
+
+      (function () {
+        "use strict";
+
+        var REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var stage = document.getElementById("stage");
+        var viewButtons = Array.prototype.slice.call(document.querySelectorAll("[data-view]"));
+        var panels = Array.prototype.slice.call(document.querySelectorAll("[data-view-panel]"));
+        var activeView = "current";
+        var rafs = [];
+
+        function clearRafs() {
+          rafs.forEach(function (id) { cancelAnimationFrame(id); });
+          rafs = [];
+        }
+
+        function setFinals(root) {
+          root.querySelectorAll("[data-count]").forEach(function (el) {
+            el.textContent = el.dataset.count + (el.dataset.suffix || "");
+          });
+        }
+
+        function runCounts(root) {
+          root.querySelectorAll("[data-count]").forEach(function (el, index) {
+            var target = Number(el.dataset.count);
+            var suffix = el.dataset.suffix || "";
+            var start = performance.now() + index * 30;
+            var duration = 320;
+
+            el.textContent = "0" + suffix;
+
+            function tick(now) {
+              var progress = Math.min(1, Math.max(0, (now - start) / duration));
+              var eased = 1 - Math.pow(1 - progress, 3);
+              el.textContent = Math.round(target * eased) + suffix;
+              if (progress < 1) {
+                rafs.push(requestAnimationFrame(tick));
+              } else {
+                el.textContent = target + suffix;
+              }
+            }
+
+            rafs.push(requestAnimationFrame(tick));
+          });
+        }
+
+        function playEvolved() {
+          clearRafs();
+          var mock = document.querySelector(".view-evolved .mock.evolved");
+          if (!mock) return;
+
+          mock.classList.remove("is-playing");
+          void mock.offsetWidth;
+
+          if (REDUCE) {
+            setFinals(mock);
+            return;
+          }
+
+          mock.classList.add("is-playing");
+          runCounts(mock);
+        }
+
+        function activateView(view, shouldPlay) {
+          activeView = view;
+
+          viewButtons.forEach(function (button) {
+            var on = button.dataset.view === view;
+            button.classList.toggle("is-active", on);
+            button.setAttribute("aria-pressed", String(on));
+          });
+
+          panels.forEach(function (panel) {
+            var on = panel.dataset.viewPanel === view;
+            panel.hidden = !on;
+            panel.classList.toggle("is-active", on);
+          });
+
+          history.replaceState(null, "", "#" + view);
+
+          if (view === "current") {
+            clearRafs();
+            var mock = document.querySelector(".view-evolved .mock.evolved");
+            if (mock) mock.classList.remove("is-playing");
+            return;
+          }
+
+          if (shouldPlay !== false) playEvolved();
+        }
+
+        function spinRefresh(button) {
+          var icon = button.querySelector(".refresh__icon");
+          if (!icon) return;
+          var degree = (Number(icon.dataset.deg || 0) + 180) % 720;
+          icon.dataset.deg = String(degree);
+          icon.style.transform = "rotate(" + degree + "deg)";
+        }
+
+        var hash = (location.hash || "").replace("#", "");
+        var initial = hash === "evolved" ? "evolved" : "current";
+        activateView(initial, false);
+        if (initial === "evolved") {
+          window.setTimeout(playEvolved, 30);
+        }
+
+        viewButtons.forEach(function (button) {
+          button.addEventListener("click", function () {
+            activateView(button.dataset.view, true);
+          });
+        });
+
+        document.querySelectorAll("[data-width]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            stage.dataset.width = button.dataset.width;
+            document.querySelectorAll("[data-width]").forEach(function (other) {
+              var on = other === button;
+              other.classList.toggle("is-active", on);
+              other.setAttribute("aria-pressed", String(on));
+            });
+          });
+        });
+
+        document.getElementById("replay").addEventListener("click", function () {
+          if (activeView === "evolved") {
+            playEvolved();
+          } else {
+            activateView("evolved", true);
+          }
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.key === "1") {
+            activateView("current", false);
+            return;
+          }
+          if (event.key === "2") {
+            activateView("evolved", true);
+            return;
+          }
+          if (event.key === "r" || event.key === "R") {
+            playEvolved();
+            if (activeView !== "evolved") activateView("evolved", true);
+          }
+        });
+
+        document.addEventListener("click", function (event) {
+          var refresh = event.target.closest(".refresh");
+          if (refresh) {
+            spinRefresh(refresh);
+            return;
+          }
+          var noop = event.target.closest("[data-noop]");
+          if (noop) event.preventDefault();
+        });
+      })();
+    </script>
+  </body>
+</html>

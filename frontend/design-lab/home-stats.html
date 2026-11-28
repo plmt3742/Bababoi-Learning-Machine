@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>首页顶部 · 5 版结构大改 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-surface-subtle: #fbfbfc;
+        --color-surface-hover: #fdfdfe;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-soft: #edf3ff;
+        --color-success: #1b6e43;
+        --color-danger: #b42318;
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --text-sm: 14px;
+        --text-sm-leading: 22px;
+        --text-base: 16px;
+        --text-base-leading: 28px;
+        --text-lg: 18px;
+        --text-lg-leading: 28px;
+        --text-xl: 22px;
+        --text-xl-leading: 32px;
+        --text-2xl: 28px;
+        --text-2xl-leading: 36px;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-7: 32px;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+        --radius-frame: 10px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 20px;
+        -webkit-font-smoothing: antialiased;
+      }
+      button { font-family: inherit; }
+      :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+      .lab-bar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--color-surface);
+        border-bottom: 1px solid var(--color-border);
+      }
+      .lab-bar__inner { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
+      .lab-bar__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding: 12px 0 8px;
+      }
+      .lab-wordmark {
+        color: var(--color-text-3);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+      }
+      .lab-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .seg {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+      }
+      .seg__btn {
+        min-height: 32px;
+        padding: 0 10px;
+        border: 0;
+        border-left: 1px solid var(--color-border);
+        background: transparent;
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .seg__btn:first-child { border-left: 0; }
+      .seg__btn:hover { color: var(--color-text-1); }
+      .seg__btn.is-active { background: var(--color-primary-soft); color: var(--color-primary); }
+      .replay-btn {
+        min-height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .replay-btn:hover { border-color: var(--color-text-3); color: var(--color-text-1); }
+      .lab-tabs { display: flex; gap: 2px; overflow-x: auto; margin-bottom: -1px; scrollbar-width: thin; }
+      .lab-tab {
+        flex: 0 0 auto;
+        min-height: 38px;
+        padding: 0 10px;
+        border: 0;
+        border-bottom: 1px solid transparent;
+        background: transparent;
+        color: var(--color-text-3);
+        font-size: 14px;
+        line-height: 20px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .lab-tab:hover { color: var(--color-text-1); }
+      .lab-tab.is-active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+      .lab-main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 64px; }
+      .stage {
+        width: 1180px;
+        max-width: 100%;
+        margin: 0 auto;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-frame);
+        background: var(--color-surface);
+        container: stage / inline-size;
+        transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .stage[data-width="mobile"] { width: 390px; }
+      .variant { display: none; }
+      .variant.is-active { display: block; }
+
+      .concept, .constraints {
+        margin-top: 16px;
+        padding: 16px 20px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .concept__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .concept__title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+      .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+      .chip {
+        padding: 2px 8px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .concept__motion { margin: 8px 0 0; color: var(--color-text-2); font-size: 14px; line-height: 22px; }
+      .concept__fit { margin: 4px 0 0; color: var(--color-text-3); font-size: 14px; line-height: 22px; }
+      .constraints h2 { margin: 0 0 8px; color: var(--color-text-2); font-size: 14px; line-height: 20px; font-weight: 600; }
+      .constraints ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+      .constraints li { display: flex; align-items: center; color: var(--color-text-2); font-size: 14px; line-height: 20px; }
+      .constraints li + li::before { content: ""; width: 1px; height: 12px; margin: 0 12px; background: var(--color-border); }
+
+      .mock {
+        padding: 32px;
+        color: var(--color-text-1);
+        font-size: var(--text-base);
+        line-height: var(--text-base-leading);
+      }
+      .shell { display: block; }
+      .hero {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+      }
+      .section-title {
+        margin: 0;
+        color: var(--color-text-1);
+        font-size: var(--text-2xl);
+        line-height: var(--text-2xl-leading);
+        font-weight: 650;
+        letter-spacing: -0.012em;
+      }
+      .section-sub { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; line-height: 24px; }
+      .hero__kicker {
+        display: none;
+        margin-bottom: 6px;
+        color: var(--color-text-3);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 40px;
+        padding: 0 16px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-md);
+        background: transparent;
+        color: var(--color-text-2);
+        font-family: inherit;
+        font-size: 15px;
+        line-height: 1;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      }
+      .btn--outline { border-color: var(--color-border-strong); background: var(--color-surface); }
+      .btn--outline:hover { border-color: var(--color-text-3); color: var(--color-text-1); }
+      .icon { width: 17px; height: 17px; }
+      .icon--chevron { width: 15px; height: 15px; color: var(--color-text-3); }
+      .refresh__icon { transform-origin: 50% 50%; transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+      .num { display: inline-block; }
+      .status-dot { width: 4px; height: 4px; margin-right: 6px; border-radius: 50%; flex: 0 0 auto; background: var(--color-text-3); }
+      .status-dot--success { background: var(--color-success); }
+      .status-dot--danger { background: var(--color-danger); }
+      .cell { min-width: 0; }
+      .cell__label { display: flex; align-items: center; color: var(--color-text-3); font-size: 14px; line-height: 20px; font-weight: 500; }
+      .cell__value {
+        display: block;
+        margin-top: 2px;
+        color: var(--color-text-1);
+        font-family: var(--font-mono);
+        font-size: 18px;
+        line-height: 24px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .cell__value--lg { font-size: 22px; line-height: 32px; }
+      .cell__unit { margin-left: 2px; color: var(--color-text-3); font-family: var(--font-sans); font-size: 14px; font-weight: 400; }
+      .cell__chevron { transition: transform 0.15s ease; }
+      .cell--meta { margin: 0; color: var(--color-text-3); font-size: 14px; line-height: 20px; text-align: right; }
+      .cell--meta time { font-family: var(--font-mono); }
+
+      /* 00 原版对照 */
+      .v00 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 20px; }
+      .v00 .page-head h1 { margin: 0; font-size: var(--text-2xl); line-height: var(--text-2xl-leading); font-weight: 650; letter-spacing: -0.012em; }
+      .v00 .page-head p { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; line-height: 24px; }
+      .v00 .status-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+      .v00 .status-strip__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label arrow" "value arrow"; align-items: center; gap: 1px 8px; min-width: 0; padding: 16px 20px; color: inherit; text-decoration: none; transition: background-color 0.15s ease; }
+      .v00 .status-strip__item + .status-strip__item { border-left: 1px solid var(--color-border); }
+      .v00 .status-strip__item:hover { background: var(--color-surface-hover); }
+      .v00 .status-strip__label { grid-area: label; color: var(--color-text-3); font-size: 14px; line-height: 20px; font-weight: 500; }
+      .v00 .status-strip__value { grid-area: value; color: var(--color-text-1); font-family: var(--font-mono); font-size: 18px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .v00 .status-strip__unit { margin-left: 2px; color: var(--color-text-3); font-family: var(--font-sans); font-size: 14px; font-weight: 400; }
+      .v00 .status-strip__arrow { grid-area: arrow; width: 15px; height: 15px; color: var(--color-text-3); transition: transform 0.15s ease; }
+      .v00 .status-strip__item:hover .status-strip__arrow { transform: translateX(2px); }
+      .v00 .stat-line { margin-top: 12px; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+      .v00 .stat-line__items { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+      .v00 .stat-line__item { min-width: 0; padding: 11px 20px 12px; }
+      .v00 .stat-line__item + .stat-line__item { border-left: 1px solid var(--color-border); }
+      .v00 .stat-line dt { color: var(--color-text-3); font-size: 14px; line-height: 20px; }
+      .v00 .stat-line dd { margin: 3px 0 0; color: var(--color-text-1); font-family: var(--font-mono); font-size: 22px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .v00 .kpi-meta { display: flex; justify-content: flex-end; margin: 12px 0 0; color: var(--color-text-3); font-size: 14px; line-height: 20px; }
+      .v00 .kpi-meta time { font-family: var(--font-mono); }
+      @keyframes rise {
+        from { opacity: 0; transform: translateY(2px); }
+        to { opacity: 1; transform: none; }
+      }
+
+      /* 01 单张控制台 */
+      .v01 .shell {
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .v01 .hero { padding: 24px 24px 20px; border-bottom: 1px solid var(--color-border); }
+      .v01 .grid {
+        display: grid;
+        grid-template-columns: 0.85fr 0.85fr 0.85fr 1.1fr 1.1fr 1.1fr 1.1fr;
+        gap: 1px;
+        background: var(--color-border);
+      }
+      .v01 .group { display: contents; }
+      .v01 .cell { padding: 14px 16px; background: var(--color-surface); }
+      .v01 .cell--status {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "label chevron" "value chevron";
+        gap: 1px 8px;
+        color: inherit;
+        text-decoration: none;
+      }
+      .v01 .cell--status .cell__label { grid-area: label; }
+      .v01 .cell--status .cell__value { grid-area: value; margin: 0; }
+      .v01 .cell__chevron { grid-area: chevron; align-self: center; }
+      .v01 .cell--meta { grid-column: 1 / -1; padding: 10px 24px; }
+      .v01 .mock.is-playing .hero,
+      .v01 .mock.is-playing .cell { animation: rise 0.16s ease-out both; }
+
+      /* 02 主次分栏 */
+      .v02 .mock {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: 24px;
+        align-items: start;
+      }
+      .v02 .shell { display: contents; }
+      .v02 .hero { grid-column: 1; }
+      .v02 .grid { display: contents; }
+      .v02 .group--status { display: block; grid-column: 1; border-top: 1px solid var(--color-border); }
+      .v02 .group--kpi {
+        display: grid;
+        grid-column: 2;
+        grid-row: 1 / span 3;
+        align-self: stretch;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1px;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-border);
+      }
+      .v02 .cell--status {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 15px;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--color-border);
+        color: inherit;
+        text-decoration: none;
+      }
+      .v02 .cell--status .cell__value { margin: 0; }
+      .v02 .cell--status:hover .cell__chevron { transform: translateX(2px); }
+      .v02 .cell--kpi {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 16px;
+        background: var(--color-surface);
+      }
+      .v02 .cell--meta { grid-column: 1; }
+      .v02 .mock.is-playing .hero,
+      .v02 .mock.is-playing .group--status,
+      .v02 .mock.is-playing .group--kpi,
+      .v02 .mock.is-playing .cell--meta { animation: rise 0.16s ease-out both; }
+
+      /* 03 通栏账簿 */
+      .v03 .hero { margin-bottom: 24px; }
+      .v03 .grid {
+        display: grid;
+        grid-template-columns: 0.8fr 0.8fr 0.8fr 1.1fr 1.1fr 1.1fr 1.1fr;
+        gap: 1px;
+        border-top: 1px solid var(--color-border);
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-border);
+      }
+      .v03 .group { display: contents; }
+      .v03 .cell { padding: 16px 18px; background: var(--color-surface); }
+      .v03 .cell--status { display: flex; flex-direction: column; gap: 2px; color: inherit; text-decoration: none; }
+      .v03 .cell--status .cell__value { margin: 0; }
+      .v03 .cell--status .cell__chevron { display: none; }
+      .v03 .cell--kpi .cell__value--lg { font-size: 28px; line-height: 36px; }
+      .v03 .cell--meta { grid-column: 1 / -1; padding: 10px 0; }
+      .v03 .mock.is-playing .hero,
+      .v03 .mock.is-playing .cell { animation: rise 0.16s ease-out both; }
+
+      /* 04 卡片矩阵 */
+      .v04 .hero { margin-bottom: 16px; }
+      .v04 .grid { display: block; }
+      .v04 .group--status { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+      .v04 .cell--status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        color: inherit;
+        text-decoration: none;
+      }
+      .v04 .cell--status .cell__label { white-space: nowrap; }
+      .v04 .cell--status .cell__value { margin: 0; font-size: 16px; line-height: 22px; }
+      .v04 .cell--status .cell__chevron { display: none; }
+      .v04 .group--kpi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .v04 .cell--kpi {
+        padding: 20px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        transition: border-color 0.15s ease, transform 0.15s ease;
+      }
+      .v04 .cell--kpi:hover { border-color: var(--color-border-strong); transform: translateY(-1px); }
+      .v04 .cell--meta { margin-top: 16px; }
+      .v04 .mock.is-playing .hero,
+      .v04 .mock.is-playing .group--status,
+      .v04 .mock.is-playing .cell--kpi,
+      .v04 .mock.is-playing .cell--meta { animation: rise 0.16s ease-out both; }
+
+      /* 05 报头页 */
+      .v05 .hero { padding-bottom: 16px; border-bottom: 1px solid var(--color-border); }
+      .v05 .hero__kicker { display: block; }
+      .v05 .grid { display: block; }
+      .v05 .group--status { display: flex; border-bottom: 1px solid var(--color-border); }
+      .v05 .cell--status {
+        flex: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 8px;
+        padding: 14px 0;
+        color: inherit;
+        text-decoration: none;
+      }
+      .v05 .cell--status + .cell--status { border-left: 1px solid var(--color-border); padding-left: 20px; }
+      .v05 .cell--status .cell__chevron { display: none; }
+      .v05 .cell--status .cell__value { margin: 0; }
+      .v05 .group--kpi { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--color-border); }
+      .v05 .cell--kpi { padding: 16px 0; }
+      .v05 .cell--kpi + .cell--kpi { border-left: 1px solid var(--color-border); padding-left: 20px; }
+      .v05 .cell--kpi .cell__value--lg { font-size: 28px; line-height: 36px; }
+      .v05 .cell--meta { padding-top: 10px; }
+      .v05 .mock.is-playing .hero,
+      .v05 .mock.is-playing .cell--status,
+      .v05 .mock.is-playing .cell--kpi,
+      .v05 .mock.is-playing .cell--meta { animation: rise 0.16s ease-out both; }
+
+      @container stage (max-width: 767px) {
+        .mock { padding: 20px 16px; }
+        .section-title { font-size: 24px; line-height: 32px; }
+        .section-sub { font-size: 14px; line-height: 22px; }
+        .hero__actions { width: 100%; }
+
+        .v00 .status-strip__item {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "label" "value";
+          gap: 0;
+          padding: 12px 8px;
+        }
+        .v00 .status-strip__arrow { display: none; }
+        .v00 .stat-line__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .v00 .stat-line__item { padding: 10px 20px 11px; }
+        .v00 .stat-line__item:nth-child(odd) { border-left: 0; }
+        .v00 .stat-line__item:nth-child(even) { border-left: 1px solid var(--color-border); }
+        .v00 .stat-line__item:nth-child(n + 3) { border-top: 1px solid var(--color-border); }
+
+        .v01 .hero { padding: 16px; }
+        .v01 .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+        .v01 .cell { padding: 12px 10px; }
+        .v01 .cell--status { grid-column: span 2; }
+        .v01 .cell--kpi { grid-column: span 3; }
+        .v01 .cell--meta { grid-column: 1 / -1; padding: 10px 16px; }
+        .v01 .cell__chevron { display: none; }
+        .v01 .status-dot { display: none; }
+
+        .v02 .mock { display: block; }
+        .v02 .group--status { margin-top: 16px; }
+        .v02 .group--kpi { margin-top: 16px; }
+        .v02 .cell--meta { margin-top: 16px; }
+
+        .v03 .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+        .v03 .cell { padding: 12px 10px; }
+        .v03 .cell--status { grid-column: span 2; }
+        .v03 .cell--kpi { grid-column: span 3; }
+        .v03 .cell--meta { grid-column: 1 / -1; }
+        .v03 .cell--kpi .cell__value--lg { font-size: 24px; line-height: 32px; }
+
+        .v04 .group--kpi { gap: 8px; }
+        .v04 .cell--kpi { padding: 16px; }
+        .v04 .cell--status { padding: 6px 8px; }
+
+        .v05 .group--status { display: block; }
+        .v05 .group--status .cell--status + .cell--status { border-left: 0; padding-left: 0; }
+        .v05 .cell--status { border-bottom: 1px solid var(--color-border); padding: 10px 0; }
+        .v05 .group--status .cell--status:last-child { border-bottom: 0; }
+        .v05 .group--kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .v05 .cell--kpi { padding: 12px 0; }
+        .v05 .cell--kpi:nth-child(odd) { border-left: 0; padding-left: 0; }
+        .v05 .cell--kpi:nth-child(even) { border-left: 1px solid var(--color-border); padding-left: 12px; }
+        .v05 .cell--kpi:nth-child(n + 3) { border-top: 1px solid var(--color-border); }
+        .v05 .cell--kpi .cell__value--lg { font-size: 24px; line-height: 32px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.001ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+        <path d="M20 5v6h-6" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m9 6 6 6-6 6" />
+      </symbol>
+    </svg>
+
+    <header class="lab-bar">
+      <div class="lab-bar__inner">
+        <div class="lab-bar__top">
+          <span class="lab-wordmark">BABABOI · HOME HEADER LAB</span>
+          <div class="lab-controls">
+            <div class="seg" role="group" aria-label="预览宽度">
+              <button class="seg__btn is-active" type="button" data-width="desktop" aria-pressed="true">桌面 1180</button>
+              <button class="seg__btn" type="button" data-width="mobile" aria-pressed="false">手机 390</button>
+            </div>
+            <button class="replay-btn" type="button" id="replay">重播动效</button>
+          </div>
+        </div>
+        <div class="lab-tabs" role="tablist" aria-label="首页顶部结构方案">
+          <button class="lab-tab is-active" id="tab-00" type="button" role="tab" aria-selected="true" aria-controls="panel-00" data-target="00">00 原版对照</button>
+          <button class="lab-tab" id="tab-01" type="button" role="tab" aria-selected="false" aria-controls="panel-01" data-target="01" tabindex="-1">01 单张控制台</button>
+          <button class="lab-tab" id="tab-02" type="button" role="tab" aria-selected="false" aria-controls="panel-02" data-target="02" tabindex="-1">02 主次分栏</button>
+          <button class="lab-tab" id="tab-03" type="button" role="tab" aria-selected="false" aria-controls="panel-03" data-target="03" tabindex="-1">03 通栏账簿</button>
+          <button class="lab-tab" id="tab-04" type="button" role="tab" aria-selected="false" aria-controls="panel-04" data-target="04" tabindex="-1">04 卡片矩阵</button>
+          <button class="lab-tab" id="tab-05" type="button" role="tab" aria-selected="false" aria-controls="panel-05" data-target="05" tabindex="-1">05 报头页</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="lab-main">
+      <div class="stage" data-width="desktop" id="stage">      <section class="variant v00 is-active" data-variant="00" id="panel-00" role="tabpanel" aria-labelledby="tab-00">
+        <div class="mock">
+          <header class="page-head">
+            <div>
+              <h1>学习首页</h1>
+              <p>11月28日 星期六 · 继续你的错题闭环。</p>
+            </div>
+            <div class="page-head__actions">
+              <button class="btn btn--outline refresh" type="button">
+                <svg class="icon refresh__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+                刷新
+              </button>
+            </div>
+          </header>
+          <section class="status-strip" aria-label="学习状态">
+            <a class="status-strip__item" href="#" data-noop>
+              <span class="status-strip__label">进行中任务</span>
+              <span class="status-strip__value"><span class="num" data-count="0">0</span><span class="status-strip__unit">个</span></span>
+              <svg class="status-strip__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </a>
+            <a class="status-strip__item" href="#" data-noop>
+              <span class="status-strip__label">失败任务</span>
+              <span class="status-strip__value"><span class="num" data-count="0">0</span><span class="status-strip__unit">个</span></span>
+              <svg class="status-strip__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </a>
+            <a class="status-strip__item" href="#" data-noop>
+              <span class="status-strip__label">未完成草稿</span>
+              <span class="status-strip__value">无</span>
+              <svg class="status-strip__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </a>
+          </section>
+          <section class="stat-line" aria-label="学习数据概览">
+            <dl class="stat-line__items">
+              <div class="stat-line__item"><dt>错题总数</dt><dd><span class="num" data-count="12">12</span></dd></div>
+              <div class="stat-line__item"><dt>练习次数</dt><dd><span class="num" data-count="24">24</span></dd></div>
+              <div class="stat-line__item"><dt>正确率</dt><dd><span class="num" data-count="67" data-suffix="%">67%</span></dd></div>
+              <div class="stat-line__item"><dt>已掌握</dt><dd><span class="num" data-count="3">3</span></dd></div>
+            </dl>
+          </section>
+          <p class="kpi-meta">统计更新于 <time>11-28 16:03</time></p>
+        </div>
+      </section></div>
+      <section class="concept" aria-live="polite">
+        <div class="concept__head">
+          <h2 class="concept__title" id="concept-title">00 原版对照</h2>
+          <div class="chips" id="concept-chips"></div>
+        </div>
+        <p class="concept__motion" id="concept-motion"></p>
+        <p class="concept__fit" id="concept-fit"></p>
+      </section>
+      <section class="constraints" aria-label="风格约束">
+        <h2>风格约束</h2>
+        <ul>
+          <li>配色不变</li>
+          <li>1px 线条不变</li>
+          <li>8px 圆角不变</li>
+          <li>无阴影</li>
+          <li>系统字体不变</li>
+        </ul>
+      </section>
+    </main>
+
+    <template id="variant-template">      <div class="mock">
+        <div class="shell">
+          <header class="hero">
+            <div class="hero__text">
+              <span class="hero__kicker">学习台账</span>
+              <h1 class="section-title">学习首页</h1>
+              <p class="section-sub">11月28日 星期六 · 继续你的错题闭环。</p>
+            </div>
+            <div class="hero__actions">
+              <button class="btn btn--outline refresh" type="button">
+                <svg class="icon refresh__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+                刷新
+              </button>
+            </div>
+          </header>
+
+          <div class="grid">
+            <div class="group group--status">
+              <a class="cell cell--status" href="#" data-noop>
+                <span class="cell__label"><span class="status-dot status-dot--success" aria-hidden="true"></span>进行中任务</span>
+                <span class="cell__value"><span class="num" data-count="0">0</span><span class="cell__unit">个</span></span>
+                <svg class="cell__chevron icon--chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </a>
+              <a class="cell cell--status" href="#" data-noop>
+                <span class="cell__label"><span class="status-dot status-dot--danger" aria-hidden="true"></span>失败任务</span>
+                <span class="cell__value"><span class="num" data-count="0">0</span><span class="cell__unit">个</span></span>
+                <svg class="cell__chevron icon--chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </a>
+              <a class="cell cell--status" href="#" data-noop>
+                <span class="cell__label"><span class="status-dot" aria-hidden="true"></span>未完成草稿</span>
+                <span class="cell__value">无</span>
+                <svg class="cell__chevron icon--chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </a>
+            </div>
+
+            <div class="group group--kpi">
+              <div class="cell cell--kpi">
+                <span class="cell__label">错题总数</span>
+                <span class="cell__value cell__value--lg"><span class="num" data-count="12">12</span></span>
+              </div>
+              <div class="cell cell--kpi">
+                <span class="cell__label">练习次数</span>
+                <span class="cell__value cell__value--lg"><span class="num" data-count="24">24</span></span>
+              </div>
+              <div class="cell cell--kpi">
+                <span class="cell__label">正确率</span>
+                <span class="cell__value cell__value--lg"><span class="num" data-count="67" data-suffix="%">67%</span></span>
+              </div>
+              <div class="cell cell--kpi">
+                <span class="cell__label">已掌握</span>
+                <span class="cell__value cell__value--lg"><span class="num" data-count="3">3</span></span>
+              </div>
+            </div>
+
+            <p class="cell cell--meta">统计更新于 <time>11-28 16:03</time></p>
+          </div>
+        </div>
+      </div></template>
+    <noscript><p style="padding: 16px 20px; color: var(--color-text-2); font-size: 14px">该设计实验室需要 JavaScript 渲染变体。</p></noscript>
+    <script>
+      window.__labErrors = [];
+      window.addEventListener("error", function (event) {
+        window.__labErrors.push(String(event.message || event.error || "unknown"));
+      });
+
+      (function () {
+        "use strict";
+
+        var IDS = ["00", "01", "02", "03", "04", "05"];
+        var REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var stage = document.getElementById("stage");
+        var template = document.getElementById("variant-template");
+        var tabs = Array.prototype.slice.call(document.querySelectorAll("[role='tab']"));
+        var active = "00";
+        var rafs = [];
+
+        var CONCEPTS = {
+          "00": {
+            name: "00 原版对照",
+            keywords: ["现状基线", "静态", "对照"],
+            motion: "保持当前的静态呈现，仅保留刷新按钮的 180° 反馈。",
+            fit: "作为对照组，确认大改前后的差异来自版式，而不是配色或线条。"
+          },
+          "01": {
+            name: "01 单张控制台",
+            keywords: ["一体化面板", "7 格数据带", "单卡"],
+            motion: "整块面板淡入，7 个单元格按列上浮 2px，数字计数，刷新旋转。",
+            fit: "想把顶部的两段条收进一块完整控制台，读起来更像一个整体。"
+          },
+          "02": {
+            name: "02 主次分栏",
+            keywords: ["7/5 分栏", "纵向状态", "2×2 矩阵"],
+            motion: "左栏自上而下进入，右侧 2×2 矩阵依次淡入，数字计数。",
+            fit: "想明确“状态在左、数据在右”的阅读顺序，适合宽屏。"
+          },
+          "03": {
+            name: "03 通栏账簿",
+            keywords: ["无卡片", "通栏", "28px 数字"],
+            motion: "上下 1px 规则线之间，7 个单元格按列错峰淡入，数字计数。",
+            fit: "想要更强的数据感和横向阅读，页面更平、更安静。"
+          },
+          "04": {
+            name: "04 卡片矩阵",
+            keywords: ["2×2 大卡", "状态芯片", "留白"],
+            motion: "状态芯片轻落，4 张纸卡依次上浮 2px，数字计数。",
+            fit: "想让 4 个 KPI 成为主角，留白更多，仍只用现有纸卡。"
+          },
+          "05": {
+            name: "05 报头页",
+            keywords: ["报头", "规则线", "大数字"],
+            motion: "报头下方 1px 规则线绘出，状态与 KPI 依次淡入，数字计数。",
+            fit: "想要最像设计稿的页面头部，但仍保持同一套纸面语言。"
+          }
+        };
+
+        function buildVariants() {
+          ["01", "02", "03", "04", "05"].forEach(function (id) {
+            var section = document.createElement("section");
+            section.className = "variant v" + id;
+            section.dataset.variant = id;
+            section.id = "panel-" + id;
+            section.setAttribute("role", "tabpanel");
+            section.setAttribute("aria-labelledby", "tab-" + id);
+            section.hidden = true;
+            section.appendChild(template.content.cloneNode(true));
+            stage.appendChild(section);
+          });
+        }
+
+        function clearRafs() {
+          rafs.forEach(function (id) { cancelAnimationFrame(id); });
+          rafs = [];
+        }
+
+        function setFinals(panel) {
+          panel.querySelectorAll("[data-count]").forEach(function (el) {
+            el.textContent = el.dataset.count + (el.dataset.suffix || "");
+          });
+        }
+
+        function runCounts(panel) {
+          panel.querySelectorAll("[data-count]").forEach(function (el, index) {
+            var target = Number(el.dataset.count);
+            var suffix = el.dataset.suffix || "";
+            var start = performance.now() + index * 20;
+            var duration = 320;
+
+            el.textContent = "0" + suffix;
+
+            function tick(now) {
+              var progress = Math.min(1, Math.max(0, (now - start) / duration));
+              var eased = 1 - Math.pow(1 - progress, 3);
+              el.textContent = Math.round(target * eased) + suffix;
+              if (progress < 1) {
+                rafs.push(requestAnimationFrame(tick));
+              } else {
+                el.textContent = target + suffix;
+              }
+            }
+
+            rafs.push(requestAnimationFrame(tick));
+          });
+        }
+
+        function playVariant(id) {
+          clearRafs();
+          var panel = document.querySelector(".variant[data-variant='" + id + "']");
+          if (!panel) return;
+          var mock = panel.querySelector(".mock");
+          if (!mock) return;
+
+          mock.classList.remove("is-playing");
+          void mock.offsetWidth;
+
+          if (id === "00" || REDUCE) {
+            setFinals(panel);
+            return;
+          }
+
+          mock.classList.add("is-playing");
+          runCounts(panel);
+        }
+
+        function updateConcept(id) {
+          var concept = CONCEPTS[id];
+          document.getElementById("concept-title").textContent = concept.name;
+
+          var chips = document.getElementById("concept-chips");
+          chips.replaceChildren();
+          concept.keywords.forEach(function (keyword) {
+            var chip = document.createElement("span");
+            chip.className = "chip";
+            chip.textContent = keyword;
+            chips.appendChild(chip);
+          });
+
+          document.getElementById("concept-motion").textContent = concept.motion;
+          document.getElementById("concept-fit").textContent = concept.fit;
+        }
+
+        function activate(id, shouldPlay) {
+          if (IDS.indexOf(id) === -1) return;
+          active = id;
+
+          tabs.forEach(function (tab) {
+            var on = tab.dataset.target === id;
+            tab.classList.toggle("is-active", on);
+            tab.setAttribute("aria-selected", String(on));
+            tab.tabIndex = on ? 0 : -1;
+          });
+
+          document.querySelectorAll(".variant").forEach(function (panel) {
+            var on = panel.dataset.variant === id;
+            panel.hidden = !on;
+            panel.classList.toggle("is-active", on);
+          });
+
+          updateConcept(id);
+          history.replaceState(null, "", "#" + id);
+          if (shouldPlay !== false) playVariant(id);
+        }
+
+        function spinRefresh(button) {
+          var icon = button.querySelector(".refresh__icon");
+          if (!icon) return;
+          var degree = (Number(icon.dataset.deg || 0) + 180) % 720;
+          icon.dataset.deg = String(degree);
+          icon.style.transform = "rotate(" + degree + "deg)";
+        }
+
+        buildVariants();
+
+        var hash = (location.hash || "").replace("#", "");
+        var initial = IDS.indexOf(hash) >= 0 ? hash : "00";
+        activate(initial, false);
+        window.setTimeout(function () { playVariant(initial); }, 30);
+
+        tabs.forEach(function (tab) {
+          tab.addEventListener("click", function () { activate(tab.dataset.target, true); });
+        });
+
+        document.querySelectorAll("[data-width]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            stage.dataset.width = button.dataset.width;
+            document.querySelectorAll("[data-width]").forEach(function (other) {
+              var on = other === button;
+              other.classList.toggle("is-active", on);
+              other.setAttribute("aria-pressed", String(on));
+            });
+          });
+        });
+
+        document.getElementById("replay").addEventListener("click", function () {
+          playVariant(active);
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.key === "r" || event.key === "R") {
+            playVariant(active);
+            return;
+          }
+          if (/^[0-5]$/.test(event.key)) {
+            activate("0" + event.key, true);
+          }
+        });
+
+        document.addEventListener("click", function (event) {
+          var refresh = event.target.closest(".refresh");
+          if (refresh) {
+            spinRefresh(refresh);
+            return;
+          }
+          var noop = event.target.closest("[data-noop]");
+          if (noop) event.preventDefault();
+        });
+      })();
+    </script>
+  </body>
+</html>

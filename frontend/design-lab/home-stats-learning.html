@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>首页顶部 · 2 版学习导向设计 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-surface-subtle: #fbfbfc;
+        --color-surface-hover: #fdfdfe;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-hover: #0e42d2;
+        --color-primary-soft: #edf3ff;
+        --color-primary-softer: #f6f9ff;
+        --color-success: #1b6e43;
+        --color-danger: #b42318;
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-7: 32px;
+        --space-8: 40px;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+        --radius-frame: 10px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 20px;
+        -webkit-font-smoothing: antialiased;
+      }
+      button { font-family: inherit; }
+      :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+      .lab-bar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--color-surface);
+        border-bottom: 1px solid var(--color-border);
+      }
+      .lab-bar__inner { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
+      .lab-bar__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding: 12px 0;
+      }
+      .lab-wordmark {
+        color: var(--color-text-3);
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+      }
+      .lab-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .seg {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+      }
+      .seg__btn {
+        min-height: 32px;
+        padding: 0 12px;
+        border: 0;
+        border-left: 1px solid var(--color-border);
+        background: transparent;
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .seg__btn:first-child { border-left: 0; }
+      .seg__btn.is-active { background: var(--color-primary-soft); color: var(--color-primary); }
+      .replay-btn {
+        min-height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .lab-main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 64px; }
+      .stage {
+        width: 1180px;
+        max-width: 100%;
+        margin: 0 auto;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-frame);
+        background: var(--color-surface);
+        container: stage / inline-size;
+        transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .stage[data-width="mobile"] { width: 390px; }
+      .variant { display: none; }
+      .variant.is-active { display: block; }
+
+      .rationale {
+        margin-top: 16px;
+        padding: 20px 24px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .rationale h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+      .rationale__lead { margin: 6px 0 0; color: var(--color-text-2); font-size: 14px; line-height: 22px; }
+      .rationale__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 16px; }
+      .rationale__col h3 { margin: 0 0 6px; color: var(--color-text-3); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.08em; }
+      .rationale__col ul { margin: 0; padding: 0 0 0 16px; color: var(--color-text-2); font-size: 14px; line-height: 22px; }
+      .rationale__col li + li { margin-top: 4px; }
+
+      .num { display: inline-block; font-variant-numeric: tabular-nums; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+      }
+      .btn:hover { border-color: var(--color-text-3); color: var(--color-text-1); }
+      .btn--primary {
+        border-color: var(--color-primary);
+        background: var(--color-primary);
+        color: #fff;
+      }
+      .btn--primary:hover { border-color: var(--color-primary-hover); background: var(--color-primary-hover); color: #fff; }
+      .refresh__icon { transform-origin: 50% 50%; transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+      .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+
+      .vA { padding: 32px; }
+      .vA .panel { padding: 32px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+      .vA .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+      .vA .kicker { display: block; color: var(--color-text-3); font-size: 12px; line-height: 18px; letter-spacing: 0.08em; }
+      .vA h1 { margin: 6px 0 0; font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: -0.02em; }
+      .vA .sub { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; line-height: 24px; }
+      .vA .head-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+      .vA .meta { color: var(--color-text-3); font-size: 12px; line-height: 18px; }
+      .vA .body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: 28px; border-top: 1px solid var(--color-border); }
+      .vA .next { padding: 28px 36px 8px 0; border-right: 1px solid var(--color-border); }
+      .vA .progress { padding: 28px 0 8px 36px; }
+      .vA .section-label { display: block; color: var(--color-text-3); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.08em; }
+      .vA .next h2 { margin: 10px 0 0; font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -0.01em; }
+      .vA .next__meta { margin: 6px 0 0; color: var(--color-text-2); font-size: 14px; line-height: 22px; }
+      .vA .next__cta { margin-top: 24px; min-height: 40px; padding: 0 18px; }
+      .vA .next__alt { display: inline-block; margin-top: 12px; color: var(--color-text-3); font-size: 14px; line-height: 22px; text-decoration: none; }
+      .vA .next__alt:hover { color: var(--color-primary); }
+      .vA .also { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--color-border); }
+      .vA .also__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; color: var(--color-text-2); font-size: 14px; line-height: 20px; text-decoration: none; }
+      .vA .also__item + .also__item { border-top: 1px solid var(--color-border); }
+      .vA .also__item b { color: var(--color-text-1); font-family: var(--font-mono); font-size: 16px; margin-right: auto; margin-left: 8px; }
+      .vA .also__item span:last-child { color: var(--color-text-3); }
+      .vA .also__item:hover { color: var(--color-primary); }
+      .vA .progress__head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+      .vA .ratio { color: var(--color-text-3); font-size: 14px; line-height: 20px; }
+      .vA .ratio b { color: var(--color-text-1); font-family: var(--font-mono); font-size: 24px; line-height: 32px; }
+      .vA .mastery { display: flex; height: 6px; margin-top: 12px; overflow: hidden; border-radius: 3px; background: var(--color-border); }
+      .vA .mastery i { display: block; height: 100%; transform-origin: left center; }
+      .vA .mastery .done { background: var(--color-primary); }
+      .vA .mastery .review { background: var(--color-primary-soft); border-right: 1px solid #fff; border-left: 1px solid #fff; }
+      .vA .mastery .todo { background: var(--color-border); }
+      .vA .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; color: var(--color-text-2); font-size: 14px; line-height: 20px; }
+      .vA .legend span { display: inline-flex; align-items: center; gap: 6px; }
+      .vA .legend .dot--done { background: var(--color-primary); }
+      .vA .legend .dot--review { background: var(--color-primary-soft); border: 1px solid var(--color-primary); }
+      .vA .legend .dot--todo { background: var(--color-border); border: 1px solid var(--color-border-strong); }
+      .vA .pulse { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border); }
+      .vA .pulse__head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+      .vA .pulse__sum { color: var(--color-text-3); font-size: 14px; line-height: 20px; }
+      .vA .pulse__sum b { color: var(--color-text-1); font-family: var(--font-mono); font-size: 20px; }
+      .vA .bars { display: flex; align-items: flex-end; gap: 8px; height: 56px; margin-top: 12px; padding-bottom: 2px; border-bottom: 1px solid var(--color-border); }
+      .vA .bars i { flex: 1; height: var(--h); min-height: 2px; border-radius: 3px 3px 0 0; background: var(--color-primary-soft); transform-origin: bottom center; }
+      .vA .bars i.is-today { background: var(--color-primary); }
+      .vA .axis, .vB .axis { display: flex; margin-top: 6px; color: var(--color-text-3); font-size: 12px; line-height: 16px; }
+      .vA .axis { gap: 8px; }
+      .vB .axis { gap: 10px; }
+      .vA .axis span, .vB .axis span { flex: 1; text-align: center; }
+      .vA .axis .is-today, .vB .axis .is-today { color: var(--color-primary); }
+      .vA .accuracy { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--color-border); }
+      .vA .accuracy b { font-family: var(--font-mono); font-size: 28px; line-height: 36px; font-weight: 700; }
+      .vA .accuracy__hint { color: var(--color-text-3); font-size: 12px; line-height: 18px; }
+      .vA .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+      .vA .foot span { color: var(--color-text-3); font-size: 12px; line-height: 18px; }
+      .vA .foot a { color: var(--color-primary); font-size: 14px; line-height: 20px; text-decoration: none; }
+      .vA.is-playing .mastery i { animation: growX 0.32s ease-out both; }
+      .vA.is-playing .mastery i:nth-child(2) { animation-delay: 40ms; }
+      .vA.is-playing .mastery i:nth-child(3) { animation-delay: 80ms; }
+      .vA.is-playing .bars i { animation: growY 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+      .vA.is-playing .bars i:nth-child(2) { animation-delay: 30ms; }
+      .vA.is-playing .bars i:nth-child(3) { animation-delay: 60ms; }
+      .vA.is-playing .bars i:nth-child(4) { animation-delay: 90ms; }
+      .vA.is-playing .bars i:nth-child(5) { animation-delay: 120ms; }
+      .vA.is-playing .bars i:nth-child(6) { animation-delay: 150ms; }
+      .vA.is-playing .bars i:nth-child(7) { animation-delay: 180ms; }
+      .vA.is-playing .next__cta { animation: rise 0.16s ease-out both; }
+      @keyframes growX { from { transform: scaleX(0); } }
+      @keyframes growY { from { transform: scaleY(0); } }
+      @keyframes rise { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+      .vB { padding: 40px 36px; }
+      .vB .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .vB .kicker { color: var(--color-text-3); font-size: 12px; line-height: 18px; letter-spacing: 0.08em; }
+      .vB h1 { margin: 18px 0 0; font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: -0.02em; }
+      .vB .lede { max-width: 900px; margin: 14px 0 0; color: var(--color-text-1); font-size: 28px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; }
+      .vB .lede b { color: var(--color-primary); font-family: var(--font-mono); font-size: 32px; line-height: 40px; font-weight: 700; }
+      .vB .mastery { display: flex; height: 8px; margin-top: 28px; overflow: hidden; border-radius: 4px; background: var(--color-border); }
+      .vB .mastery i { display: block; height: 100%; transform-origin: left center; }
+      .vB .mastery .done { background: var(--color-primary); }
+      .vB .mastery .review { background: var(--color-primary-soft); border-right: 1px solid #fff; border-left: 1px solid #fff; }
+      .vB .mastery .todo { background: var(--color-border); }
+      .vB .legend { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 10px; color: var(--color-text-2); font-size: 14px; line-height: 20px; }
+      .vB .legend span { display: inline-flex; align-items: center; gap: 6px; }
+      .vB .legend .dot--done { background: var(--color-primary); }
+      .vB .legend .dot--review { background: var(--color-primary-soft); border: 1px solid var(--color-primary); }
+      .vB .legend .dot--todo { background: var(--color-border); border: 1px solid var(--color-border-strong); }
+      .vB .rule { height: 1px; margin: 32px 0; background: var(--color-border); }
+      .vB .trail__head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--color-text-2); font-size: 14px; line-height: 20px; }
+      .vB .trail__head b { color: var(--color-text-1); font-family: var(--font-mono); font-size: 20px; }
+      .vB .bars { display: flex; align-items: flex-end; gap: 10px; height: 72px; margin-top: 16px; padding-bottom: 2px; border-bottom: 1px solid var(--color-border); }
+      .vB .bars i { flex: 1; height: var(--h); min-height: 2px; border-radius: 3px 3px 0 0; background: var(--color-primary-soft); transform-origin: bottom center; }
+      .vB .bars i.is-today { background: var(--color-primary); }
+      .vB .next { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+      .vB .next__text { max-width: 700px; color: var(--color-text-1); font-size: 20px; line-height: 30px; }
+      .vB .next__text b { color: var(--color-primary); font-family: var(--font-mono); font-size: 24px; }
+      .vB .next__action { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+      .vB .next__cta { color: var(--color-primary); font-size: 16px; line-height: 24px; text-decoration: none; white-space: nowrap; }
+      .vB .next__cta:hover { color: var(--color-primary-hover); }
+      .vB .next__last { color: var(--color-text-3); font-size: 12px; line-height: 18px; }
+      .rationale__note { margin: 6px 0 0; color: var(--color-text-3); font-size: 12px; line-height: 20px; }
+      .vB.is-playing .mastery i { animation: growX 0.32s ease-out both; }
+      .vB.is-playing .mastery i:nth-child(2) { animation-delay: 40ms; }
+      .vB.is-playing .mastery i:nth-child(3) { animation-delay: 80ms; }
+      .vB.is-playing .bars i { animation: growY 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+      .vB.is-playing .bars i:nth-child(2) { animation-delay: 30ms; }
+      .vB.is-playing .bars i:nth-child(3) { animation-delay: 60ms; }
+      .vB.is-playing .bars i:nth-child(4) { animation-delay: 90ms; }
+      .vB.is-playing .bars i:nth-child(5) { animation-delay: 120ms; }
+      .vB.is-playing .bars i:nth-child(6) { animation-delay: 150ms; }
+      .vB.is-playing .bars i:nth-child(7) { animation-delay: 180ms; }
+      .vB.is-playing .lede,
+      .vB.is-playing .next__text { animation: rise 0.16s ease-out both; }
+
+      @container stage (max-width: 767px) {
+        .vA { padding: 20px; }
+        .vA .panel { padding: 20px; }
+        .vA .head-side { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; }
+        .vA h1 { font-size: 28px; line-height: 36px; }
+        .vA .body { grid-template-columns: 1fr; margin-top: 20px; }
+        .vA .next { padding: 20px 0 20px; border-right: 0; border-bottom: 1px solid var(--color-border); }
+        .vA .progress { padding: 20px 0 0; }
+        .vA .next__cta { width: 100%; }
+        .vA .bars { height: 48px; }
+        .vA .foot { margin-top: 20px; }
+
+        .vB { padding: 26px 20px; }
+        .vB h1 { font-size: 28px; line-height: 36px; }
+        .vB .lede { font-size: 22px; line-height: 32px; }
+        .vB .lede b { font-size: 26px; line-height: 32px; }
+        .vB .rule { margin: 24px 0; }
+        .vB .bars { height: 48px; gap: 8px; }
+        .vB .next { align-items: flex-start; }
+        .vB .next__text { font-size: 18px; line-height: 28px; }
+        .vB .next__action { align-items: flex-start; }
+      }
+
+      @media (max-width: 767px) {
+        .rationale__grid { grid-template-columns: 1fr; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.001ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+        <path d="M20 5v6h-6" />
+      </symbol>
+    </svg>
+
+    <header class="lab-bar">
+      <div class="lab-bar__inner">
+        <div class="lab-bar__top">
+          <span class="lab-wordmark">BABABOI · LEARNING HEADER</span>
+          <div class="lab-controls">
+            <div class="seg" role="group" aria-label="方案">
+              <button class="seg__btn is-active" id="tab-01" type="button" data-target="01" aria-pressed="true">01 学习工作台</button>
+              <button class="seg__btn" id="tab-02" type="button" data-target="02" aria-pressed="false">02 学习叙事</button>
+            </div>
+            <div class="seg" role="group" aria-label="预览宽度">
+              <button class="seg__btn is-active" type="button" data-width="desktop" aria-pressed="true">桌面 1180</button>
+              <button class="seg__btn" type="button" data-width="mobile" aria-pressed="false">手机 390</button>
+            </div>
+            <button class="replay-btn" type="button" id="replay">重播动效</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="lab-main">
+      <div class="stage" data-width="desktop" id="stage">      <section class="variant vA is-active" data-variant="01" id="panel-01" role="tabpanel" aria-labelledby="tab-01">
+        <div class="panel">
+          <header class="head">
+            <div>
+              <span class="kicker">学习概览 · 11月28日 星期六</span>
+              <h1>学习首页</h1>
+              <p class="sub">今天先把最薄弱的一块补上。</p>
+            </div>
+            <div class="head-side">
+              <span class="meta">上次练习 15:03</span>
+              <button class="btn refresh" type="button">
+                <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+                刷新
+              </button>
+            </div>
+          </header>
+          <div class="body">
+            <section class="next">
+              <span class="section-label">下一步复习</span>
+              <h2>单调性</h2>
+              <p class="next__meta">8 道错题 · 错误次数最多</p>
+              <button class="btn btn--primary next__cta" type="button">开始复习 <span aria-hidden="true">→</span></button>
+              <a class="next__alt" href="#" data-noop>或去错题本挑一道 <span aria-hidden="true">→</span></a>
+              <div class="also">
+                <span class="section-label">其他薄弱点</span>
+                <a class="also__item" href="#" data-noop><span>导数</span><b>8</b><span aria-hidden="true">→</span></a>
+                <a class="also__item" href="#" data-noop><span>极值</span><b>8</b><span aria-hidden="true">→</span></a>
+              </div>
+            </section>
+            <section class="progress">
+              <div class="progress__head">
+                <span class="section-label">掌握进度</span>
+                <span class="ratio"><b class="num" data-count="3">3</b> / 12 已掌握</span>
+              </div>
+              <div class="mastery" role="img" aria-label="12 道错题中 3 道已掌握、4 道复习中、5 道未开始">
+                <i class="done" style="width: 25%"></i>
+                <i class="review" style="width: 33.3%"></i>
+                <i class="todo" style="width: 41.7%"></i>
+              </div>
+              <div class="legend">
+                <span><i class="dot dot--done"></i>已掌握 3</span>
+                <span><i class="dot dot--review"></i>复习中 4</span>
+                <span><i class="dot dot--todo"></i>未开始 5</span>
+              </div>
+              <div class="pulse">
+                <div class="pulse__head">
+                  <span class="section-label">近 7 天练习</span>
+                  <span class="pulse__sum"><b class="num" data-count="12">12</b> 次</span>
+                </div>
+                <div class="bars" role="img" aria-label="近 7 天练习：2、1、3、0、4、2、0 次">
+                  <i style="--h: 50%"></i>
+                  <i style="--h: 25%"></i>
+                  <i style="--h: 75%"></i>
+                  <i style="--h: 4%"></i>
+                  <i style="--h: 100%"></i>
+                  <i style="--h: 50%"></i>
+                  <i class="is-today" style="--h: 4%"></i>
+                </div>
+                <div class="axis"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span class="is-today">今</span></div>
+              </div>
+              <div class="accuracy">
+                <span class="section-label">正确率 · 近 7 天</span>
+                <b><span class="num" data-count="67" data-suffix="%">67%</span></b>
+        </div>
+      </section>
+          </div>
+          <footer class="foot">
+            <span>累计练习 24 次</span>
+            <a href="#" data-noop>查看完整统计 →</a>
+          </footer>
+        </div>
+      </section>
+
+      <section class="variant vB" data-variant="02" id="panel-02" role="tabpanel" aria-labelledby="tab-02" hidden>
+        <div class="story">
+          <div class="head">
+            <span class="kicker">学习记录 · 11月28日 星期六</span>
+            <button class="btn refresh" type="button">
+              <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+              刷新
+            </button>
+          </div>
+          <h1>学习首页</h1>
+          <p class="lede"><b class="num" data-count="12">12</b> 道错题里，<b class="num" data-count="3">3</b> 道已经掌握，<b class="num" data-count="4">4</b> 道在复习，还有 <b class="num" data-count="5">5</b> 道没开始。</p>
+          <div class="mastery" role="img" aria-label="12 道错题中 3 道已掌握、4 道复习中、5 道未开始">
+            <i class="done" style="width: 25%"></i>
+            <i class="review" style="width: 33.3%"></i>
+            <i class="todo" style="width: 41.7%"></i>
+          </div>
+          <div class="legend">
+            <span><i class="dot dot--done"></i>已掌握 3</span>
+            <span><i class="dot dot--review"></i>复习中 4</span>
+            <span><i class="dot dot--todo"></i>未开始 5</span>
+          </div>
+          <div class="rule"></div>
+          <section class="trail">
+            <div class="trail__head">
+              <span>最近 7 天 · 累计 24 次</span>
+              <span><b class="num" data-count="12">12</b> 次练习 · <b class="num" data-count="67" data-suffix="%">67%</b> 正确率</span>
+            </div>
+            <div class="bars" role="img" aria-label="近 7 天练习：2、1、3、0、4、2、0 次">
+              <i style="--h: 50%"></i>
+              <i style="--h: 25%"></i>
+              <i style="--h: 75%"></i>
+              <i style="--h: 4%"></i>
+              <i style="--h: 100%"></i>
+              <i style="--h: 50%"></i>
+              <i class="is-today" style="--h: 4%"></i>
+            </div>
+            <div class="axis"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span class="is-today">今</span></div>
+          </section>
+          <div class="rule"></div>
+          <section class="next">
+            <p class="next__text">从「单调性」开始，还有 <b class="num" data-count="8">8</b> 道错题等你复习。</p>
+            <div class="next__action">
+              <a class="next__cta" href="#" data-noop>开始复习 →</a>
+              <span class="next__last">上次练习 15:03</span>
+            </div>
+          </section>
+        </div>
+      </section></div>
+
+      <section class="rationale" aria-label="设计说明">
+        <h2>为什么去掉后台状态</h2>
+        <p class="rationale__lead">进行中任务、失败任务、未完成草稿是任务中心的事，不是"我学得怎么样"。头部只回答四个学习问题：掌握了多少、最近有没有练、哪里最弱、下一步做什么。</p>
+        <div class="rationale__grid">
+          <div class="rationale__col">
+            <h3>01 学习工作台</h3>
+            <ul>
+              <li>左栏是下一步：最弱知识点 + 8 道错题 + 主按钮。</li>
+              <li>右栏是学习进度：3 / 12 掌握条、7 天练习、正确率。</li>
+              <li>信息更少、间距更大，适合每天打开就行动。</li>
+            </ul>
+          </div>
+          <div class="rationale__col">
+            <h3>02 学习叙事</h3>
+            <ul>
+              <li>先去卡片：一句话说清 3 已掌握 / 4 复习中 / 5 未开始。</li>
+              <li>7 天练习做成一条真正的轨迹，而不是小指标。</li>
+              <li>下一步用一句话 + 文本链接，最松、最像学习记录。</li>
+            </ul>
+          </div>
+          <div class="rationale__col">
+            <h3>没有改变</h3>
+            <ul>
+              <li>冷灰底、白纸、1px 细线、8px 圆角。</li>
+              <li>系统字体；14px UI 下限。</li>
+              <li>单一 Arco 蓝；无阴影、无玻璃、无渐变。</li>
+              <li>后台任务回到任务中心，不再占学习头部。</li>
+            </ul>
+          </div>
+        </div>
+        <p class="rationale__note">本页数字为示例；真实页面直接取 stats.mastery / recent_trend / weak_points / practice-records。</p>
+      </section>
+    </main>
+
+    <script>
+      window.__labErrors = [];
+      window.addEventListener("error", function (event) {
+        window.__labErrors.push(String(event.message || event.error || "unknown"));
+      });
+
+      (function () {
+        "use strict";
+
+        var IDs = ["01", "02"];
+        var REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var stage = document.getElementById("stage");
+        var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-target]"));
+        var panels = Array.prototype.slice.call(document.querySelectorAll(".variant"));
+        var active = "01";
+        var rafs = [];
+
+        function clearRafs() {
+          rafs.forEach(function (id) { cancelAnimationFrame(id); });
+          rafs = [];
+        }
+
+        function setFinals(root) {
+          root.querySelectorAll("[data-count]").forEach(function (el) {
+            el.textContent = el.dataset.count + (el.dataset.suffix || "");
+          });
+        }
+
+        function runCounts(root) {
+          root.querySelectorAll("[data-count]").forEach(function (el, index) {
+            var target = Number(el.dataset.count);
+            var suffix = el.dataset.suffix || "";
+            var start = performance.now() + index * 30;
+            var duration = 320;
+
+            el.textContent = "0" + suffix;
+
+            function tick(now) {
+              var progress = Math.min(1, Math.max(0, (now - start) / duration));
+              var eased = 1 - Math.pow(1 - progress, 3);
+              el.textContent = Math.round(target * eased) + suffix;
+              if (progress < 1) {
+                rafs.push(requestAnimationFrame(tick));
+              } else {
+                el.textContent = target + suffix;
+              }
+            }
+
+            rafs.push(requestAnimationFrame(tick));
+          });
+        }
+
+        function playVariant(id) {
+          clearRafs();
+          var panel = document.querySelector(".variant[data-variant='" + id + "']");
+          if (!panel) return;
+
+          panels.forEach(function (item) { item.classList.remove("is-playing"); });
+          void panel.offsetWidth;
+
+          if (REDUCE) {
+            setFinals(panel);
+            return;
+          }
+
+          panel.classList.add("is-playing");
+          runCounts(panel);
+        }
+
+        function activate(id, shouldPlay) {
+          if (IDs.indexOf(id) === -1) return;
+          active = id;
+
+          tabs.forEach(function (tab) {
+            var on = tab.dataset.target === id;
+            tab.classList.toggle("is-active", on);
+            tab.setAttribute("aria-pressed", String(on));
+          });
+
+          panels.forEach(function (panel) {
+            var on = panel.dataset.variant === id;
+            panel.hidden = !on;
+            panel.classList.toggle("is-active", on);
+          });
+
+          history.replaceState(null, "", "#" + id);
+          if (shouldPlay !== false) playVariant(id);
+        }
+
+        function spinRefresh(button) {
+          var icon = button.querySelector(".refresh__icon");
+          if (!icon) return;
+          var degree = (Number(icon.dataset.deg || 0) + 180) % 720;
+          icon.dataset.deg = String(degree);
+          icon.style.transform = "rotate(" + degree + "deg)";
+        }
+
+        var hash = (location.hash || "").replace("#", "");
+        var initial = IDs.indexOf(hash) >= 0 ? hash : "01";
+        activate(initial, false);
+        window.setTimeout(function () { playVariant(initial); }, 30);
+
+        tabs.forEach(function (tab) {
+          tab.addEventListener("click", function () { activate(tab.dataset.target, true); });
+        });
+
+        document.querySelectorAll("[data-width]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            stage.dataset.width = button.dataset.width;
+            document.querySelectorAll("[data-width]").forEach(function (other) {
+              var on = other === button;
+              other.classList.toggle("is-active", on);
+              other.setAttribute("aria-pressed", String(on));
+            });
+          });
+        });
+
+        document.getElementById("replay").addEventListener("click", function () {
+          playVariant(active);
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.key === "1") {
+            activate("01", true);
+            return;
+          }
+          if (event.key === "2") {
+            activate("02", true);
+            return;
+          }
+          if (event.key === "r" || event.key === "R") {
+            playVariant(active);
+          }
+        });
+
+        document.addEventListener("click", function (event) {
+          var refresh = event.target.closest(".refresh");
+          if (refresh) {
+            spinRefresh(refresh);
+            return;
+          }
+          var noop = event.target.closest("[data-noop]");
+          if (noop) event.preventDefault();
+        });
+      })();
+    </script>
+  </body>
+</html>

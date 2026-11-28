@@ -1,0 +1,1005 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>首页顶部 · 5 版渐变突破设计 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-soft: #edf3ff;
+        --color-success: #1b6e43;
+        --color-danger: #b42318;
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --font-serif: "Songti SC", "STSong", "SimSun", Georgia, "Times New Roman", serif;
+        --grad-primary: linear-gradient(135deg, #165dff 0%, #6c4dff 55%, #5fe3b5 100%);
+        --grad-hero: linear-gradient(135deg, #165dff 0%, #4c3fe0 55%, #7c5cff 100%);
+        --grad-soft: linear-gradient(135deg, #eef4ff 0%, #f7f4ff 48%, #effbf6 100%);
+        --grad-mint: linear-gradient(135deg, #5fe3b5 0%, #7ce7d0 100%);
+        --shadow-soft: 0 30px 80px -30px rgba(22, 93, 255, 0.35), 0 2px 10px rgba(20, 28, 45, 0.06);
+        --shadow-card: 0 14px 36px -18px rgba(20, 28, 45, 0.22);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 20px;
+        -webkit-font-smoothing: antialiased;
+      }
+      button { font-family: inherit; }
+      :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+      .lab-bar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(255, 255, 255, 0.88);
+        border-bottom: 1px solid var(--color-border);
+        backdrop-filter: blur(16px);
+      }
+      .lab-bar__inner { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
+      .lab-bar__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding: 12px 0 8px;
+      }
+      .lab-wordmark {
+        color: var(--color-text-3);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+      }
+      .lab-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .seg {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: 6px;
+        background: var(--color-surface);
+      }
+      .seg__btn {
+        min-height: 32px;
+        padding: 0 10px;
+        border: 0;
+        border-left: 1px solid var(--color-border);
+        background: transparent;
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .seg__btn:first-child { border-left: 0; }
+      .seg__btn.is-active { background: var(--color-primary-soft); color: var(--color-primary); }
+      .replay-btn {
+        min-height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: 6px;
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        cursor: pointer;
+      }
+      .lab-tabs { display: flex; gap: 2px; overflow-x: auto; margin-bottom: -1px; scrollbar-width: thin; }
+      .lab-tab {
+        flex: 0 0 auto;
+        min-height: 38px;
+        padding: 0 10px;
+        border: 0;
+        border-bottom: 1px solid transparent;
+        background: transparent;
+        color: var(--color-text-3);
+        font-size: 14px;
+        line-height: 20px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .lab-tab.is-active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+      .lab-main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 64px; }
+      .stage {
+        width: 1180px;
+        max-width: 100%;
+        margin: 0 auto;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: 12px;
+        background: var(--color-surface);
+        box-shadow: 0 1px 2px rgba(20, 28, 45, 0.04);
+        container: stage / inline-size;
+        transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .stage[data-width="mobile"] { width: 390px; }
+      .variant { display: none; }
+      .variant.is-active { display: block; }
+
+      .concept, .refs {
+        margin-top: 16px;
+        padding: 16px 20px;
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        background: var(--color-surface);
+      }
+      .concept__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .concept__title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+      .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+      .chip {
+        padding: 2px 8px;
+        border: 1px solid var(--color-border);
+        border-radius: 4px;
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .concept__motion { margin: 8px 0 0; color: var(--color-text-2); font-size: 14px; line-height: 22px; }
+      .concept__fit { margin: 4px 0 0; color: var(--color-text-3); font-size: 14px; line-height: 22px; }
+      .concept__ref { margin: 6px 0 0; font-size: 13px; line-height: 20px; }
+      .concept__ref a { color: var(--color-primary); text-decoration: none; }
+      .concept__ref a:hover { text-decoration: underline; }
+      .refs h2 { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-text-2); }
+      .refs ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; margin: 0; padding: 0; list-style: none; }
+      .refs li { font-size: 13px; line-height: 22px; color: var(--color-text-3); }
+      .refs a { color: var(--color-primary); text-decoration: none; }
+      .refs a:hover { text-decoration: underline; }
+      .note {
+        margin-top: 16px;
+        padding: 14px 20px;
+        border: 1px solid #cfe0ff;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #f4f8ff, #fbf8ff);
+        color: var(--color-text-2);
+        font-size: 13px;
+        line-height: 21px;
+      }
+      .note strong { color: var(--color-text-1); }
+
+      .num { display: inline-block; font-variant-numeric: tabular-nums; }
+      .refresh__icon { transform-origin: 50% 50%; transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+      .btn-refresh {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 36px;
+        padding: 0 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+      .dot--ok { background: #2ec98a; box-shadow: 0 0 0 3px rgba(46, 201, 138, 0.16); }
+      .dot--bad { background: #ff6b6b; box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.14); }
+      .dot--idle { background: #9aa7bd; box-shadow: 0 0 0 3px rgba(154, 167, 189, 0.16); }
+
+      @keyframes draw { from { stroke-dashoffset: 100; } }
+      @keyframes blobDrift {
+        from { transform: translate3d(0, 0, 0) scale(1); }
+        to { transform: translate3d(28px, 22px, 0) scale(1.08); }
+      }
+      @keyframes barGrow { from { transform: scaleY(0); } }
+      @keyframes bloom { from { transform: scale(0.92); opacity: 0; } }
+      @keyframes breathe {
+        0%, 100% { opacity: 0.5; transform: scale(1); }
+        50% { opacity: 0.85; transform: scale(1.08); }
+      }
+
+      /* 01 雾光蓝 */
+      .v01 { position: relative; overflow: hidden; padding: 32px; background: var(--grad-soft); }
+      .v01 .blob { position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(72px); opacity: 0.55; pointer-events: none; }
+      .v01 .b1 { top: -160px; left: -120px; background: rgba(22, 93, 255, 0.38); }
+      .v01 .b2 { top: -100px; right: -140px; background: rgba(124, 92, 255, 0.30); animation-delay: -4s; }
+      .v01 .b3 { bottom: -190px; left: 32%; background: rgba(95, 227, 181, 0.30); animation-delay: -8s; }
+      .v01.is-playing .blob { animation: blobDrift 14s ease-in-out infinite alternate; }
+      .v01 .glass {
+        position: relative;
+        z-index: 1;
+        padding: 28px;
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        border-radius: 26px;
+        background: rgba(255, 255, 255, 0.66);
+        box-shadow: var(--shadow-soft);
+        backdrop-filter: blur(24px) saturate(140%);
+      }
+      .v01 .glass__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+      .v01 .eyebrow { display: inline-block; margin-bottom: 6px; color: var(--color-primary); font-family: var(--font-mono); font-size: 11px; line-height: 16px; letter-spacing: 0.18em; }
+      .v01 h1 { margin: 0; font-size: 34px; line-height: 42px; letter-spacing: -0.02em; font-weight: 700; }
+      .v01 .sub { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; line-height: 24px; }
+      .v01 .btn-refresh { border: 1px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.6); color: var(--color-text-2); backdrop-filter: blur(10px); }
+      .v01 .btn-refresh:hover { border-color: var(--color-primary); color: var(--color-primary); }
+      .v01 .status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+      .v01 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.9); border-radius: 999px; background: rgba(255, 255, 255, 0.58); color: var(--color-text-2); font-size: 13px; line-height: 18px; }
+      .v01 .pill b { color: var(--color-text-1); font-family: var(--font-mono); font-size: 14px; }
+      .v01 .kpis { display: grid; grid-template-columns: 1.8fr 1fr 1fr 1fr; gap: 12px; margin-top: 20px; }
+      .v01 .kpi {
+        position: relative;
+        overflow: hidden;
+        padding: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.68);
+        box-shadow: 0 10px 28px -20px rgba(22, 93, 255, 0.35);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      }
+      .v01 .kpi:hover { transform: translateY(-2px); border-color: rgba(22, 93, 255, 0.35); box-shadow: 0 20px 40px -24px rgba(22, 93, 255, 0.45); }
+      .v01 .kpi--hero { background: linear-gradient(135deg, rgba(22, 93, 255, 0.16), rgba(124, 92, 255, 0.10)); border-color: rgba(22, 93, 255, 0.22); }
+      .v01 .kpi__label { display: block; color: var(--color-text-3); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; }
+      .v01 .kpi__value { display: block; margin-top: 6px; font-family: var(--font-mono); font-size: 40px; line-height: 48px; font-weight: 700; letter-spacing: -0.03em; color: var(--color-text-1); }
+      .v01 .kpi--hero .kpi__value { font-size: 56px; line-height: 64px; background: var(--grad-hero); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .v01 .kpi__hint { display: block; margin-top: 2px; color: var(--color-primary); font-size: 12px; line-height: 18px; }
+      .v01 .spark { position: absolute; right: 16px; bottom: 14px; width: 52%; height: 28px; opacity: 0.5; }
+      .v01 .spark path { fill: none; stroke: var(--color-primary); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
+      .v01.is-playing .spark path { animation: draw 1s ease-out both; }
+      .v01 .foot { display: flex; justify-content: flex-end; margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); color: var(--color-text-3); font-size: 12px; }
+      .v01 .foot time { font-family: var(--font-mono); }
+
+      /* 02 渐变便当 */
+      .v02 { padding: 32px; background: #f7f8fc; }
+      .v02 .bento-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 20px; }
+      .v02 h1 { margin: 0; font-size: 34px; line-height: 42px; letter-spacing: -0.02em; font-weight: 700; }
+      .v02 .sub { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; line-height: 24px; }
+      .v02 .btn-refresh { border: 1px solid var(--color-border-strong); background: #fff; color: var(--color-text-2); }
+      .v02 .btn-refresh:hover { border-color: var(--color-primary); color: var(--color-primary); }
+      .v02 .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 12px; }
+      .v02 .tile {
+        position: relative;
+        overflow: hidden;
+        padding: 20px;
+        border: 1px solid transparent;
+        border-radius: 20px;
+        background: linear-gradient(#fff, #fff) padding-box,
+          linear-gradient(135deg, rgba(22, 93, 255, 0.35), rgba(124, 92, 255, 0.12) 55%, rgba(95, 227, 181, 0.35)) border-box;
+        box-shadow: var(--shadow-card);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+      .v02 .tile:hover { transform: translateY(-2px); box-shadow: 0 22px 46px -24px rgba(22, 93, 255, 0.35); }
+      .v02 .tile--hero {
+        grid-column: span 5;
+        grid-row: span 2;
+        padding: 26px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: var(--grad-hero);
+        color: #fff;
+        box-shadow: 0 30px 70px -28px rgba(22, 93, 255, 0.7);
+      }
+      .v02 .tile--practice { grid-column: span 3; }
+      .v02 .tile--accuracy { grid-column: span 4; }
+      .v02 .tile--mastered { grid-column: span 3; }
+      .v02 .tile--status {
+        grid-column: span 4;
+        background: linear-gradient(135deg, rgba(22, 93, 255, 0.06), rgba(95, 227, 181, 0.08)) padding-box,
+          linear-gradient(135deg, rgba(22, 93, 255, 0.3), rgba(95, 227, 181, 0.3)) border-box;
+      }
+      .v02 .tile__label { display: block; color: var(--color-text-3); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; }
+      .v02 .tile--hero .tile__label { color: rgba(255, 255, 255, 0.72); }
+      .v02 .tile__value { display: block; margin-top: 6px; font-family: var(--font-mono); font-size: 42px; line-height: 48px; font-weight: 700; letter-spacing: -0.03em; color: var(--color-text-1); }
+      .v02 .tile--hero .tile__value { font-size: 72px; line-height: 76px; color: #fff; }
+      .v02 .tile__hint { display: inline-flex; margin-top: 10px; padding: 4px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 12px; }
+      .v02 .tile__spark { position: absolute; right: 20px; bottom: 20px; width: 55%; height: 48px; opacity: 0.3; }
+      .v02 .tile__spark path { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: 0; }
+      .v02.is-playing .tile__spark path { animation: draw 1.2s ease-out both; }
+      .v02 .bars { display: flex; align-items: flex-end; gap: 5px; height: 44px; margin-top: 14px; }
+      .v02 .bars i { flex: 1; border-radius: 3px 3px 0 0; background: var(--grad-primary); opacity: 0.85; transform-origin: bottom; }
+      .v02 .bars i:nth-child(1) { height: 38%; }
+      .v02 .bars i:nth-child(2) { height: 62%; }
+      .v02 .bars i:nth-child(3) { height: 48%; }
+      .v02 .bars i:nth-child(4) { height: 84%; }
+      .v02 .bars i:nth-child(5) { height: 70%; }
+      .v02.is-playing .bars i { animation: barGrow 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+      .v02.is-playing .bars i:nth-child(2) { animation-delay: 40ms; }
+      .v02.is-playing .bars i:nth-child(3) { animation-delay: 80ms; }
+      .v02.is-playing .bars i:nth-child(4) { animation-delay: 120ms; }
+      .v02.is-playing .bars i:nth-child(5) { animation-delay: 160ms; }
+      .v02 .progress { height: 8px; margin-top: 16px; border-radius: 999px; background: rgba(22, 93, 255, 0.12); overflow: hidden; }
+      .v02 .progress i { display: block; height: 100%; border-radius: 999px; background: var(--grad-primary); }
+      .v02 .dots { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 14px; }
+      .v02 .dots i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(22, 93, 255, 0.28); }
+      .v02 .dots i.on { background: var(--grad-primary); border-color: transparent; }
+      .v02 .status-lines { margin-top: 10px; }
+      .v02 .status-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(22, 93, 255, 0.10); font-size: 13px; }
+      .v02 .status-line:last-child { border-bottom: 0; }
+      .v02 .status-line b { font-family: var(--font-mono); font-size: 14px; }
+      .v02 .foot { display: flex; justify-content: flex-end; margin-top: 16px; color: var(--color-text-3); font-size: 12px; }
+      .v02 .foot time { font-family: var(--font-mono); }
+
+      /* 03 水墨渐层 */
+      .v03 { position: relative; overflow: hidden; padding: 40px 36px 32px; background: #f8f8f5; }
+      .v03 .ink-wash {
+        position: absolute;
+        top: -180px;
+        left: -80px;
+        width: 720px;
+        height: 520px;
+        border-radius: 50%;
+        background:
+          radial-gradient(45% 55% at 35% 40%, rgba(22, 93, 255, 0.30), transparent 70%),
+          radial-gradient(40% 50% at 70% 30%, rgba(95, 227, 181, 0.35), transparent 70%),
+          radial-gradient(35% 45% at 55% 70%, rgba(124, 92, 255, 0.18), transparent 70%);
+        filter: blur(36px);
+        opacity: 0.55;
+        pointer-events: none;
+      }
+      .v03.is-playing .ink-wash { animation: bloom 1.4s ease-out both; }
+      .v03 .ink-head { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+      .v03 .ink-kicker { display: block; margin-bottom: 10px; color: var(--color-primary); font-family: var(--font-mono); font-size: 11px; line-height: 16px; letter-spacing: 0.2em; }
+      .v03 h1 { margin: 0; font-family: var(--font-serif); font-size: 56px; line-height: 64px; font-weight: 600; letter-spacing: 0.02em; }
+      .v03 .sub { margin: 8px 0 0; color: var(--color-text-2); font-family: var(--font-serif); font-size: 18px; line-height: 28px; }
+      .v03 .btn-refresh { border: 1px solid var(--color-text-1); background: transparent; color: var(--color-text-1); }
+      .v03 .ink-rule { position: relative; z-index: 1; height: 8px; margin: 24px 0 0; border-top: 3px solid var(--color-text-1); border-bottom: 1px solid var(--color-text-1); }
+      .v03 .ink-status { position: relative; z-index: 1; display: flex; border-bottom: 1px solid var(--color-text-1); }
+      .v03 .ink-status .item { flex: 1; padding: 14px 0; }
+      .v03 .ink-status .item + .item { border-left: 1px solid rgba(27, 31, 36, 0.5); padding-left: 20px; }
+      .v03 .ink-status .label { display: flex; align-items: center; gap: 8px; color: var(--color-text-3); font-size: 12px; line-height: 18px; letter-spacing: 0.08em; }
+      .v03 .ink-status .value { display: block; margin-top: 4px; font-family: var(--font-mono); font-size: 16px; line-height: 22px; }
+      .v03 .ink-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); }
+      .v03 .stat { padding: 22px 0 0; }
+      .v03 .stat + .stat { border-left: 1px solid rgba(27, 31, 36, 0.18); padding-left: 20px; }
+      .v03 .stat__label { display: block; color: var(--color-text-3); font-size: 12px; line-height: 18px; letter-spacing: 0.08em; }
+      .v03 .stat__value { display: block; margin-top: 6px; font-family: var(--font-serif); font-style: italic; font-size: 64px; line-height: 68px; font-weight: 400; letter-spacing: -0.03em; color: var(--color-text-1); }
+      .v03 .stat--accent .stat__value { color: var(--color-primary); }
+      .v03 .foot { position: relative; z-index: 1; margin-top: 24px; padding-top: 10px; border-top: 1px solid rgba(27, 31, 36, 0.18); color: var(--color-text-3); font-size: 12px; text-align: right; }
+      .v03 .foot time { font-family: var(--font-mono); }
+
+      /* 04 液态银蓝 */
+      @property --angle {
+        syntax: "<angle>";
+        initial-value: 0deg;
+        inherits: false;
+      }
+      .v04 { position: relative; overflow: hidden; padding: 36px; background: linear-gradient(135deg, #f7f9fd, #e9eef7 50%, #f5f2ff); }
+      .v04 .orb {
+        position: absolute;
+        top: -180px;
+        right: -120px;
+        width: 520px;
+        height: 520px;
+        border-radius: 50%;
+        background: conic-gradient(from 120deg, rgba(22, 93, 255, 0.30), rgba(95, 227, 181, 0.30), rgba(167, 139, 250, 0.30), rgba(22, 93, 255, 0.30));
+        filter: blur(80px);
+        opacity: 0.55;
+      }
+      .v04 .panel {
+        position: relative;
+        padding: 1px;
+        border-radius: 28px;
+        background: conic-gradient(from var(--angle), #165dff, #5fe3b5, #a78bfa, #165dff);
+      }
+      .v04.is-playing .panel { animation: angleSpin 10s linear infinite; }
+      @keyframes angleSpin { to { --angle: 360deg; } }
+      .v04 .panel__inner {
+        padding: 28px;
+        border-radius: 27px;
+        background: rgba(255, 255, 255, 0.78);
+        backdrop-filter: blur(26px) saturate(150%);
+      }
+      .v04 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+      .v04 .eyebrow { display: inline-block; margin-bottom: 6px; color: var(--color-primary); font-family: var(--font-mono); font-size: 11px; line-height: 16px; letter-spacing: 0.18em; }
+      .v04 h1 { margin: 0; font-size: 34px; line-height: 42px; letter-spacing: -0.02em; font-weight: 700; }
+      .v04 .sub { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; line-height: 24px; }
+      .v04 .btn-refresh { border: 1px solid rgba(22, 93, 255, 0.22); background: rgba(255, 255, 255, 0.8); color: var(--color-text-2); }
+      .v04 .btn-refresh:hover { border-color: var(--color-primary); color: var(--color-primary); }
+      .v04 .status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+      .v04 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid rgba(22, 93, 255, 0.14); border-radius: 999px; background: rgba(255, 255, 255, 0.7); color: var(--color-text-2); font-size: 13px; line-height: 18px; }
+      .v04 .pill b { color: var(--color-text-1); font-family: var(--font-mono); font-size: 14px; }
+      .v04 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+      .v04 .kpi {
+        position: relative;
+        overflow: hidden;
+        padding: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        border-radius: 16px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(244, 247, 255, 0.82));
+        box-shadow: inset 0 1px 0 #fff, 0 10px 24px -18px rgba(22, 93, 255, 0.45);
+      }
+      .v04 .kpi::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.85) 45%, transparent 60%);
+        transform: translateX(-120%);
+        transition: transform 0.5s ease;
+        pointer-events: none;
+      }
+      .v04 .kpi:hover::after { transform: translateX(120%); }
+      .v04 .kpi__label { display: block; color: var(--color-text-3); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; }
+      .v04 .kpi__value {
+        display: block;
+        margin-top: 6px;
+        font-family: var(--font-mono);
+        font-size: 42px;
+        line-height: 48px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        background: linear-gradient(180deg, #165dff, #4c3fe0);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .v04 .foot { display: flex; justify-content: flex-end; margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(22, 93, 255, 0.12); color: var(--color-text-3); font-size: 12px; }
+      .v04 .foot time { font-family: var(--font-mono); }
+
+      /* 05 深海学习 */
+      .v05 { position: relative; overflow: hidden; padding: 32px; background: linear-gradient(160deg, #0a1020, #0e1830 55%, #0a1526); color: #fff; }
+      .v05 .grid-bg {
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(rgba(255, 255, 255, 0.10) 1px, transparent 1px);
+        background-size: 24px 24px;
+        mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
+        opacity: 0.35;
+      }
+      .v05 .glow {
+        position: absolute;
+        top: -180px;
+        right: -100px;
+        width: 520px;
+        height: 520px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(76, 141, 255, 0.45), transparent 65%);
+        filter: blur(40px);
+      }
+      .v05.is-playing .glow { animation: breathe 5s ease-in-out infinite; }
+      .v05 .head { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+      .v05 .eyebrow { display: inline-block; margin-bottom: 6px; color: #7fb0ff; font-family: var(--font-mono); font-size: 11px; line-height: 16px; letter-spacing: 0.18em; }
+      .v05 h1 { margin: 0; color: #fff; font-size: 34px; line-height: 42px; letter-spacing: -0.02em; font-weight: 700; }
+      .v05 .sub { margin: 4px 0 0; color: rgba(255, 255, 255, 0.6); font-size: 15px; line-height: 24px; }
+      .v05 .btn-refresh { border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.82); }
+      .v05 .btn-refresh:hover { border-color: rgba(127, 176, 255, 0.6); color: #fff; }
+      .v05 .cards { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+      .v05 .card {
+        padding: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(16px);
+      }
+      .v05 .card--hero {
+        grid-column: span 2;
+        grid-row: span 2;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border-color: rgba(127, 176, 255, 0.35);
+        background: linear-gradient(135deg, rgba(76, 141, 255, 0.35), rgba(95, 227, 181, 0.12));
+        box-shadow: 0 0 40px -10px rgba(76, 141, 255, 0.45);
+      }
+      .v05 .card__label { display: block; color: rgba(255, 255, 255, 0.55); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; }
+      .v05 .card__value { display: block; margin-top: 6px; color: #fff; font-family: var(--font-mono); font-size: 44px; line-height: 48px; font-weight: 700; letter-spacing: -0.03em; }
+      .v05 .card--hero .card__value { font-size: 60px; line-height: 64px; text-shadow: 0 0 24px rgba(127, 176, 255, 0.55); }
+      .v05 .card__hint { display: inline-flex; margin-top: 8px; padding: 4px 8px; border: 1px solid rgba(127, 176, 255, 0.3); border-radius: 999px; color: #9cc4ff; font-size: 12px; }
+      .v05 .card__spark { width: 100%; height: 44px; margin-top: 12px; opacity: 0.7; }
+      .v05 .card__spark path { fill: none; stroke: #7fb0ff; stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: 0; }
+      .v05.is-playing .card__spark path { animation: draw 1.2s ease-out both; }
+      .v05 .status { display: grid; gap: 4px; margin-top: 10px; }
+      .v05 .status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.10); font-size: 13px; color: rgba(255, 255, 255, 0.72); }
+      .v05 .status-row:last-child { border-bottom: 0; }
+      .v05 .status-row b { color: #fff; font-family: var(--font-mono); font-size: 14px; }
+      .v05 .foot { position: relative; z-index: 1; display: flex; justify-content: flex-end; margin-top: 18px; color: rgba(255, 255, 255, 0.4); font-size: 12px; }
+      .v05 .foot time { font-family: var(--font-mono); }
+
+      @container stage (max-width: 767px) {
+        .v01 { padding: 20px; }
+        .v01 .blob { width: 280px; height: 280px; filter: blur(60px); }
+        .v01 .glass { padding: 18px; border-radius: 22px; }
+        .v01 h1 { font-size: 28px; line-height: 36px; }
+        .v01 .sub { font-size: 14px; line-height: 22px; }
+        .v01 .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .v01 .kpi { padding: 12px; }
+        .v01 .kpi--hero { grid-column: 1 / -1; }
+        .v01 .kpi--hero .kpi__value { font-size: 48px; line-height: 56px; }
+        .v01 .kpi__value { font-size: 30px; line-height: 38px; }
+
+        .v02 { padding: 20px; }
+        .v02 h1 { font-size: 28px; line-height: 36px; }
+        .v02 .sub { font-size: 14px; line-height: 22px; }
+        .v02 .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+        .v02 .tile--hero { grid-column: span 2; grid-row: auto; min-height: 220px; }
+        .v02 .tile--hero .tile__value { font-size: 56px; line-height: 60px; }
+        .v02 .tile--practice,
+        .v02 .tile--accuracy,
+        .v02 .tile--mastered,
+        .v02 .tile--status { grid-column: span 1; }
+        .v02 .tile__value { font-size: 34px; line-height: 40px; }
+
+        .v03 { padding: 26px 18px 22px; }
+        .v03 .ink-wash { width: 420px; height: 340px; filter: blur(30px); }
+        .v03 h1 { font-size: 40px; line-height: 48px; }
+        .v03 .sub { font-size: 16px; line-height: 24px; }
+        .v03 .ink-status { display: block; }
+        .v03 .ink-status .item + .item { border-left: 0; border-top: 1px solid rgba(27, 31, 36, 0.18); padding-left: 0; }
+        .v03 .ink-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .v03 .stat { padding: 16px 0 0; }
+        .v03 .stat + .stat { border-left: 1px solid rgba(27, 31, 36, 0.18); padding-left: 12px; }
+        .v03 .stat:nth-child(odd) { border-left: 0; padding-left: 0; }
+        .v03 .stat:nth-child(n + 3) { border-top: 1px solid rgba(27, 31, 36, 0.18); margin-top: 12px; }
+        .v03 .stat__value { font-size: 48px; line-height: 52px; }
+
+        .v04 { padding: 20px; }
+        .v04 .panel__inner { padding: 18px; }
+        .v04 h1 { font-size: 28px; line-height: 36px; }
+        .v04 .sub { font-size: 14px; line-height: 22px; }
+        .v04 .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .v04 .kpi__value { font-size: 36px; line-height: 42px; }
+
+        .v05 { padding: 20px; }
+        .v05 h1 { font-size: 28px; line-height: 36px; }
+        .v05 .sub { font-size: 14px; line-height: 22px; }
+        .v05 .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .v05 .card--hero { grid-column: span 2; grid-row: auto; min-height: 220px; }
+        .v05 .card--hero .card__value { font-size: 48px; line-height: 52px; }
+        .v05 .card__value { font-size: 34px; line-height: 40px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.001ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+        <path d="M20 5v6h-6" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m9 6 6 6-6 6" />
+      </symbol>
+    </svg>
+
+    <header class="lab-bar">
+      <div class="lab-bar__inner">
+        <div class="lab-bar__top">
+          <span class="lab-wordmark">BABABOI · GRADIENT LAB</span>
+          <div class="lab-controls">
+            <div class="seg" role="group" aria-label="预览宽度">
+              <button class="seg__btn is-active" type="button" data-width="desktop" aria-pressed="true">桌面 1180</button>
+              <button class="seg__btn" type="button" data-width="mobile" aria-pressed="false">手机 390</button>
+            </div>
+            <button class="replay-btn" type="button" id="replay">重播动效</button>
+          </div>
+        </div>
+        <div class="lab-tabs" role="tablist" aria-label="首页顶部渐变方案">
+          <button class="lab-tab is-active" id="tab-01" type="button" role="tab" aria-selected="true" aria-controls="panel-01" data-target="01">01 雾光蓝</button>
+          <button class="lab-tab" id="tab-02" type="button" role="tab" aria-selected="false" aria-controls="panel-02" data-target="02" tabindex="-1">02 渐变便当</button>
+          <button class="lab-tab" id="tab-03" type="button" role="tab" aria-selected="false" aria-controls="panel-03" data-target="03" tabindex="-1">03 水墨渐层</button>
+          <button class="lab-tab" id="tab-04" type="button" role="tab" aria-selected="false" aria-controls="panel-04" data-target="04" tabindex="-1">04 液态银蓝</button>
+          <button class="lab-tab" id="tab-05" type="button" role="tab" aria-selected="false" aria-controls="panel-05" data-target="05" tabindex="-1">05 深海学习</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="lab-main">
+      <div class="stage" data-width="desktop" id="stage">      <section class="variant v01 is-active" data-variant="01" id="panel-01" role="tabpanel" aria-labelledby="tab-01">
+        <div class="blob b1"></div>
+        <div class="blob b2"></div>
+        <div class="blob b3"></div>
+        <div class="glass">
+          <header class="glass__head">
+            <div>
+              <span class="eyebrow">LEARNING PULSE</span>
+              <h1>学习首页</h1>
+              <p class="sub">11月28日 星期六 · 继续你的错题闭环。</p>
+            </div>
+            <button class="btn-refresh refresh" type="button">
+              <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+              刷新
+            </button>
+          </header>
+          <div class="status">
+            <span class="pill"><i class="dot dot--ok"></i>进行中任务 <b>0 个</b></span>
+            <span class="pill"><i class="dot dot--bad"></i>失败任务 <b>0 个</b></span>
+            <span class="pill"><i class="dot dot--idle"></i>未完成草稿 <b>无</b></span>
+          </div>
+          <div class="kpis">
+            <div class="kpi kpi--hero">
+              <span class="kpi__label">错题总数</span>
+              <strong class="kpi__value"><span class="num" data-count="12">12</span></strong>
+              <span class="kpi__hint">本周 +2</span>
+              <svg class="spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M0 22 L18 18 L32 20 L48 12 L64 15 L80 8 L96 11 L120 3" /></svg>
+            </div>
+            <div class="kpi"><span class="kpi__label">练习次数</span><strong class="kpi__value"><span class="num" data-count="24">24</span></strong></div>
+            <div class="kpi"><span class="kpi__label">正确率</span><strong class="kpi__value"><span class="num" data-count="67" data-suffix="%">67%</span></strong></div>
+            <div class="kpi"><span class="kpi__label">已掌握</span><strong class="kpi__value"><span class="num" data-count="3">3</span></strong></div>
+          </div>
+          <footer class="foot">统计更新于 <time>11-28 16:03</time></footer>
+        </div>
+      </section>
+
+      <section class="variant v02" data-variant="02" id="panel-02" role="tabpanel" aria-labelledby="tab-02" hidden>
+        <header class="bento-head">
+          <div>
+            <h1>学习首页</h1>
+            <p class="sub">11月28日 星期六 · 继续你的错题闭环。</p>
+          </div>
+          <button class="btn-refresh refresh" type="button">
+            <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+            刷新
+          </button>
+        </header>
+        <div class="bento">
+          <article class="tile tile--hero">
+            <span class="tile__label">错题总数</span>
+            <strong class="tile__value"><span class="num" data-count="12">12</span></strong>
+            <span class="tile__hint">本周 +2</span>
+            <svg class="tile__spark" viewBox="0 0 160 48" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M0 40 L20 32 L40 36 L60 22 L80 28 L100 14 L120 20 L140 8 L160 12" /></svg>
+          </article>
+          <article class="tile tile--practice">
+            <span class="tile__label">练习次数</span>
+            <strong class="tile__value"><span class="num" data-count="24">24</span></strong>
+            <div class="bars"><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="tile tile--accuracy">
+            <span class="tile__label">正确率</span>
+            <strong class="tile__value"><span class="num" data-count="67" data-suffix="%">67%</span></strong>
+            <div class="progress"><i style="width: 67%"></i></div>
+          </article>
+          <article class="tile tile--mastered">
+            <span class="tile__label">已掌握</span>
+            <strong class="tile__value"><span class="num" data-count="3">3</span></strong>
+            <div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="tile tile--status">
+            <span class="tile__label">今日状态</span>
+            <div class="status-lines">
+              <div class="status-line"><span><i class="dot dot--ok"></i> 进行中任务</span><b>0 个</b></div>
+              <div class="status-line"><span><i class="dot dot--bad"></i> 失败任务</span><b>0 个</b></div>
+              <div class="status-line"><span><i class="dot dot--idle"></i> 未完成草稿</span><b>无</b></div>
+            </div>
+          </article>
+        </div>
+        <footer class="foot">统计更新于 <time>11-28 16:03</time></footer>
+      </section>
+
+      <section class="variant v03" data-variant="03" id="panel-03" role="tabpanel" aria-labelledby="tab-03" hidden>
+        <div class="ink-wash"></div>
+        <header class="ink-head">
+          <div>
+            <span class="ink-kicker">学习台账 · 2026.11.28</span>
+            <h1>学习首页</h1>
+            <p class="sub">继续你的错题闭环。</p>
+          </div>
+          <button class="btn-refresh refresh" type="button">
+            <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+            刷新
+          </button>
+        </header>
+        <div class="ink-rule"></div>
+        <div class="ink-status">
+          <div class="item"><span class="label"><i class="dot dot--ok"></i>进行中任务</span><span class="value">0 个</span></div>
+          <div class="item"><span class="label"><i class="dot dot--bad"></i>失败任务</span><span class="value">0 个</span></div>
+          <div class="item"><span class="label"><i class="dot dot--idle"></i>未完成草稿</span><span class="value">无</span></div>
+        </div>
+        <div class="ink-stats">
+          <div class="stat"><span class="stat__label">错题总数</span><span class="stat__value"><span class="num" data-count="12">12</span></span></div>
+          <div class="stat"><span class="stat__label">练习次数</span><span class="stat__value"><span class="num" data-count="24">24</span></span></div>
+          <div class="stat stat--accent"><span class="stat__label">正确率</span><span class="stat__value"><span class="num" data-count="67" data-suffix="%">67%</span></span></div>
+          <div class="stat"><span class="stat__label">已掌握</span><span class="stat__value"><span class="num" data-count="3">3</span></span></div>
+        </div>
+        <footer class="foot">统计更新于 <time>11-28 16:03</time></footer>
+      </section>
+      <section class="variant v04" data-variant="04" id="panel-04" role="tabpanel" aria-labelledby="tab-04" hidden>
+        <div class="orb"></div>
+        <div class="panel">
+          <div class="panel__inner">
+            <header class="head">
+              <div>
+                <span class="eyebrow">LIQUID CONSOLE</span>
+                <h1>学习首页</h1>
+                <p class="sub">11月28日 星期六 · 继续你的错题闭环。</p>
+              </div>
+              <button class="btn-refresh refresh" type="button">
+                <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+                刷新
+              </button>
+            </header>
+            <div class="status">
+              <span class="pill"><i class="dot dot--ok"></i>进行中任务 <b>0 个</b></span>
+              <span class="pill"><i class="dot dot--bad"></i>失败任务 <b>0 个</b></span>
+              <span class="pill"><i class="dot dot--idle"></i>未完成草稿 <b>无</b></span>
+            </div>
+            <div class="kpis">
+              <div class="kpi"><span class="kpi__label">错题总数</span><strong class="kpi__value"><span class="num" data-count="12">12</span></strong></div>
+              <div class="kpi"><span class="kpi__label">练习次数</span><strong class="kpi__value"><span class="num" data-count="24">24</span></strong></div>
+              <div class="kpi"><span class="kpi__label">正确率</span><strong class="kpi__value"><span class="num" data-count="67" data-suffix="%">67%</span></strong></div>
+              <div class="kpi"><span class="kpi__label">已掌握</span><strong class="kpi__value"><span class="num" data-count="3">3</span></strong></div>
+            </div>
+            <footer class="foot">统计更新于 <time>11-28 16:03</time></footer>
+          </div>
+        </div>
+      </section>
+
+      <section class="variant v05" data-variant="05" id="panel-05" role="tabpanel" aria-labelledby="tab-05" hidden>
+        <div class="grid-bg"></div>
+        <div class="glow"></div>
+        <header class="head">
+          <div>
+            <span class="eyebrow">NIGHT STUDY</span>
+            <h1>学习首页</h1>
+            <p class="sub">11月28日 星期六 · 继续你的错题闭环。</p>
+          </div>
+          <button class="btn-refresh refresh" type="button">
+            <svg class="refresh__icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh" /></svg>
+            刷新
+          </button>
+        </header>
+        <div class="cards">
+          <article class="card card--hero">
+            <div>
+              <span class="card__label">错题总数</span>
+              <strong class="card__value"><span class="num" data-count="12">12</span></strong>
+              <span class="card__hint">本周 +2</span>
+            </div>
+            <svg class="card__spark" viewBox="0 0 160 44" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M0 36 L20 28 L40 32 L60 18 L80 24 L100 12 L120 18 L140 6 L160 10" /></svg>
+          </article>
+          <article class="card"><span class="card__label">练习次数</span><strong class="card__value"><span class="num" data-count="24">24</span></strong></article>
+          <article class="card"><span class="card__label">正确率</span><strong class="card__value"><span class="num" data-count="67" data-suffix="%">67%</span></strong></article>
+          <article class="card"><span class="card__label">已掌握</span><strong class="card__value"><span class="num" data-count="3">3</span></strong></article>
+          <article class="card">
+            <span class="card__label">今日状态</span>
+            <div class="status">
+              <div class="status-row"><span><i class="dot dot--ok"></i> 进行中任务</span><b>0 个</b></div>
+              <div class="status-row"><span><i class="dot dot--bad"></i> 失败任务</span><b>0 个</b></div>
+              <div class="status-row"><span><i class="dot dot--idle"></i> 未完成草稿</span><b>无</b></div>
+            </div>
+          </article>
+        </div>
+        <footer class="foot">统计更新于 <time>11-28 16:03</time></footer>
+      </section></div>
+
+      <section class="concept" aria-live="polite">
+        <div class="concept__head">
+          <h2 class="concept__title" id="concept-title">01 雾光蓝</h2>
+          <div class="chips" id="concept-chips"></div>
+        </div>
+        <p class="concept__motion" id="concept-motion"></p>
+        <p class="concept__fit" id="concept-fit"></p>
+        <p class="concept__ref" id="concept-ref"></p>
+      </section>
+
+      <section class="refs" aria-label="设计参考">
+        <h2>设计参考</h2>
+        <ul>
+          <li><a href="https://superdesign.dev/library/glassmorphism-dashboard-frosted-sunrise-analytics-ui" target="_blank" rel="noopener">Superdesign · Frosted Sunrise Analytics</a></li>
+          <li><a href="https://liquidglassdesign.com/blog/glassmorphism-dashboard-design" target="_blank" rel="noopener">Liquid Glass Design · 玻璃仪表盘规则</a></li>
+          <li><a href="https://www.behance.net/gallery/235290851/VELION-AI-Website-Bento-Layout-Gradient-Glow" target="_blank" rel="noopener">VELION · Bento &amp; Gradient Glow</a></li>
+          <li><a href="https://informeek.com/components/cards/bento-grid-spotlight-dashboard/" target="_blank" rel="noopener">Informeek · Bento Spotlight</a></li>
+          <li><a href="https://devdojo.com/inspiration/steep" target="_blank" rel="noopener">Steep · serif over watercolour haze</a></li>
+          <li><a href="https://devault.design/design-md/exclusive-web/editorial-studio--12dcbc39" target="_blank" rel="noopener">Devault · Editorial Studio</a></li>
+          <li><a href="https://ref.theseeker.io/en/r/7465" target="_blank" rel="noopener">TheSeeker · Student Learning Portal</a></li>
+          <li><a href="https://madegooddesigns.com/inspiration/ui/course-dashboard-web-minimal-fe43445c7bf1" target="_blank" rel="noopener">Made Good · Course Dashboard</a></li>
+        </ul>
+      </section>
+
+      <div class="note">
+        <strong>设计阶段说明：</strong>这一版有意放开渐变、玻璃、光影、大字号与自由圆角，用来寻找突破点；产品锚点仍是冷灰底 + Arco 蓝 + 系统字体。选中方案后再一起决定哪些效果能进入真实页面。
+      </div>
+    </main>
+
+    <script>
+      window.__labErrors = [];
+      window.addEventListener("error", function (event) {
+        window.__labErrors.push(String(event.message || event.error || "unknown"));
+      });
+
+      (function () {
+        "use strict";
+
+        var IDS = ["01", "02", "03", "04", "05"];
+        var REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var stage = document.getElementById("stage");
+        var tabs = Array.prototype.slice.call(document.querySelectorAll("[role='tab']"));
+        var active = "01";
+        var rafs = [];
+
+        var CONCEPTS = {
+          "01": {
+            name: "01 雾光蓝",
+            keywords: ["极光", "玻璃", "大数字"],
+            motion: "极光缓慢漂移，玻璃卡片悬停抬升 2px，数字计数，迷你折线绘制。",
+            fit: "想要 premium SaaS 的质感，又保留冷蓝学术底色。",
+            ref: { label: "Superdesign · Frosted Sunrise Analytics", url: "https://superdesign.dev/library/glassmorphism-dashboard-frosted-sunrise-analytics-ui" }
+          },
+          "02": {
+            name: "02 渐变便当",
+            keywords: ["便当", "渐变砖", "主次"],
+            motion: "瓷砖依次上浮，柱状图生长，悬停时渐变边框变亮，数字计数。",
+            fit: "想让顶部像作品集一样有节奏，一眼分清主次。",
+            ref: { label: "VELION · Bento & Gradient Glow", url: "https://www.behance.net/gallery/235290851/VELION-AI-Website-Bento-Layout-Gradient-Glow" }
+          },
+          "03": {
+            name: "03 水墨渐层",
+            keywords: ["衬线", "水墨", "大字号"],
+            motion: "水墨光晕缓慢晕开，标题与数字遮罩揭示，数字计数。",
+            fit: "想让学习数据有出版物/档案的气质，最不像普通后台。",
+            ref: { label: "Steep · serif over watercolour haze", url: "https://devdojo.com/inspiration/steep" }
+          },
+          "04": {
+            name: "04 液态银蓝",
+            keywords: ["液态", "锥形渐变", "玻璃"],
+            motion: "1px 锥形渐变边框缓慢旋转，卡片流光扫过，数字计数。",
+            fit: "想要最强的未来感，适合演示开场。",
+            ref: { label: "Liquid Glass Design · 玻璃仪表盘规则", url: "https://liquidglassdesign.com/blog/glassmorphism-dashboard-design" }
+          },
+          "05": {
+            name: "05 深海学习",
+            keywords: ["暗色", "发光", "玻璃"],
+            motion: "蓝色光晕呼吸，卡片边框提亮，迷你折线绘制，数字计数。",
+            fit: "想做夜间/专注模式，或高对比演示版本。",
+            ref: { label: "VELION · dark bento / gradient glow", url: "https://www.behance.net/gallery/235290851/VELION-AI-Website-Bento-Layout-Gradient-Glow" }
+          }
+        };
+
+        function clearRafs() {
+          rafs.forEach(function (id) { cancelAnimationFrame(id); });
+          rafs = [];
+        }
+
+        function setFinals(panel) {
+          panel.querySelectorAll("[data-count]").forEach(function (el) {
+            el.textContent = el.dataset.count + (el.dataset.suffix || "");
+          });
+        }
+
+        function runCounts(panel) {
+          panel.querySelectorAll("[data-count]").forEach(function (el, index) {
+            var target = Number(el.dataset.count);
+            var suffix = el.dataset.suffix || "";
+            var start = performance.now() + index * 40;
+            var duration = 520;
+
+            el.textContent = "0" + suffix;
+
+            function tick(now) {
+              var progress = Math.min(1, Math.max(0, (now - start) / duration));
+              var eased = 1 - Math.pow(1 - progress, 3);
+              el.textContent = Math.round(target * eased) + suffix;
+              if (progress < 1) {
+                rafs.push(requestAnimationFrame(tick));
+              } else {
+                el.textContent = target + suffix;
+              }
+            }
+
+            rafs.push(requestAnimationFrame(tick));
+          });
+        }
+
+        function playVariant(id) {
+          clearRafs();
+          var panel = document.querySelector(".variant[data-variant='" + id + "']");
+          if (!panel) return;
+
+          panel.classList.remove("is-playing");
+          void panel.offsetWidth;
+
+          if (REDUCE) {
+            setFinals(panel);
+            return;
+          }
+
+          panel.classList.add("is-playing");
+          runCounts(panel);
+        }
+
+        function updateConcept(id) {
+          var concept = CONCEPTS[id];
+          document.getElementById("concept-title").textContent = concept.name;
+
+          var chips = document.getElementById("concept-chips");
+          chips.replaceChildren();
+          concept.keywords.forEach(function (keyword) {
+            var chip = document.createElement("span");
+            chip.className = "chip";
+            chip.textContent = keyword;
+            chips.appendChild(chip);
+          });
+
+          document.getElementById("concept-motion").textContent = concept.motion;
+          document.getElementById("concept-fit").textContent = concept.fit;
+
+          var ref = document.getElementById("concept-ref");
+          var link = document.createElement("a");
+          link.href = concept.ref.url;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = concept.ref.label;
+          ref.replaceChildren(document.createTextNode("参考："), link);
+        }
+
+        function activate(id, shouldPlay) {
+          if (IDS.indexOf(id) === -1) return;
+          active = id;
+
+          tabs.forEach(function (tab) {
+            var on = tab.dataset.target === id;
+            tab.classList.toggle("is-active", on);
+            tab.setAttribute("aria-selected", String(on));
+            tab.tabIndex = on ? 0 : -1;
+          });
+
+          document.querySelectorAll(".variant").forEach(function (panel) {
+            var on = panel.dataset.variant === id;
+            panel.hidden = !on;
+            panel.classList.toggle("is-active", on);
+            if (!on) panel.classList.remove("is-playing");
+          });
+
+          updateConcept(id);
+          history.replaceState(null, "", "#" + id);
+          if (shouldPlay !== false) playVariant(id);
+        }
+
+        function spinRefresh(button) {
+          var icon = button.querySelector(".refresh__icon");
+          if (!icon) return;
+          var degree = (Number(icon.dataset.deg || 0) + 180) % 720;
+          icon.dataset.deg = String(degree);
+          icon.style.transform = "rotate(" + degree + "deg)";
+        }
+
+        var hash = (location.hash || "").replace("#", "");
+        var initial = IDS.indexOf(hash) >= 0 ? hash : "01";
+        activate(initial, false);
+        window.setTimeout(function () { playVariant(initial); }, 30);
+
+        tabs.forEach(function (tab) {
+          tab.addEventListener("click", function () { activate(tab.dataset.target, true); });
+        });
+
+        document.querySelectorAll("[data-width]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            stage.dataset.width = button.dataset.width;
+            document.querySelectorAll("[data-width]").forEach(function (other) {
+              var on = other === button;
+              other.classList.toggle("is-active", on);
+              other.setAttribute("aria-pressed", String(on));
+            });
+          });
+        });
+
+        document.getElementById("replay").addEventListener("click", function () {
+          playVariant(active);
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.key === "r" || event.key === "R") {
+            playVariant(active);
+            return;
+          }
+          if (/^[1-5]$/.test(event.key)) {
+            activate("0" + event.key, true);
+          }
+        });
+
+        document.addEventListener("click", function (event) {
+          var refresh = event.target.closest(".refresh");
+          if (refresh) spinRefresh(refresh);
+        });
+      })();
+    </script>
+  </body>
+</html>
