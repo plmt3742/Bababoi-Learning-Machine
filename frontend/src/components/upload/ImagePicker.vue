@@ -140,7 +140,7 @@ defineExpose({ requestGallery, requestCamera })
         拍照
       </button>
       <span class="picker-actions__hint">
-        手机可直接调用相机；非 HTTPS 环境可能只能从相册选择。
+        手机可直接拍照，或从相册选择。
       </span>
     </div>
 

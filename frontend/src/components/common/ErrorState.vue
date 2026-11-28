@@ -29,7 +29,10 @@ const emit = defineEmits<{ retry: [] }>()
     </div>
     <h3>{{ title }}</h3>
     <p>{{ message }}</p>
-    <p v-if="code" class="error-code">{{ code }}</p>
+    <details v-if="code" class="error-details">
+      <summary>错误详情</summary>
+      <p class="error-code">{{ code }}</p>
+    </details>
     <div class="state-card__actions">
       <button v-if="showRetry" class="btn btn--danger btn--sm" type="button" @click="emit('retry')">
         {{ retryLabel }}
@@ -89,7 +92,18 @@ const emit = defineEmits<{ retry: [] }>()
   text-wrap: pretty;
 }
 
+.error-details {
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+
+.error-details summary {
+  cursor: pointer;
+}
+
 .error-code {
+  margin-top: 4px;
   color: var(--color-danger-text);
   font-family: var(--font-mono);
   font-size: var(--text-sm);

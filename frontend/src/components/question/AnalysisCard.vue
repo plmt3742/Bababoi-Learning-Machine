@@ -124,7 +124,7 @@ const knowledgePoints = computed(() => props.analysis?.knowledge_points ?? [])
           </div>
         </div>
 
-        <p class="ai-foot">由 deepseek-flash 生成，并随错题保存；请结合教材推导核对。</p>
+        <p class="ai-foot">由 AI 生成，请结合教材推导核对。</p>
       </template>
 
       <div v-if="!analysis && !pending" class="analysis-actions">

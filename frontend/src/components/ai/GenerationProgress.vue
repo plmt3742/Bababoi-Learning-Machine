@@ -221,7 +221,7 @@ const quizMeta = computed(() => {
     case 'queued':
       return task ? '排队中，等待开始' : '生成任务已提交，等待状态同步'
     case 'running':
-      return time ? `${time} · 正在生成 3 道题` : '正在生成并校验 3 道题'
+      return time ? `${time} · 正在生成 3 道题` : '正在生成 3 道题'
     case 'done':
       if (props.generatedCount > 0) {
         return time ? `${time} · ${props.generatedCount} 道` : `${props.generatedCount} 道相似题`
@@ -241,13 +241,13 @@ const quizMeta = computed(() => {
 const validationMeta = computed(() => {
   switch (validationState.value) {
     case 'queued':
-      return '等待生成完成后校验'
+      return '等待生成结果'
     case 'running':
-      return '正在校验生成结果'
+      return '正在整理生成结果'
     case 'done':
-      return props.generatedCount > 0 ? `${props.generatedCount} / 3 通过结构校验` : '等待结果同步'
+      return props.generatedCount > 0 ? `${props.generatedCount} / 3 道已生成` : '等待结果同步'
     case 'failed':
-      return '校验未通过'
+      return '生成结果不可用'
     case 'waiting':
       if (hasFailure.value) return '等待失败任务重试'
       if (analysisState.value === 'canceled' || quizState.value === 'canceled') return '任务已取消'
@@ -272,7 +272,7 @@ const steps = computed<StepView[]>(() => [
   },
   {
     key: 'validation',
-    title: '校验 / 完成',
+    title: '完成',
     state: validationState.value,
     meta: validationMeta.value,
   },

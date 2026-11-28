@@ -9,11 +9,10 @@
       </div>
     </div>
 
-    <div class="sk-kpis">
-      <div v-for="index in 4" :key="`kpi-${index}`" class="sk-kpi">
+    <div class="sk-stat-line">
+      <div v-for="index in 4" :key="`stat-${index}`" class="sk-stat-line__cell">
         <span class="sk sk--label" />
-        <span class="sk sk--number" />
-        <span class="sk sk--hint" />
+        <span class="sk sk--stat-value" />
       </div>
     </div>
 
@@ -70,33 +69,30 @@
   height: 24px;
 }
 
-.sk-kpis {
+.sk-stat-line {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.sk-kpi {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-height: 136px;
-  padding: var(--space-5);
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 
-.sk--number {
-  width: 48%;
-  height: 28px;
-  margin-top: var(--space-1);
+.sk-stat-line__cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 12px var(--space-5);
 }
 
-.sk--hint {
-  width: 68%;
-  height: 14px;
-  margin-top: auto;
+.sk-stat-line__cell + .sk-stat-line__cell {
+  border-left: 1px solid var(--color-border);
+}
+
+.sk--stat-value {
+  width: 34%;
+  height: 22px;
+  margin-top: 1px;
 }
 
 .sk-panels {
@@ -147,8 +143,20 @@
 }
 
 @media (max-width: 1023px) {
-  .sk-kpis {
+  .sk-stat-line {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sk-stat-line__cell + .sk-stat-line__cell {
+    border-left: 0;
+  }
+
+  .sk-stat-line__cell:nth-child(even) {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .sk-stat-line__cell:nth-child(n + 3) {
+    border-top: 1px solid var(--color-border);
   }
 
   .sk-panels {
@@ -165,14 +173,12 @@
     padding: var(--space-3) var(--space-4);
   }
 
-  .sk-kpis,
-  .sk-panels {
-    gap: var(--space-3);
+  .sk-stat-line__cell {
+    padding: 10px var(--space-4);
   }
 
-  .sk-kpi {
-    min-height: 124px;
-    padding: var(--space-4);
+  .sk-panels {
+    gap: var(--space-3);
   }
 
   .sk-panel {

@@ -63,7 +63,10 @@ const draftLabel = computed(() => {
       <span class="status-strip__label">失败任务</span>
       <span
         class="status-strip__value"
-        :class="{ 'status-strip__value--muted': failedCount === null }"
+        :class="{
+          'status-strip__value--muted': failedCount === null,
+          'status-strip__value--danger': failedCount !== null && failedCount > 0,
+        }"
       >
         {{ failedText }}
         <span v-if="failedCount !== null" class="status-strip__unit">个</span>
@@ -160,6 +163,10 @@ const draftLabel = computed(() => {
 
 .status-strip__value--muted {
   color: var(--color-text-3);
+}
+
+.status-strip__value--danger {
+  color: var(--color-danger-text);
 }
 
 .status-strip__unit {

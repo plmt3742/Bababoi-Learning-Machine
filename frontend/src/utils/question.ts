@@ -1,4 +1,4 @@
-import type { Difficulty, MasteryStatus, QuestionType, ValidationStatus } from '../api/types'
+import type { Difficulty, MasteryStatus, QuestionType } from '../api/types'
 import { parseApiTimeOrNull } from './time'
 
 const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
@@ -31,12 +31,6 @@ const DIFFICULTY_COLORS: Record<Difficulty, string> = {
   hard: 'red',
 }
 
-const VALIDATION_STATUS_LABELS: Record<ValidationStatus, string> = {
-  valid: '已校验',
-  fallback: '降级生成',
-  invalid: '未通过校验',
-}
-
 export function questionTypeLabel(type: QuestionType | null | undefined): string {
   return type ? QUESTION_TYPE_LABELS[type] : '解答题'
 }
@@ -55,10 +49,6 @@ export function difficultyLabel(difficulty: Difficulty | null | undefined): stri
 
 export function difficultyColor(difficulty: Difficulty | null | undefined): string {
   return difficulty ? DIFFICULTY_COLORS[difficulty] : 'gray'
-}
-
-export function validationStatusLabel(status: ValidationStatus): string {
-  return VALIDATION_STATUS_LABELS[status]
 }
 
 function toDate(value: string): Date | null {
