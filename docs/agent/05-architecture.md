@@ -7,7 +7,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 
 # 05 · 架构与契约
 
-> 状态：**v0.6.38**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.6.40**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -394,12 +394,13 @@ erDiagram
 | 429 | `VISION_PREVIOUS_PENDING` | 同人已有不同参数的识图任务在排队/运行（B 档任务化） |
 | 404 | `VISION_JOB_NOT_FOUND` | 识图任务不存在或不属于本人（B 档任务化） |
 | 502 | `AI_PROVIDER_ERROR` | LLM 供应商错误 |
+| 502 | `AI_INVALID_KEY` | 供应商鉴权失败（401/403）：Key 无效/过期/被禁用；任务级 `error_code` 同名，前端指引去设置检查（#128） |
 | 504 | `AI_TIMEOUT` | LLM 超时 |
 | 422 | `AI_INVALID_OUTPUT` | AI 输出无法解析/校验失败 |
 | 422 | `AI_INVALID_IMAGE` | 图片无法识别为题目/内容为空/格式不支持 |
 | 500 | `INTERNAL_ERROR` | 未预期错误（不暴露堆栈） |
 
-> `AI_PROVIDER_ERROR` 的例外：BYOK 写入时服务端缺 `SETTINGS_ENCRYPTION_KEY`（或 key 非法）返回 **503**，不是 502；客户端按 `code` 分支不受影响（BE-020 §6.9）。
+> `AI_PROVIDER_ERROR` 的例外：BYOK **写入**时服务端缺 `SETTINGS_ENCRYPTION_KEY`（或 key 非法）返回 **503**，不是 502；客户端按 `code` 分支不受影响（BE-020 §6.9）。**读接口不碰密文，保持 200**（#128 定案：25 号文档的「PUT/GET 503」收窄为「仅 PUT 503」）。
 
 ### 6.3 认证
 
@@ -1300,6 +1301,7 @@ VITE_API_BASE_URL=/api/v1
 | 2026-11-28 | v0.6.38 | **11-28 安全定案落地**：管理端 `POST /admin/logout` 吊销 token（`token_version+1`，bump 独立提交，审计失败不回滚吊销；学生登出仍不吊销，多设备共存）；`must_change_password` 门禁做进 `get_current_user` 全局默认拒绝，白名单仅 `/auth/me`、`/auth/change-password`、`/auth/logout`（端点标记，新增端点默认受保护）；登录响应顶层补 `must_change_password`；改密成功清标记与临时密码过期时间；审批入口必须拒绝 `role != student`（BE-030 实现时遵守） | 人机 / agent ；#124 review 整改：AI 日志 operation 出口/筛选双向映射（库内 analysis/quiz ↔ 管理端 analyze/generate）、失败率告警 `current` 改为百分比、非本地环境（含 staging）管理员口令 ≥12 位 |
 | 2026-11-28 | v0.6.37 | **#123/#124 复核修复**：`password_reset_requests` DTO 补 `used_at`（前端判断申请是否已兑现）；管理端登录改用独立限流桶 `admin-login`（不再与学生登录互锁）；`/admin/*` 父 router 默认 `require_admin`（登录单独匿名 router）；搜索统一转义 `%`/`_`（`utils/search.py`）；`seed_admin.py` 生产允许首次创建（口令 ≥12 位）、改口令必须 `--reset --yes` | 人机 / agent |
 | 2026-11-28 | v0.6.36 | **ADM-003/007/011 只读端点**：overview 真实聚合（用户/内容/AI/任务/密码申请/趋势）、users 列表详情、tasks 列表详情（真实 timeline）、ai-logs 列表详情（不含 raw）、audit 列表详情（中文动作名可搜）、password-requests 只读、alerts 四类实时推导、system 真实探活；列表 DTO 出口 camelCase（按 `admin/src/types.ts`），时间/耗时由后端格式化为 UTC+8 展示串；`/auth/me` 补 `role`；CORS 默认加 admin 5174 开发来源 | 人机 / agent |
+| 2026-11-28 | v0.6.40 | **BYOK 两个边界（#128）**：AI 客户端把供应商 401/403 映射为 `AI_INVALID_KEY`（新增错误码；任务级 `error_code` 与同步 `/questions/from-image` 同码，HTTP 502，不回 401 以免前端误判登录失效）；`GET /settings/ai` **保持 200**：读接口不解密，不因缺加密密钥改变只读行为（25 号文档同步收窄为「仅 PUT 503」，避免本地/无 Key 环境整个 AI 面板变 503）；无迁移、无 OpenAPI schema 变化（错误码枚举变了，快照重导） | 人机 |
 | 2026-11-28 | v0.6.32 | **ADM-002/009 地基落地**：`users` 增加 role/disabled/must_change_password/临时密码过期，新增 `admin_audit_logs`、`password_reset_requests`、`admin_alert_acks`（迁移 `9a4c7d2e8b1f`）；`require_admin` 每次查 DB，角色不进 JWT；实现 `/admin/auth/login`（8h token）、`/admin/me`、`/admin/logout`（登录/登出写审计）；新增错误码 `ACCOUNT_DISABLED`、`ADMIN_REQUIRED`；§6.10 端点表按 `admin/src/api/admin.ts` 校正（去掉 `/metrics/*`、`PATCH users`、`content_flags` 等早期草稿叫法） | 人机 / agent |
 | 2026-11-28 | v0.6.31 | **Admin API 入口与线上密码重置定稿**：新增 §6.10（ADR-005/009）；`users.role`、`admin_audit_logs`、`password_reset_requests`、`content_flags` 待建；公开密码申请固定 202 泛化响应；临时密码登录带 `must_change_password`，改密前仅放行 `/auth/me`、`/auth/logout`、`/auth/change-password`，其他业务 403 `PASSWORD_CHANGE_REQUIRED`；补临时密码重新生成端点 | 霹雳马桶 / agent |
 | 2026-11-04 | v0 | 初稿：架构、数据模型、API、AI 流水线 | 霹雳马桶 / agent |
