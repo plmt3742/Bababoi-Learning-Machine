@@ -103,6 +103,7 @@ flowchart LR
 | HTTP | Axios | 拦截器/错误处理成熟 | SSE 用 `fetch`，不用 Axios |
 | 渲染 | markdown-it + KaTeX + DOMPurify | 题目/解析含 Markdown/LaTeX | 必须先 sanitize 再 `v-html` |
 | 图表 | ECharts（vue-echarts） | 统计页够用 | 按需引入，避免包过大 |
+| 3D 小纸 | Three.js 0.170 | 与 mascot 3D 设计稿同款挤出卡片/贴图 | 仅首页 `HomeMascot` 组件加载；不引入 OrbitControls；动效受 `prefers-reduced-motion` 控制 |
 | 时间 | dayjs | 轻量 | 统一 UTC 存储、+8 显示 |
 | 后端 | Python 3.13 + FastAPI | 已确认；异步/SSE/OpenAPI 友好 | 项目统一 3.13；用 uv 固定 3.13 |
 | 校验 | Pydantic v2 | FastAPI 原生；AI 输出校验 | 用 `model_validate_json` |
@@ -1072,7 +1073,7 @@ src/
   stores/       # auth、question、practice、ui
   router/       # 路由表、守卫
   views/        # 页面
-  components/   # layout / question / ai / upload / common
+  components/   # layout / home / question / ai / upload / common
   composables/  # useAuth、useSSE、useImagePicker、usePagination、useAsyncState
   utils/        # markdown、sanitize、format、error
   styles/       # tokens、arco 主题、global

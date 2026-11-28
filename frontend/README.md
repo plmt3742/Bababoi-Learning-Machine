@@ -8,6 +8,8 @@ Vue 3 + Vite + TypeScript + Arco Design Vue。
 > 应用壳、路由、设计 tokens、API client、Mock API、登录/注册与路由守卫、错题录入/列表/详情、
 > 练习、统计、三种题型编辑器、图片裁剪与多题条目、草稿双写、三段并发生成 UI、首页学习概览、
 > 个人设置（BYOK）均已可用。
+> 2026-11-29 首页工作台专项优化：01-04 发丝线分区、实时时钟、题型/章节/知识点、48px 箭头操作区、
+> Three.js 3D 小纸、7 天曲线与透明品牌 favicon；设计稿在 `design-lab/`。
 
 ## 技术栈（实际安装版本）
 
@@ -25,6 +27,7 @@ Vue 3 + Vite + TypeScript + Arco Design Vue。
 | KaTeX              | 0.19.1                         |
 | Mermaid            | 12.3.0（仅 mermaid 围栏时动态加载） |
 | DOMPurify          | 3.4.17                         |
+| Three.js           | 0.170.0（首页 3D 小纸；@types/three 0.170.0） |
 | ESLint             | 10.14.0（flat config）         |
 | Prettier           | 3.9.10                         |
 | 组件自动导入       | unplugin-vue-components 32.1.0 |
@@ -173,6 +176,17 @@ VITE_USE_MOCK=true
 - `< 768px`：appbar 收为品牌 + 当前页；底部快捷导航为 首页 / 错题 / 录入 / 任务 / 练习，内容预留 safe-area。
 - 首页 `/`、统计、设置均已实现；统计/设置属于 P1，不在主 appbar 中占位。
 
+## 首页学习工作台（2026-11-29 专项优化）
+
+- `components/home/HomeLearningWorkbench.vue`：01-04 发丝线编号分区；实时时钟；科目/题型/时间/章节/知识点；
+  48px 箭头操作区（指针跟随 ±3px，点击只在按钮内部梭出后跳转）；最近聚焦题目卡；空/错降级。
+- `components/home/HomeMascot.vue`：Three.js 0.170 挤出卡片，与 `docs/product/drafts/mascot-3d` 同款几何/贴图；
+  指针跟随、眼睛跟随、轻微水平拖动、分栏线遮罩；仅首页组件加载，不引 OrbitControls。
+- `components/home/HomePulseChart.vue` + `utils/pulse.ts`：近 7 天曲线、遮罩式左向右绘制、悬停浮层；
+  `tests/pulse-chart.test.ts` 覆盖坐标/刻度/路径。
+- `design-lab/`：分块 V1/V2/V3、题型卡、按钮与 3D 小纸状态设计稿（静态，不参与生产构建）。
+- favicon 使用 3×3 品牌点阵，透明背景。
+
 ## 当前目录
 
 ```text
@@ -183,6 +197,7 @@ src/
 ├── components/
 │   ├── ai/              # GenerationProgress（阶段进度/失败重试/停止等待）
 │   ├── common/          # PageHeader、MarkdownRenderer、Empty/Error/LoadingSkeleton
+│   ├── home/            # HomeLearningWorkbench、HomePulseChart、HomeMascot（Three.js）
 │   ├── layout/          # AppShell、AppTopBar、BrandMark、navigation（Calm 顶部 appbar）
 │   └── question/        # QuestionCard、AnalysisCard、GeneratedQuestionCard
 ├── composables/         # useTaskPolling（/tasks 轮询、超时与卸载清理）
@@ -190,8 +205,9 @@ src/
 ├── stores/              # pinia 单例 + auth store
 ├── styles/              # tokens / arco-theme / global
 ├── types/               # env、RouteMeta 类型扩展
-├── utils/               # markdown/KaTeX 渲染、错题标签、日期与任务文案
-└── views/               # 登录 + 错题录入/列表/详情 + 任务中心 + 其余占位页
+├── utils/               # markdown/KaTeX、错题标签、统计/时间、pulse 图表几何
+└── views/               # 登录 + 错题录入/列表/详情 + 任务中心 + 首页/统计/设置
+design-lab/              # 首页/按钮/题型/分块设计稿（静态，不参与构建）
 ```
 
 除 `/login` 外，AppShell 下的页面都需要登录；未登录访问会跳转到
@@ -212,7 +228,7 @@ src/
 
 ## 测试
 
-- `pnpm test` 运行 Vitest 单元测试，覆盖 API 归一化、任务错误码、草稿、图片映射（含无上限多选）、统计、设置校验、时间解析、三段取消态（9 files / 41 tests）。
+- `pnpm test` 运行 Vitest 单元测试，覆盖 API 归一化、任务错误码、草稿、图片映射（含无上限多选）、统计、设置校验、时间解析、三段取消态、首页 pulse 几何（15 files / 88 tests）。
 - `pnpm test:watch` 本地监听；CI 的 frontend job 会执行 `pnpm test`。
 - E2E（Playwright）暂未接入，核心路径仍以手工冒烟为主。
 

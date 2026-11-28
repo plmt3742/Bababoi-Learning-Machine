@@ -240,6 +240,8 @@ BababoiLearningMachine/
 | `frontend/src/api/` | Axios 实例、端点函数、请求/响应类型 | 业务组件、页面状态 |
 | `frontend/src/components/` | 可复用展示/交互组件 | 页面级数据请求（放 views/composables） |
 | `frontend/src/components/common/` | 共享 UI（PageHeader/Empty/Error/Loading/Markdown/Tag） | 业务组件、API 调用 |
+| `frontend/src/components/home/` | 首页工作台、7 天曲线、3D 小纸（Three.js） | 页面级数据请求（放 views/composables） |
+| `frontend/design-lab/` | 首页/按钮/题型/分块设计稿（静态，不参与构建） | 生产代码、后端接口 |
 | `frontend/src/components/upload/` | 图片上传、预览、手机拍照/相册入口 | 业务 API 编排（放 views/composables） |
 | `frontend/src/components/settings/` | 设置页独立表单卡（账号安全/修改密码） | 页面级数据请求（放 views/composables） |
 | `frontend/src/views/` | 路由页面，负责编排数据与组件 | 大段可复用 UI（拆到 components） |
