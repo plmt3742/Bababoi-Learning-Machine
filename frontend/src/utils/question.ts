@@ -31,6 +31,21 @@ const DIFFICULTY_COLORS: Record<Difficulty, string> = {
   hard: 'red',
 }
 
+const KNOWLEDGE_POINT_DESCRIPTIONS: Record<string, string> = {
+  单调性: '函数在区间上的增减趋势与判定',
+  导数: '用变化率与切线斜率分析函数',
+  极值: '局部最大值、最小值的判定与求解',
+  极限: '数列与函数趋近某值时的变化趋势',
+  积分: '累积量、面积与不定积分的计算',
+  微分方程: '建立并求解含导数的方程',
+  线性方程组: '用消元法或矩阵方法求解',
+  矩阵: '线性变换与矩阵运算',
+  特征值: '矩阵的固有方向与伸缩比例',
+  概率: '随机事件与随机变量的取值规律',
+}
+
+const DEFAULT_KNOWLEDGE_DESCRIPTION = '从典型错题入手，梳理概念与常用解法'
+
 export function questionTypeLabel(type: QuestionType | null | undefined): string {
   return type ? QUESTION_TYPE_LABELS[type] : '解答题'
 }
@@ -49,6 +64,10 @@ export function difficultyLabel(difficulty: Difficulty | null | undefined): stri
 
 export function difficultyColor(difficulty: Difficulty | null | undefined): string {
   return difficulty ? DIFFICULTY_COLORS[difficulty] : 'gray'
+}
+
+export function knowledgePointDescription(name: string): string {
+  return KNOWLEDGE_POINT_DESCRIPTIONS[name.trim()] ?? DEFAULT_KNOWLEDGE_DESCRIPTION
 }
 
 function toDate(value: string): Date | null {
