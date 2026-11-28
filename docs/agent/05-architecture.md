@@ -394,7 +394,7 @@ erDiagram
 | 429 | `VISION_PREVIOUS_PENDING` | 同人已有不同参数的识图任务在排队/运行（B 档任务化） |
 | 404 | `VISION_JOB_NOT_FOUND` | 识图任务不存在或不属于本人（B 档任务化） |
 | 502 | `AI_PROVIDER_ERROR` | LLM 供应商错误 |
-| 502 | `AI_INVALID_KEY` | 供应商鉴权失败（401/403）：Key 无效/过期/被禁用；任务级 `error_code` 同名，前端指引去设置检查（#128） |
+| 502 | `AI_INVALID_KEY` | 供应商鉴权失败（401/403）：Key 无效/过期/被禁用；任务级 `error_code` 同名，BYOK 提示去设置页，平台 Key 提示联系助教（#128） |
 | 504 | `AI_TIMEOUT` | LLM 超时 |
 | 422 | `AI_INVALID_OUTPUT` | AI 输出无法解析/校验失败 |
 | 422 | `AI_INVALID_IMAGE` | 图片无法识别为题目/内容为空/格式不支持 |
