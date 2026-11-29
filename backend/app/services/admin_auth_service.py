@@ -20,14 +20,22 @@ from app.utils.client_ip import client_ip
 
 logger = logging.getLogger(__name__)
 
-# 管理端登录单独一个桶：与学生登录共桶时，管理员输错 5 次会把同一出口 IP 的
-# 全班学生锁 60 秒，反过来学生乱试也能把管理员挡在门外。
-admin_login_limiter = SlidingWindowLimiter(
+# 管理端登录两层限流，与学生登录对称：
+# 账号桶（5/60s）防针对某个管理员名的爆破；IP 桶（20/900s）限出口的总成本。
+# 只按 IP 的话，针对 admin 的爆破上限就是 20 次/15 分钟；加上账号桶后
+# 5 次/分钟即锁，严格 3 倍以上。管理端单人低频，被恶意锁 60 秒可接受。
+admin_account_limiter = SlidingWindowLimiter(
     f"{settings.login_rate_limit}/{settings.login_rate_window_s} seconds",
     code=ErrorCode.AUTH_RATE_LIMITED,
     message="登录失败次数过多，请稍后再试",
 )
-_ADMIN_LIMITER_NS = "admin-login"
+admin_login_ip_limiter = SlidingWindowLimiter(
+    f"{settings.admin_login_ip_rate_limit}/{settings.admin_login_ip_rate_window_s} seconds",
+    code=ErrorCode.AUTH_RATE_LIMITED,
+    message="登录失败次数过多，请稍后再试",
+)
+_ACCOUNT_NS = "admin-login-account"
+_IP_NS = "admin-login-ip"
 
 
 def admin_login(
@@ -36,14 +44,17 @@ def admin_login(
     """凭用户名密码登录管理端；只允许 role=admin。
 
     失败口径：账号不存在/密码错误统一 401（不泄露账号是否存在）；密码正确但不是
-    管理员或已被禁用返回 403。失败计数只进管理端自己的限流桶。
+    管理员或已被禁用返回 403。失败计数进管理端自己的账号桶 + IP 桶。
     """
     ip = client_ip(request)
-    admin_login_limiter.check(_ADMIN_LIMITER_NS, ip)
+    key = username.strip().casefold()
+    admin_account_limiter.check(_ACCOUNT_NS, key)
+    admin_login_ip_limiter.check(_IP_NS, ip)
     user = session.scalar(select(User).where(User.username == username))
 
     if user is None or not verify_password(password, user.password_hash):
-        admin_login_limiter.record(_ADMIN_LIMITER_NS, ip)
+        admin_account_limiter.record(_ACCOUNT_NS, key)
+        admin_login_ip_limiter.record(_IP_NS, ip)
         raise ApiError(
             ErrorCode.AUTH_INVALID_CREDENTIALS, "用户名或密码错误", 401
         )
@@ -54,7 +65,7 @@ def admin_login(
     if user.role != "admin":
         raise ApiError(ErrorCode.ADMIN_REQUIRED, "需要管理员权限", 403)
 
-    admin_login_limiter.reset(_ADMIN_LIMITER_NS, ip)
+    admin_account_limiter.reset(_ACCOUNT_NS, key)
     user.last_login_at = utcnow()
     audit_service.record(
         session, action="admin.login", request=request, actor=user, result="success"
