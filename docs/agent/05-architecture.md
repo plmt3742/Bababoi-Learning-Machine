@@ -7,7 +7,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 
 # 05 · 架构与契约
 
-> 状态：**v0.6.41**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.6.43**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -383,7 +383,7 @@ erDiagram
 | 405 | `METHOD_NOT_ALLOWED` | 方法用错；以前被统统标成 `VALIDATION_ERROR`，前端会误查表单字段；issue #11 新增 |
 | 409 | `USERNAME_TAKEN` | 用户名已存在 |
 | 409 | `DRAFT_VERSION_CONFLICT` | 草稿版本冲突 |
-| 409 | `PRACTICE_DUPLICATE` | 60 秒内相同作答重复提交（BE-012） |
+| 409 | `PRACTICE_DUPLICATE` | 30 秒内同一生成题重复提交（BE-012） |
 | 404 | `TASK_NOT_FOUND` | 任务不存在 |
 | 413 | `UPLOAD_TOO_LARGE` | 图片超限 |
 | 415 | `UPLOAD_UNSUPPORTED_TYPE` | 图片格式不支持 |
@@ -419,7 +419,7 @@ erDiagram
 - JWT `sub=user_id`、`ver=token_version`，`exp=7d`；MVP 不做 refresh token。
 - **多设备共存（BE-028，2026-11-21 定案单 §3）**：`users.token_version` 只在**全踢**动作时 +1——改密（BE-029）、未来的管理员强制下线。**登录不 +1**（手机拍题 + 电脑做题互不打扰），**登出也不 +1**（否则手机上退出会把电脑踢下线）。`get_current_user` 发现 `ver` 与库里不一致即 401 `AUTH_TOKEN_EXPIRED`（复用该码，前端本来就是"401 清 token 回登录页"）。改密成功后**所有设备（含当前）都要重新登录**，这正是"密码被同学知道后自救"的机制。**没有 `ver` 的老 token 按 0 处理**，部署本身不会集体踢人，用户第一次改密后旧 token 才失效。
 - 登录失败 5 次/分钟/IP 限流：`limits` 的 **MovingWindow**（精确滑动窗口，不是固定窗口——边界突刺会在两秒内放行 2×额度）。默认进程内存存储，只对单实例成立；多实例把 `RATE_LIMIT_STORAGE_URL` 换成 `redis://…`（需 `limits[redis]`），调用点不用改。标识符带**业务命名空间**（`login` / `register` 前缀）：两个限流器即使配成同一额度，共享存储下也不会共用一个桶。
-- **注册按 IP 30 次/小时**（`REGISTER_RATE_LIMIT` / `REGISTER_RATE_WINDOW_S`）：注册是零成本的，不挡就能"换号"绕过按用户的 AI 额度。默认取 30 而不是 3：实验室考核全班通常共用一个 NAT 出口，3/小时会把正常注册挡在外面；公开部署想收紧再调小。**30 是硬上限**：全班同一出口时第 31 个成功注册会 429，需等窗口滑过或临时调高；重名 409 不扣额度（额度在重名检查之后扣），所以"打错用户名重试"不会吃掉名额。
+- **注册按 IP 30 次/小时**（`REGISTER_RATE_LIMIT` / `REGISTER_RATE_WINDOW_S`）：注册是零成本的，不挡就能"换号"绕过按用户的 AI 额度。默认取 30 而不是 3：实验室考核全班通常共用一个 NAT 出口，3/小时会把正常注册挡在外面；公开部署想收紧再调小。**30 是硬上限**：全班同一出口时第 31 个成功注册会 429，需等窗口滑过或临时调高；重名 409 不扣额度（额度在重名检查之后扣），所以"打错用户名重试"不会吃掉名额；重名探测另有独立桶 `register-probe`（20 次/小时/IP），409 不扣注册额度但探测会记账，防止零成本用户名枚举。
 - 两个限流的额度字符串在**启动期解析**（`validate_rate_limit_config`），配置写错不会拖到第一个请求才炸；额度/窗口 **≤0 直接拒绝**（`limits.parse` 会把 `5/0 seconds` 静默当成 1 秒窗口、`0/3600 seconds` 变成永远 429）。
 - IP 取法见 §9.5：反代部署必须配 `TRUSTED_PROXIES`，否则全站共享一个限流桶。**支持单个 IP 与 CIDR**（如 `172.19.0.0/16`）——Docker 下后端看到的对端是网桥网关，建议按 `docker network inspect` 的实际网段填，容器重建后也不失效。
 
@@ -427,7 +427,7 @@ erDiagram
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/questions` | 创建错题；`{content_md, answer_md?, explanation_md?, subject, chapter?, question_type, options?, blanks?, tags?: string[], image_path?, source_type?}`；`content_md` ≤5000（§5.2）；保存后自动入队 analysis；返回 `{question, task_id}` |
+| POST | `/questions` | 创建错题；`{content_md, answer_md?, explanation_md?, subject, chapter?, question_type, options?, blanks?, tags?: string[], image_path?, source_type?}`；`content_md` ≤5000（§5.2）；`image_path` 必须是本人已上传的合法标识符（格式/归属/存在，否则 404 `NOT_FOUND` 且不落库）；保存后自动入队 analysis；返回 `{question, task_id}` |
 | GET | `/questions` | 列表；`?page&page_size&subject&tag&mastery_status&q&sort=created_at_desc`；返回 `excerpt`；列表项含 `image_path`（错题本要显示原图/缩略图只能靠它，逐条再请求详情不算实现）；`q` 的搜索范围 = 题干 + 知识点标签名（PRD 5.2.3），大小写不敏感 |
 | GET | `/questions/{id}` | 详情；含 `tags`、`analysis`、`tasks`、`generated_questions`（可选 `include=generated`） |
 | PATCH | `/questions/{id}` | 更新题干/答案/解析/学科/章节/标签/`analysis`/`mastery_status` + **`question_type`/`options`/`blanks` 完整三题型编辑（BE-025 已实现）**：切换题型会清掉不适用的一半（`solve`→两项清空、`choice`→清 `blanks`、`blank`→清 `options`），未提交的字段保持原值（`exclude_unset`）；四个结构输入（题型/题干/选项/空位）任一变动都由 `validate_type_payload` 整题复核，不合法 **400 且整笔回滚**，message 走 `structure_problem_zh` 的中文文案 |
@@ -495,7 +495,7 @@ erDiagram
 | GET | `/practice-records` | 分页；`?page&page_size`；附加过滤 `?generated_question_id=`（BE-012 新增，练习页回显用） |
 | GET | `/practice/due` | 今日待复习队列；`?limit=6&subject=`；返回 `{items: [{generated_question, parent: {id, subject, excerpt, mastery_status}, last_practiced_at, due_reason}], total}` |
 
-> BE-012 防重复口径：同用户、同生成题、同 `user_answer`、同 `is_correct`，60 秒窗口内再次提交返回 `409 PRACTICE_DUPLICATE`（时长不参与比对）；窗口外允许重复。生成题不存在/不属于当前用户/已删除一律 `404 NOT_FOUND`。
+> BE-012 防重复口径：同用户、同生成题，30 秒窗口内再次提交返回 `409 PRACTICE_DUPLICATE`（不再比对 `user_answer` / `is_correct`——按字面比对时改一个空格就是新记录；时长不参与比对）；窗口外允许重复。生成题不存在/不属于当前用户/已删除一律 `404 NOT_FOUND`。
 >
 > 已知风险：防重复是“先查后插”，并发请求理论上仍可能双双通过；MVP 单人单端可接受，BE-016 再收紧。整组重生成会软删旧 3 题，对旧题补交返回 404；已入库的 practice_records 不受影响。
 
@@ -1309,6 +1309,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-11-29 | v0.6.43 | **安全复核三处后端修复（#136/#137/#138）**：建题 `image_path` 复用 `image_service.resolve_user_file` 校验（他人图/不存在/外部 URL 一律 404，不再写入；多题共用同一图仍合法）；注册重名新增独立探测桶 `register-probe`（20/h/IP，409 不扣注册额度但探测记账）；练习去重改为「同用户+同生成题，30 秒」，不再比对答案与判定（防刷练习次数/正确率）；新增/更新回归测试；无迁移、无 OpenAPI 变化 | 人机 |
 | 2026-11-28 | v0.6.38 | **11-28 安全定案落地**：管理端 `POST /admin/logout` 吊销 token（`token_version+1`，bump 独立提交，审计失败不回滚吊销；学生登出仍不吊销，多设备共存）；`must_change_password` 门禁做进 `get_current_user` 全局默认拒绝，白名单仅 `/auth/me`、`/auth/change-password`、`/auth/logout`（端点标记，新增端点默认受保护）；登录响应顶层补 `must_change_password`；改密成功清标记与临时密码过期时间；审批入口必须拒绝 `role != student`（BE-030 实现时遵守） | 人机 / agent ；#124 review 整改：AI 日志 operation 出口/筛选双向映射（库内 analysis/quiz ↔ 管理端 analyze/generate）、失败率告警 `current` 改为百分比、非本地环境（含 staging）管理员口令 ≥12 位 |
 | 2026-11-28 | v0.6.37 | **#123/#124 复核修复**：`password_reset_requests` DTO 补 `used_at`（前端判断申请是否已兑现）；管理端登录改用独立限流桶 `admin-login`（不再与学生登录互锁）；`/admin/*` 父 router 默认 `require_admin`（登录单独匿名 router）；搜索统一转义 `%`/`_`（`utils/search.py`）；`seed_admin.py` 生产允许首次创建（口令 ≥12 位）、改口令必须 `--reset --yes` | 人机 / agent |
 | 2026-11-28 | v0.6.36 | **ADM-003/007/011 只读端点**：overview 真实聚合（用户/内容/AI/任务/密码申请/趋势）、users 列表详情、tasks 列表详情（真实 timeline）、ai-logs 列表详情（不含 raw）、audit 列表详情（中文动作名可搜）、password-requests 只读、alerts 四类实时推导、system 真实探活；列表 DTO 出口 camelCase（按 `admin/src/types.ts`），时间/耗时由后端格式化为 UTC+8 展示串；`/auth/me` 补 `role`；CORS 默认加 admin 5174 开发来源 | 人机 / agent |
