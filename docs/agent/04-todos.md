@@ -139,7 +139,8 @@ ID:
 | FE-039 | 登录页忘记密码 + 管理员授权说明 | 霹雳马桶 | P1 | 无 | 登录页「忘记密码？」展开说明；不提交表单；登录/注册切换时收起 | DONE（旧入口保留；新流程见 FE-040） |
 | FE-040 | 忘记密码线上申请 + 强制改密引导 | 霹雳马桶 | P1 | BE-030/ADM-010 | **分两步发**：① 路由守卫 + 拦截器对 `PASSWORD_CHANGE_REQUIRED` 特判（跳改密页、不清 token）先上，零依赖；② `/forgot-password` 页面先做但**不挂登录页入口**（BE-030 前点进去 404），接口上线后再开入口。202 不提示账号是否存在 | TODO（两步，见验收列） |
 | BE-030 | 线上密码申请 + 审批 + 临时密码（后端） | 人机 | P1 | ADM-002/009 | 公开 202 泛化响应；审批入口拒绝 `role != student`；审批/拒绝/重新生成；24h；审计；吊销 token；不新增姓名/学号；改密回写 `password_reset_requests.used_at` 与清 `must_change_password` 同一事务。**硬门槛**：第一次写 `must_change_password=true` 的 PR 必须同时包含 `get_current_user` 全局门禁 + 三端点白名单（`/auth/me`、`/auth/change-password`、`/auth/logout`）——门禁已在 #124；若 #124 未合则 BE-030 必须一并带上，拆开就是假门禁或空跑 | DOING（门禁/改密清标记已在 #124；申请与审批待做） |
-| BE-031 | 今日待复习队列（#126 / #107 后端） | 人机 | P1 | BE-012 | `GET /practice/due?limit=6&subject=`；未练过优先，unmastered 1d / reviewing 3d / mastered 7d；每原题 1 道生成题；UTC 带 Z；测试 | 已完成待合（#126；05 v0.6.41） |
+| BE-031 | 今日待复习队列（#126 / #107 后端） | 人机 | P1 | BE-012 | `GET /practice/due?limit=6&subject=`；未练过优先，unmastered 1d / reviewing 3d / mastered 7d；每原题 1 道生成题；UTC 带 Z；测试 | DONE（#131 已于 2026-11-29 合并；05 v0.6.41） |
+| BE-032 | #105 v0.5 展示字段 + Mermaid prompt | 人机 | P1 | BE-005/BE-013 | `stats/overview` 两个时长字段（与流水同口径）；generated 三个练习字段（UTC Z）；`knowledge-points.mastery_history` 暂缓；分析 prompt 加 `mermaid_v1`；围栏原样往返测试 | 部分完成（围栏回归测试已补；字段/prompt 演示后做，口径见 05 §6.5c） |
 
 ### 1.8 FE-027 收口（2026-11-07）
 

@@ -7,7 +7,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 
 # 05 · 架构与契约
 
-> 状态：**v0.6.41**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.6.42**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -488,7 +488,7 @@ erDiagram
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/generated-questions/{id}` | 单题详情 |
+| GET | `/generated-questions/{id}` | 单题详情；#105 追加可选 `practice_count` / `correct_count` / `last_practiced_at`（见 §6.5c） |
 | POST | `/generated-questions/{id}/regenerate` | 单题重新生成（BE-015，**未实现**）。三段并发下的单段重排走 `POST /questions/{id}/generate` + `target_index`，已经可用 |
 | POST | `/generated-questions/{id}/feedback` | `{type: "bad_question"|"wrong_answer"|"too_easy"|"too_hard", comment?}` |
 | POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds}`；返回 201 |
@@ -530,11 +530,18 @@ erDiagram
 
 > `TaskOut` 必须含 `question_id`；P0 用 `GET /tasks` 轮询，SSE 为 P1。
 
+### 6.5c v0.5 展示字段（#105，P1，演示后实现）
+
+- `GET /stats/overview`：`total_duration_seconds` = 该用户全部 `practice_records.duration_seconds` 求和（与 `total_practice_records` 同口径，父题删除的流水也算）；`average_duration_seconds` = 四舍五入 total / 条数，0 条时为 0。
+- `GET /questions/{id}?include=generated` 与 `GET /generated-questions/{id}`：生成题增加 `practice_count` / `correct_count`（按 `practice_records` 聚合）与 `last_practiced_at`（最新一条 `created_at`，UTC 带 `Z`，未练过为 `null`）。
+- `knowledge-points/{id}.mastery_history`：当前没有该端点、前端也没有知识点页，范围确定后再定。
+- Markdown / Mermaid 围栏原样往返：存储与接口不改写、不转义；回归测试 `backend/tests/test_markdown_fence_passthrough.py`（2026-11-28 补）。
+
 ### 6.6 统计与标签（P1）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/stats/overview` | `{total_questions, total_generated_questions, total_practice_records, accuracy, mastered_count, reviewing_count, unmastered_count, weak_knowledge_points, recent_trend, updated_at}` |
+| GET | `/stats/overview` | `{total_questions, total_generated_questions, total_practice_records, accuracy, mastered_count, reviewing_count, unmastered_count, weak_knowledge_points, recent_trend, updated_at}`；#105 追加可选 `total_duration_seconds` / `average_duration_seconds`（见 §6.5c） |
 | GET | `/tags?type=` | 标签列表 |
 
 统计口径：
@@ -1309,6 +1316,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-11-28 | v0.6.42 | **v0.5 展示字段口径 + 围栏往返（#105）**：补 §6.5c——stats 两个时长字段与流水同口径、generated 三个练习字段（UTC `Z`）、knowledge-points `mastery_history` 暂缓；Markdown/Mermaid 围栏原样往返补回归测试（create / PATCH / GET 逐字符比对）。字段本身演示后实现，无迁移、OpenAPI 不变 | 人机 |
 | 2026-11-28 | v0.6.38 | **11-28 安全定案落地**：管理端 `POST /admin/logout` 吊销 token（`token_version+1`，bump 独立提交，审计失败不回滚吊销；学生登出仍不吊销，多设备共存）；`must_change_password` 门禁做进 `get_current_user` 全局默认拒绝，白名单仅 `/auth/me`、`/auth/change-password`、`/auth/logout`（端点标记，新增端点默认受保护）；登录响应顶层补 `must_change_password`；改密成功清标记与临时密码过期时间；审批入口必须拒绝 `role != student`（BE-030 实现时遵守） | 人机 / agent ；#124 review 整改：AI 日志 operation 出口/筛选双向映射（库内 analysis/quiz ↔ 管理端 analyze/generate）、失败率告警 `current` 改为百分比、非本地环境（含 staging）管理员口令 ≥12 位 |
 | 2026-11-28 | v0.6.37 | **#123/#124 复核修复**：`password_reset_requests` DTO 补 `used_at`（前端判断申请是否已兑现）；管理端登录改用独立限流桶 `admin-login`（不再与学生登录互锁）；`/admin/*` 父 router 默认 `require_admin`（登录单独匿名 router）；搜索统一转义 `%`/`_`（`utils/search.py`）；`seed_admin.py` 生产允许首次创建（口令 ≥12 位）、改口令必须 `--reset --yes` | 人机 / agent |
 | 2026-11-28 | v0.6.36 | **ADM-003/007/011 只读端点**：overview 真实聚合（用户/内容/AI/任务/密码申请/趋势）、users 列表详情、tasks 列表详情（真实 timeline）、ai-logs 列表详情（不含 raw）、audit 列表详情（中文动作名可搜）、password-requests 只读、alerts 四类实时推导、system 真实探活；列表 DTO 出口 camelCase（按 `admin/src/types.ts`），时间/耗时由后端格式化为 UTC+8 展示串；`/auth/me` 补 `role`；CORS 默认加 admin 5174 开发来源 | 人机 / agent |
