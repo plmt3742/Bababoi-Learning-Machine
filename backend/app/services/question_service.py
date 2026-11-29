@@ -30,6 +30,7 @@ from app.schemas.question import (
     structure_problem_zh,
     validate_type_payload,
 )
+from app.services import image_service
 
 # 用户手动打的标签与 AI 分析产出的知识点共用 tags 表，type 用模型默认值
 DEFAULT_TAG_TYPE = "knowledge_point"
@@ -71,6 +72,11 @@ def to_storage(value: list | None) -> list | None:
 def create(
     session: Session, user_id: int, data: QuestionCreate
 ) -> tuple[Question, GenerationTask]:
+    # 和识图/取图同一套校验：格式、归属、文件存在；否则 404。
+    # 建题不校验就等于允许写入别人的图、不存在的路径或外部 URL，是跨用户读图的踏板。
+    if data.image_path:
+        image_service.resolve_user_file(user_id, data.image_path)
+
     question = Question(
         user_id=user_id,
         subject=data.subject,
