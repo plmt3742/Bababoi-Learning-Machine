@@ -7,7 +7,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 
 # 05 · 架构与契约
 
-> 状态：**v0.6.35**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.6.41**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -407,14 +407,14 @@ erDiagram
 |---|---|---|---|
 | POST | `/auth/register` | `{username, password, email?}` | `{access_token, token_type, user}` |
 | POST | `/auth/login` | `{username, password}` | `{access_token, token_type, user, must_change_password?}` |
-| POST | `/auth/logout` | — | `204`；**只清前端**，服务端不吊销（多设备共存） |
+| POST | `/auth/logout` | — | `204`；学生端**只清前端**、服务端不吊销（多设备共存）；管理端 `/admin/logout` 吊销 token |
 | POST | `/auth/change-password` | 已登录；`{current_password, new_password}` | `204`；旧密码错 401 `AUTH_INVALID_CREDENTIALS`；新旧相同/长度不合规 400 `VALIDATION_ERROR`；频繁 429 `AUTH_RATE_LIMITED`；新密码至少 8 位且 ≤72 字节（BE-029） |
-| GET | `/auth/me` | — | `{id, username, email, created_at, must_change_password}` |
+| GET | `/auth/me` | — | `{id, username, email, created_at, role, must_change_password}` |
 
 - 密码最少 8 位（按 UTF-8 字节不超过 72，bcrypt 上限）；用户名 3–32 位，字母/数字/下划线/中文。
 - 不做邮箱自助找回；忘记密码走学生线上申请 → 管理员审批 → 临时密码（BE-030；ADR-010 / 28 §5）。学生端设置页提供凭旧密码的重置（FE-038，`POST /auth/change-password`）。
 - 公开 `POST /auth/password-reset-requests` 固定返回 202 泛化响应，不返回 `request_id`、不区分账号是否存在；用户名不存在不落库，已有 pending 不重复建单（幂等 202）。
-- 临时密码登录时 `POST /auth/login` 响应额外带 `must_change_password: true`；`GET /auth/me` 也返回该字段，供刷新/恢复会话后的路由守卫使用。改密前只放行 `GET /auth/me`、`POST /auth/logout`、`POST /auth/change-password`，其他业务接口 403 `PASSWORD_CHANGE_REQUIRED`（28 §5.4）。
+- 临时密码登录时 `POST /auth/login` 响应顶层与 `user` 内都带 `must_change_password: true`；`GET /auth/me` 也返回该字段，供刷新/恢复会话后的路由守卫使用。改密前只放行 `GET /auth/me`、`POST /auth/logout`、`POST /auth/change-password`，其他业务接口 403 `PASSWORD_CHANGE_REQUIRED`（门禁在 `get_current_user` 全局默认拒绝，白名单用端点标记；28 §5.4）。
 - JWT `sub=user_id`、`ver=token_version`，`exp=7d`；MVP 不做 refresh token。
 - **多设备共存（BE-028，2026-11-21 定案单 §3）**：`users.token_version` 只在**全踢**动作时 +1——改密（BE-029）、未来的管理员强制下线。**登录不 +1**（手机拍题 + 电脑做题互不打扰），**登出也不 +1**（否则手机上退出会把电脑踢下线）。`get_current_user` 发现 `ver` 与库里不一致即 401 `AUTH_TOKEN_EXPIRED`（复用该码，前端本来就是"401 清 token 回登录页"）。改密成功后**所有设备（含当前）都要重新登录**，这正是"密码被同学知道后自救"的机制。**没有 `ver` 的老 token 按 0 处理**，部署本身不会集体踢人，用户第一次改密后旧 token 才失效。
 - 登录失败 5 次/分钟/IP 限流：`limits` 的 **MovingWindow**（精确滑动窗口，不是固定窗口——边界突刺会在两秒内放行 2×额度）。默认进程内存存储，只对单实例成立；多实例把 `RATE_LIMIT_STORAGE_URL` 换成 `redis://…`（需 `limits[redis]`），调用点不用改。标识符带**业务命名空间**（`login` / `register` 前缀）：两个限流器即使配成同一额度，共享存储下也不会共用一个桶。
@@ -432,7 +432,7 @@ erDiagram
 | PATCH | `/questions/{id}` | 更新题干/答案/解析/学科/章节/标签/`analysis`/`mastery_status` + **`question_type`/`options`/`blanks` 完整三题型编辑（BE-025 已实现）**：切换题型会清掉不适用的一半（`solve`→两项清空、`choice`→清 `blanks`、`blank`→清 `options`），未提交的字段保持原值（`exclude_unset`）；四个结构输入（题型/题干/选项/空位）任一变动都由 `validate_type_payload` 整题复核，不合法 **400 且整笔回滚**，message 走 `structure_problem_zh` 的中文文案 |
 | DELETE | `/questions/{id}` | 软删除；204 |
 | POST | `/questions/{id}/analyze` | 重新分析，入队 `analysis` 任务；返回 `task_id` |
-| POST | `/questions/{id}/generate` | 生题入队（ADR-006 三段并发）。请求可省：整组 = 排 3 段，难度默认 `easy/medium/hard` 递增，可传 `difficulties`（长度 3，允许重复）覆盖；单段 = 传 `target_index`（1–3）+ 可选 `difficulty`。**`target_index` 是格位、`difficulty` 独立**（`target_index=3` + `easy` 合法）；一组任务数可为 **1–3**，前端不得假设恒为 3；**响应只有 `tasks`**：`{"tasks":[{"task_id","target_index","difficulty"}]}`，不再返回单个 `task_id`。整组重生成**入队即软删旧组**（`deleted_at`），每段成功只写自己那一格；旧题的 `practice_records` 保留 |
+| POST | `/questions/{id}/generate` | 生题入队（ADR-006 三段并发）。请求可省：整组 = 排 3 段，难度默认 `easy/medium/hard` 递增，可传 `difficulties`（长度 3，允许重复）覆盖；单段 = 传 `target_index`（1–3）+ 可选 `difficulty`。**`target_index` 是格位、`difficulty` 独立**（`target_index=3` + `easy` 合法）；一组任务数可为 **1–3**，前端不得假设恒为 3；**响应只有 `tasks`**：`{"tasks":[{"task_id","target_index","difficulty"}]}`，不再返回单个 `task_id`。整组重生成**入队即软删旧组**（`deleted_at`），每段成功只写自己那一格；旧题的 `practice_records` 保留。**2026-11-28（#114）**：入口先校验归属再写；同题已有 active 段时**不重复软删**（已完成的格保留到该格新任务成功按格替换），软删与 3 段入队同一次提交；worker 按格替换的软删、去重与 `has_active` 查询同样带 `user_id`（纵深防御） |
 | GET | `/questions/{id}/events` | SSE 任务进度（P1；P0 用 `/tasks` 轮询）；见 6.7 |
 
 > 生成题统一通过 `GET /questions/{id}?include=generated` 返回；不单独提供 `/questions/{id}/generated`，避免两套取法。
@@ -804,7 +804,7 @@ data: {"code":"AI_TIMEOUT","message":"AI 服务超时，请重试"}
 
 - Base URL：`/api/v1/admin`；除 `POST /admin/auth/login` 与公开的 `POST /auth/password-reset-requests` 外，全部依赖 `require_admin`。
 - 权限：`users.role = student | admin`；每次查 DB 角色，不信 token claim；学生 token 403 `ADMIN_REQUIRED`，禁用账号 403 `ACCOUNT_DISABLED`。
-- 管理员登录：`POST /admin/auth/login`、`GET /admin/me`、`POST /admin/logout`；管理端独立 localStorage key（`bababoi:admin-token`），JWT 共用同一签名密钥与 `token_version` 校验，有效期单独 8h。
+- 管理员登录：`POST /admin/auth/login`、`GET /admin/me`、`POST /admin/logout`；管理端独立 localStorage key（`bababoi:admin-token`），JWT 共用同一签名密钥与 `token_version` 校验，有效期单独 8h；**登出吊销 token**（`token_version+1`，同账号其他设备一并失效；学生账号不受影响）。
 - 实现真源：前端实际调用 `admin/src/api/admin.ts`（见 PR #120 分支）+ 28 号文档 §5/§6 + `admin/API_CONTRACT.md`。本节表格按 admin.ts 校正过，不再保留早期草稿里的 `/metrics/*`、`PATCH users`、`content_flags` 等叫法。
 
 | 模块 | 端点 |
@@ -1308,7 +1308,10 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
-| 2026-11-28 | v0.6.35 | **GET /practice/due 落地（#126 / #107 后端）**：按本节契约实现——只取当前用户未软删、名下有未软删生成题的原题；未练过优先，unmastered ≥1 天 / reviewing ≥3 天 / mastered ≥7 天（滚动 24h）；每原题只返 1 道生成题（最近答错→练习次数少→id），`last_practiced_at` UTC 带 `Z`，`limit` clamp 1–20，`total` 截断前；排序按口径 B（薄弱优先→最久未练→id）；15 条测试（含「重生成软删旧题不重置 last_practiced_at」与「紧迫度先于时间」）；无迁移，OpenAPI 快照已重导 | 人机 |
+| 2026-11-28 | v0.6.38 | **11-28 安全定案落地**：管理端 `POST /admin/logout` 吊销 token（`token_version+1`，bump 独立提交，审计失败不回滚吊销；学生登出仍不吊销，多设备共存）；`must_change_password` 门禁做进 `get_current_user` 全局默认拒绝，白名单仅 `/auth/me`、`/auth/change-password`、`/auth/logout`（端点标记，新增端点默认受保护）；登录响应顶层补 `must_change_password`；改密成功清标记与临时密码过期时间；审批入口必须拒绝 `role != student`（BE-030 实现时遵守） | 人机 / agent ；#124 review 整改：AI 日志 operation 出口/筛选双向映射（库内 analysis/quiz ↔ 管理端 analyze/generate）、失败率告警 `current` 改为百分比、非本地环境（含 staging）管理员口令 ≥12 位 |
+| 2026-11-28 | v0.6.37 | **#123/#124 复核修复**：`password_reset_requests` DTO 补 `used_at`（前端判断申请是否已兑现）；管理端登录改用独立限流桶 `admin-login`（不再与学生登录互锁）；`/admin/*` 父 router 默认 `require_admin`（登录单独匿名 router）；搜索统一转义 `%`/`_`（`utils/search.py`）；`seed_admin.py` 生产允许首次创建（口令 ≥12 位）、改口令必须 `--reset --yes` | 人机 / agent |
+| 2026-11-28 | v0.6.36 | **ADM-003/007/011 只读端点**：overview 真实聚合（用户/内容/AI/任务/密码申请/趋势）、users 列表详情、tasks 列表详情（真实 timeline）、ai-logs 列表详情（不含 raw）、audit 列表详情（中文动作名可搜）、password-requests 只读、alerts 四类实时推导、system 真实探活；列表 DTO 出口 camelCase（按 `admin/src/types.ts`），时间/耗时由后端格式化为 UTC+8 展示串；`/auth/me` 补 `role`；CORS 默认加 admin 5174 开发来源 | 人机 / agent |
+| 2026-11-28 | v0.6.41 | **GET /practice/due 落地（#126 / #107 后端）**：按本节契约实现——只取当前用户未软删、名下有未软删生成题的原题；未练过优先，unmastered ≥1 天 / reviewing ≥3 天 / mastered ≥7 天（滚动 24h）；每原题只返 1 道生成题（最近答错→练习次数少→id），`last_practiced_at` UTC 带 `Z`，`limit` clamp 1–20，`total` 截断前；排序按口径 B（薄弱优先→最久未练→id）；15 条测试（含「重生成软删旧题不重置 last_practiced_at」与「紧迫度先于时间」）；无迁移，OpenAPI 快照已重导 | 人机 |
 | 2026-11-28 | v0.6.32 | **ADM-002/009 地基落地**：`users` 增加 role/disabled/must_change_password/临时密码过期，新增 `admin_audit_logs`、`password_reset_requests`、`admin_alert_acks`（迁移 `9a4c7d2e8b1f`）；`require_admin` 每次查 DB，角色不进 JWT；实现 `/admin/auth/login`（8h token）、`/admin/me`、`/admin/logout`（登录/登出写审计）；新增错误码 `ACCOUNT_DISABLED`、`ADMIN_REQUIRED`；§6.10 端点表按 `admin/src/api/admin.ts` 校正（去掉 `/metrics/*`、`PATCH users`、`content_flags` 等早期草稿叫法） | 人机 / agent |
 | 2026-11-28 | v0.6.31 | **Admin API 入口与线上密码重置定稿**：新增 §6.10（ADR-005/009）；`users.role`、`admin_audit_logs`、`password_reset_requests`、`content_flags` 待建；公开密码申请固定 202 泛化响应；临时密码登录带 `must_change_password`，改密前仅放行 `/auth/me`、`/auth/logout`、`/auth/change-password`，其他业务 403 `PASSWORD_CHANGE_REQUIRED`；补临时密码重新生成端点 | 霹雳马桶 / agent |
 | 2026-11-04 | v0 | 初稿：架构、数据模型、API、AI 流水线 | 霹雳马桶 / agent |
@@ -1344,6 +1347,7 @@ VITE_API_BASE_URL=/api/v1
 | 2026-11-12 | v0.6.14 | **BE-024 识图结果缓存**：新增 `vision_extract_cache`（迁移 `b7c2f4a91d30`），键 = user + 图内容 sha + subject + 两跳版本；只缓存两跳成功且有题的结果（含 `incomplete`），空结果/失败不缓存；命中不写 `ai_call_logs`、响应形状不变；读前仍校验文件归属（404 语义不被绕过）；脏 payload 当未命中并删除；并发写靠唯一键只留一行。8 条缓存测试，204 passed。⚠️ 合并时若 #58 已合入，迁移 `down_revision` 需从 `3f9c1a7e5b24` 改为 `c8e1b6a4d902`（否则双 head） | 人机 |
 | 2026-11-10 | v0.6.12 | **BE-026 strict 对齐**：按前端 review 补 `generate_v3`（strict 模式 prompt 第 2 条写死「题型必须与原题一致」，`prompt_version` 按策略分叉：strict=`generate_v3`、soft=`generate_v2`，`ai_call_logs` 与 `generated_questions` 都跟着走）；新增复跑脚本 `backend/scripts/measure_type_consistency.py`，真模型 solve/choice/blank 各 3 轮 ×3 段 **27/27 题型一致、27/27 校验通过**，默认维持开启；`MockLLMClient` 假卡按「题型 × 难度」各备 9 张并跟随原题题型，strict 下队列测试不再显式关开关（176 passed） | 人机 / agent |
 | 2026-11-05 | v0.2 | Python 统一 3.13；图片录入增加“AI 框题 → 用户确认 → 裁剪识图”；P0 不做拖拽画框 | 霹雳马桶 / agent |
+| 2026-11-28 | v0.6.39 | **#114 越权软删 + #115 搜索大小写**（含安全向复核整改）：整组生题入口把归属校验提到任何写操作之前（越权请求 403 时不再先软删别人的生成题）；软删 UPDATE、worker 按格替换的软删、去重与 `has_active` 查询都带 `user_id` 作纵深防御；同题已有 active 段时不重复软删旧组（三格照常入队、已完成格保留到该格新任务按格替换），软删与 3 段入队合并为单次提交；搜索 `q` 先 `lower()`，LIKE 区分大小写的库不再漏掉含大写的关键词；`/static` 手工测试台改为**仅 `APP_ENV=development/local` 挂载**（部署模板是 staging，黑名单等于没关）；README 同步到当前进度。新增 6 条测试，312 passed；无迁移、无 OpenAPI 变化 | 人机 |
 | 2026-11-27 | v0.6.30 | **MySQL 迁移兼容修复**：`c4e8a1d62f37` 在 MySQL 上唯一键被反射成 unique Index，`batch.drop_constraint(type_="unique")` 会报 `No such constraint`——MySQL 分支改走 `DROP INDEX` + `CREATE UNIQUE`（SQLite 仍走 batch 重建，行为不变）；降级里 `d6b8`/初始 schema/`b7c2`/`e9b1` 的「先删外键依赖索引」在 MySQL 报 1553，统一改为直接删表。新增 CI `migrations-mysql`（mysql:8.4 真库 upgrade→downgrade→upgrade→单 head）。已在 MySQL 8.4.13 临时实例验证：全新库 upgrade head 到 `d6b8c2e4f901` 成功、普通 SELECT 读快照旧值 / `FOR UPDATE` 当前读、并发自增无丢更新。306 passed；SQLite 现有库无需迁移 | 人机 |
 | 2026-11-24 | v0.6.29 | **识图任务化复核修复（#100 review）**：排队超时分支改条件 UPDATE，堵住"临界点判超时覆盖已认领的 running、`mark_done` 静默丢结果"的竞态；`mark_done/mark_failed` rowcount=0 留日志 + 锁冲突重试一次；独立 janitor 线程每 30s 扫 deadline 超 30s 仍 running 的行做运行期自愈（`attempts>=2` → failed，否则回队列）；终态清理也挪进该线程（原来塞在消费循环里会被长任务拖住）；强刷冷却撞同参并发/双击改为复用单号，入队冲突归还额度；深度闸默认 200→50（正常参数下准入闸先触发，只作硬兜底）；CORS 暴露 `Retry-After`、旧同步端点在 OpenAPI 标 deprecated；准入/判死解耦为 30/40（新增 `VISION_ADMIT_WAIT_MAX_S`，边界不再自己判死自己）、单次/整单改 100/140（单次上限 105，pydantic validator 拒绝超额配置，整单上限 140）、等待口径写成典型 170 / 最坏 180（前端仍按 180）、文档数字同步；11 条新测试，282 passed；OpenAPI 已重导 | 人机 |
 | 2026-11-21 | v0.6.28 | **会话策略改多设备共存 + 改密接口**。按定案单 §3：登录/登出**不再** +1（手机+电脑互不踢；登出只清前端），只有改密/强制下线才 +1；新增 `POST /auth/change-password`（BE-029：验旧密码、8 位且 ≤72 字节、新旧不得相同、失败 5 次/分钟/账号限流）；`_bump_token_version` 改 `FOR UPDATE` 当前读（MySQL RR 下普通 SELECT 会读快照旧值，签出落后版本的 token 导致登录即 401）；logout 端点保留但服务端不吊销。会话测试按新口径重写 + 改密 6 条；OpenAPI 重导 | 人机 |
