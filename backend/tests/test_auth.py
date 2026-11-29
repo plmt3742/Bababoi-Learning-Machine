@@ -308,3 +308,52 @@ def test_duplicate_username_probe_is_rate_limited(client) -> None:
     blocked = client.post("/api/v1/auth/register", json=payload)
     assert blocked.status_code == 429, blocked.text
     assert blocked.json()["detail"]["code"] == str(ErrorCode.AUTH_RATE_LIMITED)
+
+
+def test_successful_login_does_not_clear_victim_bucket() -> None:
+    """#134 核心：攻击者用自己的账号登录成功，不能清掉受害者的失败计数。"""
+    limiter = LoginRateLimiter(limit=2, window_s=60, ip_limit=1000, ip_window_s=3600)
+    limiter.record_failure("1.1.1.1", "victim")
+    limiter.record_failure("1.1.1.1", "victim")
+    limiter.reset("1.1.1.1", "attacker")
+    with pytest.raises(ApiError) as exc:
+        limiter.check("1.1.1.1", "victim")
+    assert exc.value.code == ErrorCode.AUTH_RATE_LIMITED
+
+
+def test_ip_bucket_survives_any_reset() -> None:
+    """#134 另一半：IP 桶不能被任何一次成功登录清零。"""
+    limiter = LoginRateLimiter(limit=100, window_s=60, ip_limit=2, ip_window_s=3600)
+    limiter.record_failure("2.2.2.2", "a")
+    limiter.record_failure("2.2.2.2", "b")
+    limiter.reset("2.2.2.2", "a")
+    with pytest.raises(ApiError) as exc:
+        limiter.check("2.2.2.2", "c")
+    assert exc.value.code == ErrorCode.AUTH_RATE_LIMITED
+
+
+def test_account_bucket_is_case_insensitive() -> None:
+    """账号键 casefold：MySQL 默认 _ci，大小写变体不能各拿一份额度。"""
+    limiter = LoginRateLimiter(limit=1, window_s=60, ip_limit=1000, ip_window_s=3600)
+    limiter.record_failure("3.3.3.3", "Alice")
+    with pytest.raises(ApiError):
+        limiter.check("3.3.3.3", "aLiCe")
+    limiter.check("3.3.3.3", "bob")  # 别的账号不受影响
+
+
+def test_reset_only_clears_own_account() -> None:
+    """清零只清自己那一格。"""
+    limiter = LoginRateLimiter(limit=1, window_s=60, ip_limit=1000, ip_window_s=3600)
+    limiter.record_failure("4.4.4.4", "me")
+    limiter.record_failure("4.4.4.4", "other")
+    limiter.reset("4.4.4.4", "me")
+    limiter.check("4.4.4.4", "me")
+    with pytest.raises(ApiError):
+        limiter.check("4.4.4.4", "other")
+
+
+def test_ip_budget_not_below_class_nat_need() -> None:
+    """30 人同出口各错 3 次约 90；额度低于这个数，一个班能把全班锁掉。"""
+    from app.core.config import settings
+
+    assert settings.login_ip_rate_limit >= 90
