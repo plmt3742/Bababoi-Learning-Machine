@@ -1,9 +1,12 @@
 """练习记录业务（BE-012）：创建（防重复）+ 查询。
 
 05 §6.4 只定了端点和字段，「防重复」的口径这里落实为：
-同用户、同生成题、同答案、同判定，在 60 秒窗口内的再次提交视为
-重复点击（02-goals 验收「重复点击不会创建重复数据」），返回 409。
-窗口外允许重复——隔天重练同一题是正常使用，不能挡。
+同用户、同生成题，在 30 秒窗口内的再次提交视为重复点击（02-goals 验收
+「重复点击不会创建重复数据」），返回 409。窗口外允许重复——隔天重练同一题
+是正常使用，不能挡。
+
+去重键**不包含答案与判定**：按字面比对时改一个空格就是新记录，练习次数与
+正确率都能被刷；而 30 秒本来也不够重做一道题，同题连点就是重复点击。
 """
 from __future__ import annotations
 
@@ -40,8 +43,6 @@ def create(
         select(PracticeRecord.id).where(
             PracticeRecord.user_id == user_id,
             PracticeRecord.generated_question_id == data.generated_question_id,
-            PracticeRecord.user_answer == data.user_answer,
-            PracticeRecord.is_correct == data.is_correct,
             PracticeRecord.created_at >= window_start,
         )
     )
