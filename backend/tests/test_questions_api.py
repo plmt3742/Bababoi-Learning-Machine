@@ -1,11 +1,26 @@
 """错题 CRUD API 测试（BE-004 验收项：创建/列表/详情/更新/软删 + 筛选搜索 + 归属）。"""
 from __future__ import annotations
 
+import io
+
+from PIL import Image
 from sqlalchemy import select, text
 
 from app.models import Question
 from app.services.question_service import list_questions
 from tests.conftest import auth_headers, register_user
+
+
+def _upload_image(client, token: str) -> str:
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 40), (20, 160, 60)).save(buf, "JPEG")
+    resp = client.post(
+        "/api/v1/uploads/images",
+        files={"file": ("q.jpg", buf.getvalue(), "image/jpeg")},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()["image_path"]
 
 
 def _choice_payload(**overrides) -> dict:
@@ -385,7 +400,7 @@ def test_create_keeps_image_path_for_intake_questions(client, db) -> None:
     from app.models.question import Question
 
     token = register_user(client)["access_token"]
-    path = "uploads/1/6f1c2a3b4d5e6f70.jpg"
+    path = _upload_image(client, token)
 
     first = _create(client, token, _choice_payload(source_type="image", image_path=path))["question"]
     second = _create(client, token, _blank_payload(source_type="image", image_path=path))["question"]
@@ -406,6 +421,33 @@ def test_create_keeps_image_path_for_intake_questions(client, db) -> None:
 
     with db() as session:
         assert session.get(Question, first["id"]).image_path == path
+
+
+def test_create_question_rejects_foreign_or_bogus_image_path(client) -> None:
+    """image_path 必须指向本人已上传的文件；别人的、不存在的、外部 URL 一律 404。"""
+    owner = register_user(client, "img_owner")
+    intruder = register_user(client, "img_intruder")
+    owner_path = _upload_image(client, owner["access_token"])
+
+    for bad in (
+        owner_path,
+        "uploads/999999/deadbeefdeadbeef.jpg",
+        "../../../etc/passwd",
+        "http://evil.example/x.jpg",
+    ):
+        resp = client.post(
+            "/api/v1/questions",
+            json=_choice_payload(image_path=bad),
+            headers=auth_headers(intruder["access_token"]),
+        )
+        assert resp.status_code == 404, f"{bad!r} 被接受：{resp.status_code} {resp.text[:200]}"
+
+    own = client.post(
+        "/api/v1/questions",
+        json=_choice_payload(image_path=owner_path),
+        headers=auth_headers(owner["access_token"]),
+    )
+    assert own.status_code == 200, own.text
 
 
 def _patch(client, token: str, qid: int, body: dict):

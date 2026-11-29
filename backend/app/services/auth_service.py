@@ -63,11 +63,21 @@ change_password_limiter = SlidingWindowLimiter(
     code=ErrorCode.AUTH_RATE_LIMITED,
     message="改密尝试次数过多，请稍后再试",
 )
+# 重名探测单独限速：409 不扣注册额度（05 §6.3 的语义要保留），但也不能无限试探。
+# 20/小时/IP：正常打错用户名重试够用，批量枚举会被挡。
+register_probe_limiter = SlidingWindowLimiter(
+    "20/3600 seconds",
+    code=ErrorCode.AUTH_RATE_LIMITED,
+    message="请求过于频繁，请稍后再试",
+)
 
 
 def register(session: Session, data: RegisterRequest, ip: str) -> User:
     exists = session.scalar(select(User).where(User.username == data.username))
     if exists is not None:
+        # 重名不扣注册额度，但要单独记账：否则 409 与 200 可区分又无限速，
+        # 注册接口就成了零成本用户名枚举器。
+        register_probe_limiter.hit("register-probe", ip)
         raise ApiError(ErrorCode.USERNAME_TAKEN, "用户名已被占用", 409)
 
     # 扣额度放在重名检查之后：实验室全班共用一个出口 IP，

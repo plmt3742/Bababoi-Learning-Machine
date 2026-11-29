@@ -44,8 +44,8 @@ class PracticeRecordPage(BaseModel):
     page_size: int
 
 
-# 防重复窗口：同用户、同生成题、同答案、同判定的提交在窗口内视为重复点击
-DUPLICATE_WINDOW_SECONDS = 60
+# 防重复窗口：同用户、同生成题在窗口内只允许一条（不再比对答案/判定）
+DUPLICATE_WINDOW_SECONDS = 30
 
 
 # 05 §6.5 的到期枚举；前端 PracticeDueReason 与 mock 必须同形
