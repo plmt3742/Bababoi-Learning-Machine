@@ -495,7 +495,7 @@ erDiagram
 | GET | `/practice-records` | 分页；`?page&page_size`；附加过滤 `?generated_question_id=`（BE-012 新增，练习页回显用） |
 | GET | `/practice/due` | 今日待复习队列；`?limit=6&subject=`；返回 `{items: [{generated_question, parent: {id, subject, excerpt, mastery_status}, last_practiced_at, due_reason}], total}` |
 
-> BE-012 防重复口径：同用户、同生成题，30 秒窗口内再次提交返回 `409 PRACTICE_DUPLICATE`（不再比对 `user_answer` / `is_correct`——按字面比对时改一个空格就是新记录；时长不参与比对）；窗口外允许重复。生成题不存在/不属于当前用户/已删除一律 `404 NOT_FOUND`。
+> BE-012 防重复口径：同用户、同生成题，30 秒窗口内再次提交返回 `409 PRACTICE_DUPLICATE`（不再比对 `user_answer` / `is_correct`——按字面比对时改一个空格就是新记录；时长不参与比对）；窗口外允许重复。取 30 秒是防「连点 / 网络重试」这类秒级重复，不是防重做；60 秒会误挡「看完解析立刻再做一遍」。生成题不存在/不属于当前用户/已删除一律 `404 NOT_FOUND`。
 >
 > 已知风险：防重复是“先查后插”，并发请求理论上仍可能双双通过；MVP 单人单端可接受，BE-016 再收紧。整组重生成会软删旧 3 题，对旧题补交返回 404；已入库的 practice_records 不受影响。
 

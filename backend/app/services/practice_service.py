@@ -47,7 +47,7 @@ def create(
         )
     )
     if dup is not None:
-        raise ApiError(ErrorCode.PRACTICE_DUPLICATE, "相同作答刚提交过，请勿重复点击", 409)
+        raise ApiError(ErrorCode.PRACTICE_DUPLICATE, "这道题刚提交过，请 30 秒后再试", 409)
 
     record = PracticeRecord(
         user_id=user_id,
