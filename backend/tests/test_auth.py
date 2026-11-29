@@ -159,27 +159,27 @@ def test_login_rate_limit_after_five_failures(client) -> None:
 
 
 def test_rate_limit_counts_ips_independently() -> None:
-    """限流按 IP 隔离：一个 IP 打满不影响另一个（单元级，不起服务）。"""
-    limiter = LoginRateLimiter(limit=2, window_s=60)
-    for _ in range(2):
-        limiter.record_failure("1.1.1.1")
+    """IP 桶按 IP 隔离：一个出口打满不影响另一个（账号桶用不同用户名避开）。"""
+    limiter = LoginRateLimiter(limit=5, window_s=60, ip_limit=2, ip_window_s=60)
+    limiter.record_failure("1.1.1.1", "alice")
+    limiter.record_failure("1.1.1.1", "bob")
     with pytest.raises(ApiError) as exc:
-        limiter.check("1.1.1.1")
+        limiter.check("1.1.1.1", "carol")  # IP 桶满，未登录过的新用户名也被挡
     assert exc.value.code == ErrorCode.AUTH_RATE_LIMITED
 
-    limiter.check("2.2.2.2")  # 不抛，即未限流
+    limiter.check("2.2.2.2", "carol")  # 不抛，即另一个出口未受影响
 
 
 def test_rate_limit_window_expires() -> None:
     """滑动窗口滑过之后重新放行（计数与过期清理由 limits 负责）。"""
-    limiter = LoginRateLimiter(limit=1, window_s=1)
-    limiter.record_failure("198.51.100.7")
+    limiter = LoginRateLimiter(limit=1, window_s=1, ip_limit=100, ip_window_s=3600)
+    limiter.record_failure("198.51.100.7", "alice")
     with pytest.raises(ApiError) as excinfo:
-        limiter.check("198.51.100.7")
+        limiter.check("198.51.100.7", "alice")
     assert excinfo.value.code == ErrorCode.AUTH_RATE_LIMITED
 
     time.sleep(1.05)
-    limiter.check("198.51.100.7")  # 窗口滑过，不抛
+    limiter.check("198.51.100.7", "alice")  # 窗口滑过，不抛
 
 
 def test_limit_identifiers_have_business_namespace(client, monkeypatch) -> None:
@@ -212,8 +212,10 @@ def test_limit_identifiers_have_business_namespace(client, monkeypatch) -> None:
 
     namespaced = {(method, identifiers[0]) for method, identifiers in seen if identifiers}
     assert ("hit", "register") in namespaced, "注册要带 register 前缀"
-    assert ("check", "login") in namespaced, "登录要带 login 前缀"
-    assert ("record", "login") in namespaced, "登录失败计数也要带 login 前缀"
+    assert ("check", "login-account") in namespaced, "登录账号桶要带 login-account 前缀"
+    assert ("check", "login-ip") in namespaced, "登录 IP 桶要带 login-ip 前缀"
+    assert ("record", "login-account") in namespaced, "登录失败账号计数要带命名空间"
+    assert ("record", "login-ip") in namespaced, "登录失败 IP 计数要带命名空间"
     assert ("check", "change-password") in namespaced, "改密要带 change-password 前缀"
     assert ("record", "change-password") in namespaced, "改密失败计数也要带 change-password 前缀"
 
