@@ -30,6 +30,7 @@ class ErrorCode(StrEnum):
     AI_PROVIDER_ERROR = "AI_PROVIDER_ERROR"
     AI_TIMEOUT = "AI_TIMEOUT"
     AI_INVALID_OUTPUT = "AI_INVALID_OUTPUT"
+    AI_INVALID_KEY = "AI_INVALID_KEY"  # #128：供应商 401/403（Key 无效/过期），前端指引去设置检查
     AI_INVALID_IMAGE = "AI_INVALID_IMAGE"
     VISION_REFRESH_COOLDOWN = "VISION_REFRESH_COOLDOWN"  # BE-024：force_refresh 冷却中（429）
     VISION_QUEUE_FULL = "VISION_QUEUE_FULL"  # 识图队列达到准入上限（429 + Retry-After）
@@ -40,6 +41,7 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "FORBIDDEN"  # 框架 403（鉴权中间件等），与业务态的 QUESTION_FORBIDDEN 区分
     ACCOUNT_DISABLED = "ACCOUNT_DISABLED"  # ADM-009：账号被管理员禁用（403），所有登录态接口统一挡
     ADMIN_REQUIRED = "ADMIN_REQUIRED"  # ADM-002：非管理员访问 /admin/*（403）；与 FORBIDDEN 区分便于前端跳转
+    PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED"  # BE-030：临时密码未改密，仅放行 /auth/me、/auth/change-password、/auth/logout（403）
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"  # 框架 405
     TASK_NOT_FOUND = "TASK_NOT_FOUND"  # 05 §6.2 早有成文，BE-006/007 起初误用了 NOT_FOUND
     PRACTICE_DUPLICATE = "PRACTICE_DUPLICATE"  # BE-012：60 秒窗口内相同作答重复提交（05 §6.4）
