@@ -48,10 +48,10 @@ class Settings(BaseSettings):
     admin_token_expire_hours: int = 8
     # 登录失败限流（05 §6.3）：账号 5 次/分钟（主防线）+ IP 100 次/小时。
     # IP 桶是横向上限（换用户名每个试几次），不因某次成功登录清零；
-    # 100 的依据：全班 30 人一个 NAT 出口，一小时正常手误远低于 100。
+    # 300 的依据：全班 30 人一个 NAT 出口，正常手误约 90 次/小时，300 留出余量。
     login_rate_limit: int = 5
     login_rate_window_s: int = 60
-    login_ip_rate_limit: int = 100
+    login_ip_rate_limit: int = 300
     login_ip_rate_window_s: int = 3600
     # 注册按 IP 限额：注册是零成本的，不挡的话"换号"就能绕过按用户的 AI 额度。
     # 默认 30/小时：实验室考核全班通常一个 NAT 出口，3/小时会把正常注册挡在外面；

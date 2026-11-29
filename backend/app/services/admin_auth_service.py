@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.rate_limit import SlidingWindowLimiter
-from app.core.security import verify_password
+from app.core.security import hash_password, verify_password
 from app.db.base import utcnow
 from app.models import User
 from app.services import audit_service, auth_service
@@ -36,6 +36,9 @@ admin_login_ip_limiter = SlidingWindowLimiter(
 )
 _ACCOUNT_NS = "admin-login-account"
 _IP_NS = "admin-login-ip"
+# 用户名不存在时也要跑一次 bcrypt，否则管理端同样能靠耗时确认某个用户名是否存在
+# （#135 的同款侧信道）。模块级算一次，别放进请求路径。
+_ADMIN_DUMMY = hash_password("admin-timing-equalizer")
 
 
 def admin_login(
@@ -52,7 +55,15 @@ def admin_login(
     admin_login_ip_limiter.check(_IP_NS, ip)
     user = session.scalar(select(User).where(User.username == username))
 
-    if user is None or not verify_password(password, user.password_hash):
+    if user is None:
+        verify_password(password, _ADMIN_DUMMY)  # 时间对齐，不判断结果
+        admin_account_limiter.record(_ACCOUNT_NS, key)
+        admin_login_ip_limiter.record(_IP_NS, ip)
+        raise ApiError(
+            ErrorCode.AUTH_INVALID_CREDENTIALS, "用户名或密码错误", 401
+        )
+
+    if not verify_password(password, user.password_hash):
         admin_account_limiter.record(_ACCOUNT_NS, key)
         admin_login_ip_limiter.record(_IP_NS, ip)
         raise ApiError(
