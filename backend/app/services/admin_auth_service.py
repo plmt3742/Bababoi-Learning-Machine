@@ -76,6 +76,8 @@ def admin_login(
     if user.role != "admin":
         raise ApiError(ErrorCode.ADMIN_REQUIRED, "需要管理员权限", 403)
 
+    # 与 auth_service.login 不同：reset 放在 403 之后——学生名在管理端输对密码
+    # 也不该清掉该名字在管理端的失败计数（密码对本来就不记失败）。
     admin_account_limiter.reset(_ACCOUNT_NS, key)
     user.last_login_at = utcnow()
     audit_service.record(

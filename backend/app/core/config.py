@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # ADM-002：管理员 token 单独 8h（交接单 §12 待确认项 1 的默认值）。
     # 同一签名密钥与 token_version 校验链，只是签发时 exp 更短。
     admin_token_expire_hours: int = 8
-    # 登录失败限流（05 §6.3）：账号 5 次/分钟（主防线）+ IP 100 次/小时。
+    # 登录失败限流（05 §6.3）：账号 5 次/分钟（主防线）+ IP 300 次/小时。
     # IP 桶是横向上限（换用户名每个试几次），不因某次成功登录清零；
     # 300 的依据：全班 30 人一个 NAT 出口，正常手误约 90 次/小时，300 留出余量。
     login_rate_limit: int = 5
