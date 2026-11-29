@@ -18,6 +18,7 @@ from app.services.auth_service import (
     change_password_limiter,
     login_limiter,
     register_limiter,
+    register_probe_limiter,
 )
 
 TEST_SECRET = "unit-test-secret-0123456789abcdef0123456789abcdef"
@@ -58,6 +59,7 @@ def client(db, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "upload_dir", (tmp_path / "uploads").as_posix())
     login_limiter.clear()
     register_limiter.clear()
+    register_probe_limiter.clear()
     change_password_limiter.clear()
     admin_login_limiter.clear()
     with TestClient(app) as c:
