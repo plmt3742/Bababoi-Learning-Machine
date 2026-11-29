@@ -251,8 +251,8 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
         title: str,
         detail: str,
         rule: str,
-        current: int,
-        threshold: int,
+        current: float,
+        threshold: float,
         target: AlertTarget,
     ) -> AlertItem:
         ack = acks.get(key)
@@ -347,7 +347,7 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
                     title="AI 失败率偏高",
                     detail=f"最近 1 小时 {len(recent)} 次调用中 {bad} 次失败（{error_rate}%）。",
                     rule="最近 1 小时 error+invalid 占比 > 10%",
-                    current=bad,
+                    current=error_rate,
                     threshold=ALERT_THRESHOLDS["ai_error_rate_pct"],
                     target=AlertTarget(type="ai_log", label="AI 日志", to="/ai-logs"),
                 )

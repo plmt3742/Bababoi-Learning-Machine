@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 import jwt
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 
@@ -486,9 +487,11 @@ def test_seed_admin_production_allows_first_create_but_not_silent_reset(tmp_path
     conn.close()
 
 
-def test_seed_admin_production_requires_strong_password(tmp_path):
+@pytest.mark.parametrize("app_env", ["production", "staging"])
+def test_seed_admin_non_local_requires_strong_password(tmp_path, app_env):
+    """staging 也是部署环境：不能只卡 production（#124 review P2）。"""
     db_path = _migrated_db(tmp_path)
-    env = _seed_env(db_path, APP_ENV="production", ADMIN_PASSWORD="short123")
+    env = _seed_env(db_path, APP_ENV=app_env, ADMIN_PASSWORD="short123")
     result = _run_seed(env)
     assert result.returncode == 2
     assert "12" in result.stderr

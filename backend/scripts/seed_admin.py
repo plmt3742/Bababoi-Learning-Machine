@@ -9,7 +9,7 @@
 规则：
 - **没有默认账号、没有默认密码**：ADMIN_USERNAME / ADMIN_PASSWORD 缺失或为空直接退出。
 - 管理员只能由本脚本（服务器 shell / 部署脚本）创建；公开注册永远只产生 student。
-- 生产首次建号：允许**创建**，口令至少 12 位；已有账号默认不动（幂等），
+- 非本地环境（staging/production）首次建号：允许**创建**，口令至少 12 位；已有账号默认不动（幂等），
   所以要改线上口令必须 `--reset --yes`（服务器 shell，显式确认）。
 - `--reset` 一律需要 `--yes`；改口令会把 token_version +1，已登录的管理端立即失效。
 - 口令只从环境变量读，不打印、不写日志、不写审计。
@@ -39,7 +39,7 @@ from app.db.session import SessionLocal  # noqa: E402
 from app.models import User  # noqa: E402
 from app.schemas.auth import RegisterRequest  # noqa: E402
 
-PROD_PASSWORD_MIN = 12
+STRICT_PASSWORD_MIN = 12
 
 
 def _env(name: str) -> str:
@@ -50,6 +50,7 @@ def main(argv: list[str]) -> int:
     reset = "--reset" in argv
     yes = "--yes" in argv
     production = settings.app_env == "production"
+    strict_env = settings.app_env not in {"development", "local", "test"}
 
     if reset and not yes:
         print(
@@ -71,9 +72,10 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    if production and len(password) < PROD_PASSWORD_MIN:
+    if strict_env and len(password) < STRICT_PASSWORD_MIN:
         print(
-            f"生产环境管理员口令至少 {PROD_PASSWORD_MIN} 位（当前 {len(password)}）",
+            f"非本地环境（APP_ENV={settings.app_env}）管理员口令至少 "
+            f"{STRICT_PASSWORD_MIN} 位（当前 {len(password)}）",
             file=sys.stderr,
         )
         return 2

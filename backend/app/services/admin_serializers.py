@@ -238,12 +238,16 @@ def build_task_detail(
     return AdminTaskDetail(**base.model_dump(), timeline=timeline)
 
 
+# 生产写库值 = analysis / quiz / vision（ai/client.py），管理端枚举 = analyze / generate / vision
+AI_OPERATION_TO_ADMIN = {"analysis": "analyze", "quiz": "generate"}
+
+
 def build_ai_log(log: AiCallLog, username: str | None) -> AiLog:
     return AiLog(
         id=log.id,
         time=to_display(log.created_at) or "",
         username=username or "",
-        operation=log.operation,
+        operation=AI_OPERATION_TO_ADMIN.get(log.operation, log.operation),
         model=log.model,
         prompt_version=log.prompt_version,
         status=log.status,

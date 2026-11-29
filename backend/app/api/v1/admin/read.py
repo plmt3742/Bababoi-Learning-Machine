@@ -222,7 +222,9 @@ def list_ai_logs(
     if status != "all":
         conditions.append(AiCallLog.status == status)
     if operation != "all":
-        conditions.append(AiCallLog.operation == operation)
+        # 管理端枚举 → 生产写库值；judge 目前没有对应数据，查不到即为 0
+        db_operation = {"analyze": "analysis", "generate": "quiz"}.get(operation, operation)
+        conditions.append(AiCallLog.operation == db_operation)
     keyword = (q or "").strip()
     if keyword:
         conditions.append(

@@ -146,7 +146,7 @@ def _seed(db):
                 AiCallLog(
                     user_id=alpha.id,
                     question_id=question.id,
-                    operation="analyze",
+                    operation="analysis",
                     model="deepseek-flash",
                     prompt_version="analyze_v3",
                     key_source="system",
@@ -159,7 +159,7 @@ def _seed(db):
                 ),
                 AiCallLog(
                     user_id=alpha.id,
-                    operation="generate",
+                    operation="quiz",
                     model="deepseek-flash",
                     prompt_version="quiz_v3",
                     key_source="system",
@@ -331,6 +331,22 @@ def test_ai_logs_never_include_raw_and_format_display(client, db):
     assert success["tokens"] == "1.5k"
     assert success["promptVersion"] == "analyze_v3"
     assert success["username"] == "alpha"
+    # 生产写库值 analysis/quiz → 管理端枚举 analyze/generate（#124 review P1）
+    assert success["operation"] == "analyze"
+
+    by_operation = client.get(
+        "/api/v1/admin/ai-logs?operation=analyze", headers=headers
+    ).json()
+    assert by_operation["total"] == 1
+    assert by_operation["items"][0]["operation"] == "analyze"
+    generated = client.get(
+        "/api/v1/admin/ai-logs?operation=generate", headers=headers
+    ).json()
+    assert generated["total"] == 1
+    assert generated["items"][0]["operation"] == "generate"
+    assert client.get(
+        "/api/v1/admin/ai-logs?operation=vision", headers=headers
+    ).json()["total"] == 0
 
     errors = client.get(
         "/api/v1/admin/ai-logs?status=error", headers=headers
@@ -381,6 +397,11 @@ def test_alerts_are_derived_and_include_target(client, db):
     assert tasks["current"] >= 3
     assert tasks["target"]["to"] == "/tasks?status=failed"
     assert tasks["acknowledgedBy"] is None
+
+    # 失败率告警的 current 是百分比（1 error / 2 calls = 50%），不是失败次数
+    error_rate = next(row for row in alerts if row["id"] == "ai_error_rate")
+    assert error_rate["current"] == 50.0
+    assert error_rate["threshold"] == 10
 
 
 def test_system_reports_real_environment_and_no_secrets(client, db):

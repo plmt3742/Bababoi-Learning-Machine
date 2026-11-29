@@ -211,8 +211,8 @@ class AlertItem(CamelModel):
     acknowledged_by: str | None
     acknowledged_at: str | None
     rule: str
-    current: int
-    threshold: int
+    current: float
+    threshold: float
     target: AlertTarget | None
 
 

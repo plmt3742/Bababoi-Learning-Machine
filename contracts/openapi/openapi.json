@@ -987,7 +987,7 @@
           },
           "current": {
             "title": "Current",
-            "type": "integer"
+            "type": "number"
           },
           "detail": {
             "title": "Detail",
@@ -1021,7 +1021,7 @@
           },
           "threshold": {
             "title": "Threshold",
-            "type": "integer"
+            "type": "number"
           },
           "time": {
             "title": "Time",
