@@ -380,10 +380,12 @@ erDiagram
 | 403 | `ACCOUNT_DISABLED` | 账号被管理员禁用；登录、`get_current_user` 与 `/admin/*` 统一拒绝（ADM-009） |
 | 403 | `ADMIN_REQUIRED` | 非管理员访问 `/api/v1/admin/*`，含用学生账号登录管理端（ADM-002） |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | 临时密码登录后未改密，仅放行 `/auth/me`、`/auth/logout`、`/auth/change-password`（ADR-010 / 28 §5.4） |
+| 403 | `TEMP_PASSWORD_EXPIRED` | 临时密码已过期；登录、业务接口与改密拒绝，`/auth/me`、`/auth/logout` 仍放行（BE-030，待实现） |
 | 405 | `METHOD_NOT_ALLOWED` | 方法用错；以前被统统标成 `VALIDATION_ERROR`，前端会误查表单字段；issue #11 新增 |
 | 409 | `USERNAME_TAKEN` | 用户名已存在 |
 | 409 | `DRAFT_VERSION_CONFLICT` | 草稿版本冲突 |
 | 409 | `PRACTICE_DUPLICATE` | 30 秒内同一生成题重复提交（BE-012） |
+| 409 | `RESET_REQUEST_STATE_INVALID` | 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）；BE-030，待实现 |
 | 404 | `TASK_NOT_FOUND` | 任务不存在 |
 | 413 | `UPLOAD_TOO_LARGE` | 图片超限 |
 | 415 | `UPLOAD_UNSUPPORTED_TYPE` | 图片格式不支持 |
@@ -414,7 +416,9 @@ erDiagram
 
 - 密码最少 8 位（按 UTF-8 字节不超过 72，bcrypt 上限）；用户名 3–32 位，字母/数字/下划线/中文。
 - 不做邮箱自助找回；忘记密码走学生线上申请 → 管理员审批 → 临时密码（BE-030；ADR-010 / 28 §5）。学生端设置页提供凭旧密码的重置（FE-038，`POST /auth/change-password`）。
-- 公开 `POST /auth/password-reset-requests` 固定返回 202 泛化响应，不返回 `request_id`、不区分账号是否存在；用户名不存在不落库，已有 pending 不重复建单（幂等 202）。
+- 公开 `POST /auth/password-reset-requests` 固定返回 202 泛化响应，不返回 `request_id`、不区分账号是否存在；用户名不存在不落库，已有 pending 不重复建单（幂等 202；并发由 28 §6.2 的 pending 唯一约束兜底）。
+- 临时密码过期（`temp_password_expires_at < now`）：登录、业务接口与 `/auth/change-password` 返回 403 `TEMP_PASSWORD_EXPIRED`；`GET /auth/me`、`POST /auth/logout` 仍放行，学生需重新申请（28 §5.2/§5.4；BE-030 待实现）。
+- 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）返回 409 `RESET_REQUEST_STATE_INVALID`；审批用条件 UPDATE 保证并发只有一个成功（28 §5.3；BE-030 待实现）。
 - 临时密码登录时 `POST /auth/login` 响应顶层与 `user` 内都带 `must_change_password: true`；`GET /auth/me` 也返回该字段，供刷新/恢复会话后的路由守卫使用。改密前只放行 `GET /auth/me`、`POST /auth/logout`、`POST /auth/change-password`，其他业务接口 403 `PASSWORD_CHANGE_REQUIRED`（门禁在 `get_current_user` 全局默认拒绝，白名单用端点标记；28 §5.4）。
 - JWT `sub=user_id`、`ver=token_version`，`exp=7d`；MVP 不做 refresh token。
 - **多设备共存（BE-028，2026-11-21 定案单 §3）**：`users.token_version` 只在**全踢**动作时 +1——改密（BE-029）、未来的管理员强制下线。**登录不 +1**（手机拍题 + 电脑做题互不打扰），**登出也不 +1**（否则手机上退出会把电脑踢下线）。`get_current_user` 发现 `ver` 与库里不一致即 401 `AUTH_TOKEN_EXPIRED`（复用该码，前端本来就是"401 清 token 回登录页"）。改密成功后**所有设备（含当前）都要重新登录**，这正是"密码被同学知道后自救"的机制。**没有 `ver` 的老 token 按 0 处理**，部署本身不会集体踢人，用户第一次改密后旧 token 才失效。
@@ -1323,6 +1327,7 @@ VITE_API_BASE_URL=/api/v1
 | 2026-11-28 | v0.6.36 | **ADM-003/007/011 只读端点**：overview 真实聚合（用户/内容/AI/任务/密码申请/趋势）、users 列表详情、tasks 列表详情（真实 timeline）、ai-logs 列表详情（不含 raw）、audit 列表详情（中文动作名可搜）、password-requests 只读、alerts 四类实时推导、system 真实探活；列表 DTO 出口 camelCase（按 `admin/src/types.ts`），时间/耗时由后端格式化为 UTC+8 展示串；`/auth/me` 补 `role`；CORS 默认加 admin 5174 开发来源 | 人机 / agent |
 | 2026-11-28 | v0.6.41 | **GET /practice/due 落地（#126 / #107 后端）**：按本节契约实现——只取当前用户未软删、名下有未软删生成题的原题；未练过优先，unmastered ≥1 天 / reviewing ≥3 天 / mastered ≥7 天（滚动 24h）；每原题只返 1 道生成题（最近答错→练习次数少→id），`last_practiced_at` UTC 带 `Z`，`limit` clamp 1–20，`total` 截断前；排序按口径 B（薄弱优先→最久未练→id）；15 条测试（含「重生成软删旧题不重置 last_practiced_at」与「紧迫度先于时间」）；无迁移，OpenAPI 快照已重导 | 人机 |
 | 2026-11-28 | v0.6.40 | **BYOK 两个边界（#128）**：AI 客户端把供应商 401/403 映射为 `AI_INVALID_KEY`（新增错误码；任务级 `error_code` 与同步 `/questions/from-image` 同码，HTTP 502，不回 401 以免前端误判登录失效）；`GET /settings/ai` **保持 200**：读接口不解密，不因缺加密密钥改变只读行为（25 号文档同步收窄为「仅 PUT 503」，避免本地/无 Key 环境整个 AI 面板变 503）；`AI_INVALID_KEY` 不参与自动重试（Key 不换，重试还是 401/403）；无迁移、无 OpenAPI schema 变化（错误码枚举变了，快照重导） | 人机 |
+| 2026-11-28 | v0.6.33 | **#116 review 遗留修正**：表数改为 15（补 `user_ai_settings`/`vision_job`/`admin_audit_logs`/`password_reset_requests`/`admin_alert_acks`）；补 `TEMP_PASSWORD_EXPIRED`/`RESET_REQUEST_STATE_INVALID` 与密码申请状态机/过期语义；`password_reset_requests` pending 唯一性；§0.2 补密码申请/管理端分组 | 霹雳马桶 / agent |
 | 2026-11-28 | v0.6.32 | **ADM-002/009 地基落地**：`users` 增加 role/disabled/must_change_password/临时密码过期，新增 `admin_audit_logs`、`password_reset_requests`、`admin_alert_acks`（迁移 `9a4c7d2e8b1f`）；`require_admin` 每次查 DB，角色不进 JWT；实现 `/admin/auth/login`（8h token）、`/admin/me`、`/admin/logout`（登录/登出写审计）；新增错误码 `ACCOUNT_DISABLED`、`ADMIN_REQUIRED`；§6.10 端点表按 `admin/src/api/admin.ts` 校正（去掉 `/metrics/*`、`PATCH users`、`content_flags` 等早期草稿叫法） | 人机 / agent |
 | 2026-11-28 | v0.6.31 | **Admin API 入口与线上密码重置定稿**：新增 §6.10（ADR-005/009）；`users.role`、`admin_audit_logs`、`password_reset_requests`、`content_flags` 待建；公开密码申请固定 202 泛化响应；临时密码登录带 `must_change_password`，改密前仅放行 `/auth/me`、`/auth/logout`、`/auth/change-password`，其他业务 403 `PASSWORD_CHANGE_REQUIRED`；补临时密码重新生成端点 | 霹雳马桶 / agent |
 | 2026-11-04 | v0 | 初稿：架构、数据模型、API、AI 流水线 | 霹雳马桶 / agent |

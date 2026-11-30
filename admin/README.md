@@ -10,9 +10,9 @@
 - 前端是独立 Vue 3 + Vite + TS + Arco 应用，保留 Calm Academic 视觉。
 - 所有页面已从 mock 数据切到真实 API 层；`src/mock/data.ts` 已删除。
 - 管理员登录、总览、用户、密码申请、内容、任务、AI 日志、审计、告警、系统健康均已接线。
-- 后端 ADM-002 地基已合（#123）：`users.role`、`require_admin`、管理员登录与审计基础；只读端点 #124 待合，完整 `/api/v1/admin/*` 联调未完成。关闭演示模式后，未实现端点仍会 404，这不是前端回退。
+- 后端 ADM-002 地基已合（#123）：`users.role`、`require_admin`、管理员登录与审计基础；只读端点 #124 已合，写端点与完整 `/api/v1/admin/*` 联调未完成。关闭演示模式后，未实现端点仍会 404，这不是前端回退。
 - 本地演示模式会拦截 `/api/v1/admin/*`，可直接看完整页面；数据只在内存里，刷新会重置。
-- 前端 `pnpm typecheck` 与 `pnpm build` 通过；真实接口联调待后端完成后进行。
+- 前端 `pnpm typecheck` 与 `pnpm build` 通过；真实 E2E 待后端写端点完成后进行。
 
 ## 启动
 
