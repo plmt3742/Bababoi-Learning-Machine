@@ -31,6 +31,7 @@ declare module 'vue' {
     BrandMark: typeof import('./../components/layout/BrandMark.vue')['default']
     ChangePasswordCard: typeof import('./../components/settings/ChangePasswordCard.vue')['default']
     ChoiceEditor: typeof import('./../components/question/editor/ChoiceEditor.vue')['default']
+    CursorOrb: typeof import('./../components/common/CursorOrb.vue')['default']
     DraftRestoreBar: typeof import('./../components/common/DraftRestoreBar.vue')['default']
     EmptyState: typeof import('./../components/common/EmptyState.vue')['default']
     ErrorState: typeof import('./../components/common/ErrorState.vue')['default']
