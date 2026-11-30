@@ -76,7 +76,7 @@ def test_create_and_get_record(client, db, user, generated_question) -> None:
 
 
 def test_duplicate_within_window_rejected(client, db, user, generated_question) -> None:
-    """同用户+同生成题+同答案+同判定，60 秒内重复提交 → 409 PRACTICE_DUPLICATE。"""
+    """同用户+同生成题，30 秒内重复提交 → 409 PRACTICE_DUPLICATE。"""
     token, _ = user
     assert _post(client, token).status_code == 201
     resp = _post(client, token, duration_seconds=52)  # 只有时长不同，仍算重复
@@ -85,7 +85,7 @@ def test_duplicate_within_window_rejected(client, db, user, generated_question) 
 
 
 def test_repeat_after_window_allowed(client, db, user, generated_question) -> None:
-    """窗口外的重练是正常使用：人工把上一条挪出 60 秒窗口再提交应成功。"""
+    """窗口外的重练是正常使用：人工把上一条挪出 30 秒窗口再提交应成功。"""
     token, user_id = user
     assert _post(client, token).status_code == 201
     with db() as s:
@@ -101,11 +101,13 @@ def test_repeat_after_window_allowed(client, db, user, generated_question) -> No
         )
 
 
-def test_different_answer_not_duplicate(client, db, user, generated_question) -> None:
+def test_different_answer_within_window_still_duplicate(client, db, user, generated_question) -> None:
+    """去重不再看答案内容：改一个空格/换个答案也还是重复点击（防刷练习次数）。"""
     token, _ = user
     assert _post(client, token).status_code == 201
-    resp = _post(client, token, is_correct=False, user_answer="答错了")
-    assert resp.status_code == 201, resp.text
+    for answer in ("42", "42 ", "答错了"):
+        resp = _post(client, token, user_answer=answer)
+        assert resp.status_code == 409, f"user_answer={answer!r} 被当成新记录：{resp.status_code}"
 
 
 def test_cannot_record_on_other_users_generated(client, db, generated_question) -> None:

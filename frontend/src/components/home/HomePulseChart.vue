@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { formatAccuracy, formatTrendDay, formatTrendDayShort } from '../../utils/stats'
 import type { StatsTrendPoint } from '../../api/types'
 import {
@@ -12,6 +12,8 @@ import {
 const props = defineProps<{
   points: StatsTrendPoint[]
 }>()
+
+const gradientId = `pulse-area-${useId()}`
 
 /**
  * One geometry description feeds the curve, the grid, the y ticks and the
@@ -93,7 +95,7 @@ const revealDelay = (index: number) => `${140 + index * 140}ms`
           aria-hidden="true"
         >
           <defs>
-            <linearGradient id="pulse-area" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" style="stop-color: var(--color-primary); stop-opacity: 0.12" />
               <stop offset="100%" style="stop-color: var(--color-primary); stop-opacity: 0" />
             </linearGradient>
@@ -110,7 +112,11 @@ const revealDelay = (index: number) => `${140 + index * 140}ms`
           />
           <template v-if="!isEmpty">
             <g class="pulse-chart__series">
-              <path class="pulse-chart__area" :d="areaPath" />
+              <path
+                class="pulse-chart__area"
+                :d="areaPath"
+                :style="{ fill: `url(#${gradientId})` }"
+              />
               <path class="pulse-chart__line" :d="linePath" />
             </g>
           </template>
@@ -275,7 +281,7 @@ const revealDelay = (index: number) => `${140 + index * 140}ms`
 }
 
 .pulse-chart__area {
-  fill: url(#pulse-area);
+  fill: var(--color-primary-soft);
 }
 
 .pulse-chart__line {

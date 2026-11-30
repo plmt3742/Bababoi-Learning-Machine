@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import * as THREE from 'three'
+import type * as ThreeNamespace from 'three'
+import Mascot3D from '../common/Mascot3D.vue'
 
+let THREE: typeof ThreeNamespace
 const canvasRef = ref<HTMLCanvasElement | null>(null)
+const fallback = ref(false)
 let disposeScene: (() => void) | null = null
 
 const COLORS = {
@@ -93,7 +96,7 @@ function drawFace(ctx: CanvasRenderingContext2D): void {
   drawSmile(ctx)
 }
 
-function createFrontTexture(renderer: THREE.WebGLRenderer): THREE.CanvasTexture {
+function createFrontTexture(renderer: ThreeNamespace.WebGLRenderer): ThreeNamespace.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = TEXTURE_WIDTH
   canvas.height = TEXTURE_HEIGHT
@@ -110,7 +113,7 @@ function createFrontTexture(renderer: THREE.WebGLRenderer): THREE.CanvasTexture 
   return texture
 }
 
-function createCardShape(): THREE.Shape {
+function createCardShape(): ThreeNamespace.Shape {
   const shape = new THREE.Shape()
   shape.moveTo(0.24, 0)
   shape.lineTo(1.86, 0)
@@ -126,10 +129,10 @@ function createCardShape(): THREE.Shape {
 }
 
 function makeFrontOverlay(
-  shape: THREE.Shape,
+  shape: ThreeNamespace.Shape,
   z: number,
-  material: THREE.MeshBasicMaterial,
-): THREE.Mesh {
+  material: ThreeNamespace.MeshBasicMaterial,
+): ThreeNamespace.Mesh {
   const geometry = new THREE.ShapeGeometry(shape, 24)
   geometry.translate(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, 0)
   const position = geometry.attributes.position
@@ -148,7 +151,7 @@ function makeFrontOverlay(
   return mesh
 }
 
-function createEyeGeometry(): THREE.ShapeGeometry {
+function createEyeGeometry(): ThreeNamespace.ShapeGeometry {
   const width = 0.2
   const height = 0.36
   const radius = width / 2
@@ -247,7 +250,6 @@ function createScene(canvas: HTMLCanvasElement): () => void {
     }
   }
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const clock = new THREE.Clock()
   let frame = 0
   let intro = 0
@@ -272,7 +274,6 @@ function createScene(canvas: HTMLCanvasElement): () => void {
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    if (reduceMotion) renderer.render(scene, camera)
   }
 
   const observer = new ResizeObserver(resize)
@@ -325,27 +326,22 @@ function createScene(canvas: HTMLCanvasElement): () => void {
   window.addEventListener('pointercancel', onPointerUp)
   window.addEventListener('blur', resetFacing)
 
+  let active = true
   const animate = (): void => {
+    if (!active) return
     frame = requestAnimationFrame(animate)
     const dt = Math.min(clock.getDelta(), 0.05)
     const t = performance.now()
 
-    if (!reduceMotion) {
-      intro = Math.min(1, intro + dt * 2.2)
-      pointerX += (targetPointerX - pointerX) * Math.min(1, dt * 6)
-      pointerY += (targetPointerY - pointerY) * Math.min(1, dt * 6)
-      const eased = 1 - Math.pow(1 - intro, 3)
+    intro = Math.min(1, intro + dt * 2.2)
+    pointerX += (targetPointerX - pointerX) * Math.min(1, dt * 6)
+    pointerY += (targetPointerY - pointerY) * Math.min(1, dt * 6)
+    const eased = 1 - Math.pow(1 - intro, 3)
 
-      card.scale.setScalar(0.94 + 0.06 * eased)
-      card.rotation.y = Math.sin(t * 0.00055) * 0.12 + pointerX * 0.22
-      card.rotation.x = Math.sin(t * 0.00042) * 0.018 + pointerY * 0.08
-      card.position.y = CARD_BASE_Y + Math.sin(t * 0.0009) * 0.025
-    } else {
-      card.scale.setScalar(1)
-      card.rotation.x = 0
-      card.rotation.y = 0
-      card.position.y = CARD_BASE_Y
-    }
+    card.scale.setScalar(0.94 + 0.06 * eased)
+    card.rotation.y = Math.sin(t * 0.00055) * 0.12 + pointerX * 0.22
+    card.rotation.x = Math.sin(t * 0.00042) * 0.018 + pointerY * 0.08
+    card.position.y = CARD_BASE_Y + Math.sin(t * 0.0009) * 0.025
 
     if (!dragging) {
       card.position.x *= Math.max(0, 1 - dt * 9)
@@ -359,11 +355,38 @@ function createScene(canvas: HTMLCanvasElement): () => void {
     renderer.render(scene, camera)
   }
 
+  const start = (): void => {
+    if (active) return
+    active = true
+    clock.start()
+    animate()
+  }
+  const stop = (): void => {
+    if (!active) return
+    active = false
+    cancelAnimationFrame(frame)
+  }
+  const onVisibilityChange = (): void => {
+    if (document.hidden) stop()
+    else start()
+  }
+  const intersection = new IntersectionObserver(
+    (entries) => {
+      if (entries[0]?.isIntersecting) start()
+      else stop()
+    },
+    { threshold: 0.01 },
+  )
+  intersection.observe(canvas)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   animate()
+  if (document.hidden) stop()
 
   return () => {
-    cancelAnimationFrame(frame)
+    stop()
     observer.disconnect()
+    intersection.disconnect()
+    document.removeEventListener('visibilitychange', onVisibilityChange)
     canvas.removeEventListener('pointerdown', onPointerDown)
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
@@ -384,10 +407,22 @@ function createScene(canvas: HTMLCanvasElement): () => void {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    fallback.value = true
+    return
+  }
   const canvas = canvasRef.value
-  if (!canvas) return
-  disposeScene = createScene(canvas)
+  if (!canvas) {
+    fallback.value = true
+    return
+  }
+  try {
+    THREE = await import('three')
+    disposeScene = createScene(canvas)
+  } catch {
+    fallback.value = true
+  }
 })
 
 onBeforeUnmount(() => {
@@ -397,7 +432,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas ref="canvasRef" class="home-mascot__canvas" aria-hidden="true" />
+  <div v-if="fallback" class="home-mascot__fallback">
+    <Mascot3D :size="180" state="curious" />
+  </div>
+  <canvas v-else ref="canvasRef" class="home-mascot__canvas" aria-hidden="true" />
 </template>
 
 <style scoped>
@@ -407,5 +445,11 @@ onBeforeUnmount(() => {
   height: 220px;
   cursor: grab;
   touch-action: none;
+}
+
+.home-mascot__fallback {
+  display: grid;
+  height: 220px;
+  place-items: center;
 }
 </style>

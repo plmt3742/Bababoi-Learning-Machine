@@ -1,4 +1,4 @@
-import type { Difficulty, MasteryStatus, QuestionType } from '../api/types'
+import type { Difficulty, MasteryStatus, QuestionType, ValidationStatus } from '../api/types'
 import { parseApiTimeOrNull } from './time'
 
 const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
@@ -29,6 +29,12 @@ const DIFFICULTY_COLORS: Record<Difficulty, string> = {
   easy: 'green',
   medium: 'orange',
   hard: 'red',
+}
+
+const VALIDATION_STATUS_LABELS: Record<ValidationStatus, string> = {
+  valid: '已校验',
+  fallback: '降级生成',
+  invalid: '未通过校验',
 }
 
 const KNOWLEDGE_POINT_DESCRIPTIONS: Record<string, string> = {
@@ -64,6 +70,10 @@ export function difficultyLabel(difficulty: Difficulty | null | undefined): stri
 
 export function difficultyColor(difficulty: Difficulty | null | undefined): string {
   return difficulty ? DIFFICULTY_COLORS[difficulty] : 'gray'
+}
+
+export function validationStatusLabel(status: ValidationStatus): string {
+  return VALIDATION_STATUS_LABELS[status]
 }
 
 export function knowledgePointDescription(name: string): string {
