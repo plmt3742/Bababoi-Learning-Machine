@@ -359,11 +359,11 @@ def test_ip_budget_not_below_class_nat_need() -> None:
     assert settings.login_ip_rate_limit >= 90
 
 
-def test_own_success_cannot_clear_victim_via_api(client) -> None:
-    """#134 原始复现（API 级）：4 错 + 自己成功 ×6 轮 → 必须出现 429。
+def test_attacker_success_keeps_victim_locked_via_api(client) -> None:
+    """账号桶经真实 login() 接线生效：攻击者自己成功登录，受害者仍被锁。
 
-    单元级测试直接构造 LoginRateLimiter，抓不到 login() 忘了传 username、
-    或 reset 改回清 IP 桶这类接线错误；这条走真实接口。
+    不是 #134 的原始复现——账号桶第 2 轮就会锁，变异（reset 连 IP 桶一起清）
+    这条照样绿；IP 桶的横向复现见 test_horizontal_stuffing_blocked_via_api。
     """
     victim = _register(client, "api_victim")["user"]["username"]
     attacker = _register(client, "api_attacker")["user"]["username"]
@@ -383,6 +383,45 @@ def test_own_success_cannot_clear_victim_via_api(client) -> None:
             ).status_code
         )
     assert 429 in codes, f"24 次错误密码全程未限流（成功登录清零了计数）：{codes}"
+
+
+def test_horizontal_stuffing_blocked_via_api(client, monkeypatch) -> None:
+    """IP 桶经真实 login() 接线生效：同 IP 换用户名，中间一次成功登录不清 IP 桶。
+
+    把 IP 桶压到 3/60：两个不同用户名各错 1 次 → 攻击者自己成功登录（只清账号桶）
+    → 第三个用户名再错 1 次记满 IP 桶 → 第四个用户名 429。变异（reset 连 IP 桶
+    一起清、login 不记 IP 桶）都会让这条红。
+    """
+    from limits import parse
+
+    from app.services.auth_service import login_limiter
+
+    monkeypatch.setattr(login_limiter._per_ip, "item", parse("3/60 seconds"))
+    _register(client, "h_attacker")
+    for name in ("h_ghost_a", "h_ghost_b"):
+        resp = client.post(
+            "/api/v1/auth/login", json={"username": name, "password": "bad-pass"}
+        )
+        assert resp.status_code == 401, resp.text
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"username": "h_attacker", "password": "p@ssw0rd9"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"username": "h_ghost_c", "password": "bad-pass"},
+        ).status_code
+        == 401
+    )
+    blocked = client.post(
+        "/api/v1/auth/login", json={"username": "h_ghost_d", "password": "bad-pass"}
+    )
+    assert blocked.status_code == 429, blocked.text
+    assert blocked.json()["detail"]["code"] == str(ErrorCode.AUTH_RATE_LIMITED)
 
 
 def test_login_unknown_user_still_runs_bcrypt(client, monkeypatch) -> None:

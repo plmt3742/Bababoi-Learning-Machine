@@ -515,8 +515,11 @@ def test_admin_unknown_user_still_runs_bcrypt(client, monkeypatch) -> None:
     assert calls == [admin_auth_service._ADMIN_DUMMY]
 
 
-def test_student_username_on_admin_does_not_lock_admin(client, db) -> None:
-    """学生名在管理端连错 5 次后，管理员仍能登录（账号/IP 桶按名字与出口隔离）。"""
+def test_student_username_on_admin_does_not_lock_admin_account_bucket(client, db) -> None:
+    """管理端账号桶按用户名隔离：学生名连错 5 次只锁它自己，不影响 admin01。
+
+    这条不测 IP 维度（管理端 IP 桶 20/900，6 次失败远未触及）。
+    """
     register_user(client, username="student_probe")
     _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
 
