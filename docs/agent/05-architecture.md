@@ -7,7 +7,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 
 # 05 · 架构与契约
 
-> 状态：**v0.6.43**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.6.45**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -103,6 +103,7 @@ flowchart LR
 | HTTP | Axios | 拦截器/错误处理成熟 | SSE 用 `fetch`，不用 Axios |
 | 渲染 | markdown-it + KaTeX + DOMPurify | 题目/解析含 Markdown/LaTeX | 必须先 sanitize 再 `v-html` |
 | 图表 | ECharts（vue-echarts） | 统计页够用 | 按需引入，避免包过大 |
+| 3D 小纸 | Three.js 0.170 | 与 mascot 3D 设计稿同款挤出卡片/贴图 | 仅首页 `HomeMascot` 动态 `import()`；WebGL 不可用或 `prefers-reduced-motion` 时回退静态 `Mascot3D`；不可见/标签页隐藏时暂停 rAF；不引入 OrbitControls |
 | 时间 | dayjs | 轻量 | 统一 UTC 存储、+8 显示 |
 | 后端 | Python 3.13 + FastAPI | 已确认；异步/SSE/OpenAPI 友好 | 项目统一 3.13；用 uv 固定 3.13 |
 | 校验 | Pydantic v2 | FastAPI 原生；AI 输出校验 | 用 `model_validate_json` |
@@ -1095,7 +1096,7 @@ src/
   stores/       # auth、question、practice、ui
   router/       # 路由表、守卫
   views/        # 页面
-  components/   # layout / question / ai / upload / common
+  components/   # layout / home / question / ai / upload / common
   composables/  # useAuth、useSSE、useImagePicker、usePagination、useAsyncState
   utils/        # markdown、sanitize、format、error
   styles/       # tokens、arco 主题、global
@@ -1320,6 +1321,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-11-30 | v0.6.45 | **首页 3D 小纸与曲线收口（#133）**：Three.js 改为动态 `import()`（不进入首屏 chunk）；WebGL 初始化失败/减少动效时回退静态 `Mascot3D`；窄屏不挂载、IntersectionObserver 与 `visibilitychange` 暂停渲染；曲线渐变 id 用 `useId()` 避免同页冲突；无 API/数据模型变化 | 霹雳马桶 / agent |
 | 2026-11-29 | v0.6.43 | **安全复核三处后端修复（#136/#137/#138）**：建题 `image_path` 复用 `image_service.resolve_user_file` 校验（他人图/不存在/外部 URL 一律 404，不再写入；多题共用同一图仍合法）；注册重名新增独立探测桶 `register-probe`（20/h/IP，409 不扣注册额度但探测记账）；练习去重改为「同用户+同生成题，30 秒」，不再比对答案与判定（防刷练习次数/正确率）；新增/更新回归测试；无迁移、无 OpenAPI 变化 | 人机 |
 | 2026-11-28 | v0.6.42 | **v0.5 展示字段口径 + 围栏往返（#105）**：补 §6.5c——stats 两个时长字段与流水同口径、generated 三个练习字段（UTC `Z`）、knowledge-points `mastery_history` 暂缓；Markdown/Mermaid 围栏原样往返补回归测试（create / PATCH / GET 逐字符比对）。字段本身演示后实现，无迁移、OpenAPI 不变 | 人机 |
 | 2026-11-28 | v0.6.38 | **11-28 安全定案落地**：管理端 `POST /admin/logout` 吊销 token（`token_version+1`，bump 独立提交，审计失败不回滚吊销；学生登出仍不吊销，多设备共存）；`must_change_password` 门禁做进 `get_current_user` 全局默认拒绝，白名单仅 `/auth/me`、`/auth/change-password`、`/auth/logout`（端点标记，新增端点默认受保护）；登录响应顶层补 `must_change_password`；改密成功清标记与临时密码过期时间；审批入口必须拒绝 `role != student`（BE-030 实现时遵守） | 人机 / agent ；#124 review 整改：AI 日志 operation 出口/筛选双向映射（库内 analysis/quiz ↔ 管理端 analyze/generate）、失败率告警 `current` 改为百分比、非本地环境（含 staging）管理员口令 ≥12 位 |

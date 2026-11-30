@@ -1,60 +1,35 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { IconRefresh } from '@arco-design/web-vue/es/icon'
 import ErrorState from '../components/common/ErrorState.vue'
-import PageHeader from '../components/common/PageHeader.vue'
 import HomeDashboardSkeleton from '../components/home/HomeDashboardSkeleton.vue'
+import HomeLearningWorkbench from '../components/home/HomeLearningWorkbench.vue'
 import HomeRecentQuestions from '../components/home/HomeRecentQuestions.vue'
 import HomeReviewCard from '../components/home/HomeReviewCard.vue'
-import HomeStatusStrip from '../components/home/HomeStatusStrip.vue'
 import HomeTasks from '../components/home/HomeTasks.vue'
 import HomeWeakPoints from '../components/home/HomeWeakPoints.vue'
 import { useHomeOverview } from '../composables/useHomeOverview'
 import { formatStatsTime } from '../utils/stats'
-import { buildHomeKpis, draftSummary, formatHomeDate, sectionErrorText } from '../utils/home'
+import { draftSummary, sectionErrorText } from '../utils/home'
 
 const {
   stats,
   questions,
-  questionTotal,
-  practiceTotal,
   draft,
   errors,
   loading,
   refreshing,
-  activeTasks,
-  failedTasks,
   attentionTasks,
   weakPoints,
-  lastUpdatedText,
   allFailed,
   refresh,
 } = useHomeOverview()
 
-const description = `${formatHomeDate(new Date())} · 继续你的错题闭环。`
-
-const kpis = computed(() => buildHomeKpis(stats.value, questionTotal.value, practiceTotal.value))
 const draftText = computed(() => draftSummary(draft.value))
-const hasDerivedData = computed(() => questionTotal.value !== null || practiceTotal.value !== null)
-
-const activeCount = computed(() => (errors.value.tasks ? null : activeTasks.value.length))
-const failedCount = computed(() => (errors.value.tasks ? null : failedTasks.value.length))
-const draftState = computed<'present' | 'none' | 'unknown'>(() => {
-  if (errors.value.draft) return 'unknown'
-  return draft.value ? 'present' : 'none'
-})
 
 const statsErrorText = computed(() => sectionErrorText(errors.value.stats))
 const questionErrorText = computed(() => sectionErrorText(errors.value.questions))
 const taskErrorText = computed(() => sectionErrorText(errors.value.tasks))
 const draftErrorText = computed(() => sectionErrorText(errors.value.draft))
-
-const statsNote = computed(() => {
-  if (!statsErrorText.value) return ''
-  if (stats.value) return '统计刷新失败，正在显示上次数据。'
-  if (hasDerivedData.value) return '统计概览暂不可用，已展示可推导的数据。'
-  return '统计概览暂不可用。'
-})
 
 const firstError = computed(() => {
   const order = ['stats', 'questions', 'tasks', 'draft'] as const
@@ -77,21 +52,6 @@ function handleRefresh(): void {
 
 <template>
   <div class="home">
-    <PageHeader title="学习首页" :description="description">
-      <template #actions>
-        <button
-          class="btn btn--outline home-refresh"
-          type="button"
-          :disabled="loading || refreshing"
-          :aria-busy="refreshing"
-          @click="handleRefresh"
-        >
-          <IconRefresh aria-hidden="true" />
-          {{ refreshing ? '刷新中…' : '刷新' }}
-        </button>
-      </template>
-    </PageHeader>
-
     <HomeDashboardSkeleton v-if="loading" />
 
     <template v-else>
@@ -104,10 +64,14 @@ function handleRefresh(): void {
       />
 
       <template v-else>
-        <HomeStatusStrip
-          :active-count="activeCount"
-          :failed-count="failedCount"
-          :draft-state="draftState"
+        <HomeLearningWorkbench
+          :stats="stats"
+          :weak-points="weakPoints"
+          :focus-question="questions[0] ?? null"
+          :refreshing="refreshing"
+          :stats-error-text="statsErrorText"
+          :question-error-text="questionErrorText"
+          @refresh="handleRefresh"
         />
 
         <HomeReviewCard />
@@ -142,29 +106,6 @@ function handleRefresh(): void {
         <div v-else-if="draftErrorText" class="draft-warning" role="status">
           <span>草稿状态暂不可用：{{ draftErrorText }}</span>
           <button class="btn btn--quiet btn--sm" type="button" @click="handleRefresh">重试</button>
-        </div>
-
-        <section class="stat-line" aria-label="学习数据概览">
-          <h2 class="sr-only">学习数据概览</h2>
-          <dl class="stat-line__items">
-            <div v-for="kpi in kpis" :key="kpi.label" class="stat-line__item">
-              <dt>{{ kpi.label }}</dt>
-              <dd>{{ kpi.value }}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <div class="kpi-meta">
-          <p v-if="statsErrorText" class="kpi-note" role="status">
-            <span>{{ statsNote }}</span>
-            <button class="btn btn--quiet btn--sm" type="button" @click="handleRefresh">
-              重试
-            </button>
-          </p>
-          <p v-else-if="stats" class="kpi-updated">
-            统计更新于
-            <time :datetime="stats.updated_at">{{ lastUpdatedText }}</time>
-          </p>
         </div>
 
         <div class="home-grid">
@@ -259,16 +200,6 @@ function handleRefresh(): void {
   gap: var(--space-4);
 }
 
-.home-refresh:disabled :deep(svg) {
-  animation: home-refresh-spin 0.9s linear infinite;
-}
-
-@keyframes home-refresh-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .draft-bar {
   display: flex;
   align-items: center;
@@ -356,77 +287,6 @@ function handleRefresh(): void {
   line-height: var(--text-sm-leading);
 }
 
-.stat-line {
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.stat-line__items {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-}
-
-.stat-line__item {
-  min-width: 0;
-  padding: 11px var(--space-5) 12px;
-}
-
-.stat-line__item + .stat-line__item {
-  border-left: 1px solid var(--color-border);
-}
-
-.stat-line dt {
-  color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: 20px;
-}
-
-.stat-line dd {
-  margin: 3px 0 0;
-  color: var(--color-text-1);
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-  line-height: var(--text-xl-leading);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.kpi-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  min-height: 20px;
-  margin-top: calc(-1 * var(--space-1));
-  color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: 20px;
-}
-
-.kpi-note {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  color: var(--color-warning-text);
-}
-
-.kpi-note .btn {
-  flex: none;
-}
-
-.kpi-updated {
-  margin-left: auto;
-}
-
-.kpi-updated time {
-  font-family: var(--font-mono);
-}
-
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -467,22 +327,6 @@ function handleRefresh(): void {
 }
 
 @media (max-width: 1023px) {
-  .stat-line__items {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stat-line__item + .stat-line__item {
-    border-left: 0;
-  }
-
-  .stat-line__item:nth-child(even) {
-    border-left: 1px solid var(--color-border);
-  }
-
-  .stat-line__item:nth-child(n + 3) {
-    border-top: 1px solid var(--color-border);
-  }
-
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -509,10 +353,6 @@ function handleRefresh(): void {
 
   .home-grid {
     gap: var(--space-3);
-  }
-
-  .kpi-meta {
-    margin-top: 0;
   }
 
   .home-grid__side {

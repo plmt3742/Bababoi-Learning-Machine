@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>最近聚焦题目 · 题型展示方案 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-surface-subtle: #fbfbfc;
+        --color-surface-hover: #fdfdfe;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-hover: #0e42d2;
+        --color-primary-active: #0e42d2;
+        --color-primary-soft: #edf3ff;
+        --color-primary-softer: #f6f9ff;
+        --color-on-primary: #ffffff;
+        --color-warning-soft: #fbf5e6;
+        --color-warning-border: #ead9b4;
+        --color-warning-text: #8a5a00;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+        --font-serif: 'Source Serif 4', 'Songti SC', 'Noto Serif SC', Georgia, serif;
+        --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 20px;
+        -webkit-font-smoothing: antialiased;
+      }
+      :focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+      }
+
+      .lab {
+        width: min(860px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 48px 0 72px;
+      }
+      .lab__kicker {
+        display: block;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+      }
+      .lab__title {
+        margin: 10px 0 0;
+        font-size: 30px;
+        line-height: 38px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .lab__lede {
+        margin: 10px 0 0;
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      .rules {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .rule {
+        padding: 12px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .rule b {
+        display: block;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--color-text-1);
+      }
+      .rule span {
+        display: block;
+        margin-top: 3px;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--color-text-3);
+      }
+
+      .examples {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 28px;
+      }
+      .example__head {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 0 2px 8px;
+      }
+      .example__index {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+      }
+      .example__name {
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 600;
+      }
+      .example__note {
+        margin-left: auto;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .question-card {
+        position: relative;
+        display: block;
+        padding: 16px 20px;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        color: inherit;
+        text-decoration: none;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease;
+      }
+      .question-card:hover,
+      .question-card:focus-visible {
+        border-color: var(--color-border-strong);
+        background: var(--color-surface-hover);
+      }
+      .question-card:focus-visible {
+        outline-offset: -3px;
+      }
+      .question-card::before {
+        content: '';
+        position: absolute;
+        top: 10px;
+        bottom: 10px;
+        left: 0;
+        width: 2px;
+        border-radius: 2px;
+        background: var(--color-primary);
+        transform: scaleY(0);
+        transform-origin: center;
+        transition: transform 0.18s ease;
+      }
+      .question-card:hover::before,
+      .question-card:focus-visible::before {
+        transform: scaleY(1);
+      }
+
+      .question-top {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .subject {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--color-text-2);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      .subject::before {
+        content: '';
+        width: 2px;
+        height: 12px;
+        border-radius: 1px;
+        background: var(--color-primary);
+      }
+      .type {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 7px;
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        color: var(--color-text-3);
+        font-size: 11px;
+        line-height: 18px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .type svg {
+        width: 12px;
+        height: 12px;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        padding: 2px 8px;
+        border: 1px solid var(--color-warning-border);
+        border-radius: 999px;
+        background: var(--color-warning-soft);
+        color: var(--color-warning-text);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .tag::before {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .time {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+      }
+      .time svg {
+        width: 12px;
+        height: 12px;
+        opacity: 0.8;
+      }
+
+      .excerpt {
+        margin-top: 8px;
+        color: var(--color-text-1);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      .math {
+        font-family: var(--font-serif);
+        font-size: 15px;
+        font-style: italic;
+        white-space: nowrap;
+      }
+      .blank {
+        display: inline-block;
+        min-width: 44px;
+        border-bottom: 1px dashed var(--color-text-3);
+        transform: translateY(-2px);
+      }
+
+      .foot {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .hint {
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .go {
+        position: relative;
+        display: inline-grid;
+        width: 44px;
+        height: 44px;
+        margin-left: auto;
+        place-items: center;
+        border-radius: 50%;
+        background: none;
+        color: var(--color-text-2);
+        transition:
+          color 0.16s ease,
+          transform 0.16s ease;
+      }
+      .go::before {
+        content: '';
+        position: absolute;
+        inset: 2px;
+        border-radius: 50%;
+        background: radial-gradient(circle, var(--color-primary-soft) 0%, transparent 72%);
+        opacity: 0;
+        transition: opacity 0.16s ease;
+      }
+      .go svg {
+        position: relative;
+        z-index: 1;
+        width: 38px;
+        height: 38px;
+      }
+      .go svg path {
+        transition: stroke-width 0.16s ease;
+      }
+      .question-card:hover .go,
+      .question-card:focus-visible .go {
+        color: var(--color-primary);
+        transform: translateX(4px);
+      }
+      .question-card:hover .go::before,
+      .question-card:focus-visible .go::before {
+        opacity: 1;
+      }
+      .question-card:hover .go svg path,
+      .question-card:focus-visible .go svg path {
+        stroke-width: 2;
+      }
+
+      .plan {
+        margin-top: 28px;
+        padding: 16px 18px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 13px;
+        line-height: 21px;
+      }
+      .plan b {
+        color: var(--color-text-1);
+      }
+      .plan p {
+        margin: 0;
+      }
+      .plan p + p {
+        margin-top: 8px;
+      }
+
+      .arrow-spec {
+        margin-top: 28px;
+        padding: 16px 18px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .arrow-spec__title {
+        color: var(--color-text-1);
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+      }
+      .arrow-spec__grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .arrow-spec__item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 12px;
+        border: 1px dashed var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-surface-subtle);
+      }
+      .arrow-spec__item .go {
+        margin: 0 0 6px;
+      }
+      .arrow-spec__item b {
+        color: var(--color-text-1);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .arrow-spec__item span:last-child {
+        color: var(--color-text-3);
+        font-size: 11px;
+        line-height: 17px;
+      }
+      .arrow-spec__item.is-hover .go {
+        color: var(--color-primary);
+        transform: translateX(4px);
+      }
+      .arrow-spec__item.is-hover .go::before {
+        opacity: 1;
+      }
+      .arrow-spec__item.is-hover .go svg path {
+        stroke-width: 2;
+      }
+      .arrow-spec__item.is-pressed .go {
+        color: var(--color-primary);
+        transform: translateX(1px);
+      }
+      .arrow-spec__item.is-pressed .go::before {
+        opacity: 0.6;
+      }
+      .arrow-spec__item.is-pressed .go svg path {
+        stroke-width: 2;
+      }
+      .arrow-spec__note {
+        margin: 12px 0 0;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      @media (max-width: 720px) {
+        .lab {
+          padding-top: 32px;
+        }
+        .rules {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .arrow-spec__grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .example__note {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="lab">
+      <span class="lab__kicker">HOME · 最近聚焦题目</span>
+      <h1 class="lab__title">三种题型的聚焦卡片方案</h1>
+      <p class="lab__lede">
+        同一套卡片骨架，让不同题型在“元信息”和“底部提示”上区分；题干保持一致的阅读排版，
+        不伪造选项或空数。右侧操作收敛为一个放大的 &gt; chevron，整张卡片仍是点击区域。
+      </p>
+
+      <div class="rules">
+        <div class="rule">
+          <b>科目</b>
+          <span>12px 半粗 + 2px 主色竖条，和正文、时间区分开。</span>
+        </div>
+        <div class="rule">
+          <b>题型</b>
+          <span>描边胶囊 + 类型图标；选择 / 填空 / 解答各自不同。</span>
+        </div>
+        <div class="rule">
+          <b>时间</b>
+          <span>11px 等宽数字 + 时钟图标，读作元信息而不是正文。</span>
+        </div>
+      </div>
+
+      <div class="examples">
+        <section>
+          <div class="example__head">
+            <span class="example__index">01</span>
+            <span class="example__name">选择题</span>
+            <span class="example__note">答案在选项中；卡片只提示“从选项中选择”</span>
+          </div>
+          <a class="question-card" href="#">
+            <div class="question-top">
+              <span class="subject">高等数学</span>
+              <span class="type">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="6" cy="7" r="1.2" />
+                  <circle cx="6" cy="12" r="1.2" />
+                  <circle cx="6" cy="17" r="1.2" />
+                  <path d="M10 7h9M10 12h9M10 17h9" />
+                </svg>
+                选择题
+              </span>
+              <span class="tag">复习中</span>
+              <time class="time">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 7.5V12l3 2" />
+                </svg>
+                11-05 17:30
+              </time>
+            </div>
+            <p class="excerpt">下列函数中，在区间 (0, +∞) 上单调递增的是（　）</p>
+            <div class="foot">
+              <span class="hint">从选项中选择正确答案</span>
+              <span class="go" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="m9 5 7 7-7 7" />
+                </svg>
+              </span>
+            </div>
+          </a>
+        </section>
+
+        <section>
+          <div class="example__head">
+            <span class="example__index">02</span>
+            <span class="example__name">填空题</span>
+            <span class="example__note">空格在题干里；提示补全，不额外展开答案</span>
+          </div>
+          <a class="question-card" href="#">
+            <div class="question-top">
+              <span class="subject">高等数学</span>
+              <span class="type">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 15h16" stroke-dasharray="2.5 3" />
+                  <path d="M8 9h8" />
+                </svg>
+                填空题
+              </span>
+              <span class="tag">复习中</span>
+              <time class="time">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 7.5V12l3 2" />
+                </svg>
+                11-05 17:30
+              </time>
+            </div>
+            <p class="excerpt">
+              若函数 <span class="math">f(x) = x² − 2x</span>，则 <span class="math">f′(x) =</span>
+              <span class="blank"></span>，最小值是 <span class="blank"></span>。
+            </p>
+            <div class="foot">
+              <span class="hint">补全题目中的 2 处空格</span>
+              <span class="go" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="m9 5 7 7-7 7" />
+                </svg>
+              </span>
+            </div>
+          </a>
+        </section>
+
+        <section>
+          <div class="example__head">
+            <span class="example__index">03</span>
+            <span class="example__name">解答题</span>
+            <span class="example__note">提示写过程；题干一致，不额外加装饰</span>
+          </div>
+          <a class="question-card" href="#">
+            <div class="question-top">
+              <span class="subject">高等数学</span>
+              <span class="type">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 4h9l5 5v11H5z" />
+                  <path d="M14 4v5h5" />
+                  <path d="M8 13h8M8 16h6" />
+                </svg>
+                解答题
+              </span>
+              <span class="tag">复习中</span>
+              <time class="time">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 7.5V12l3 2" />
+                </svg>
+                11-05 17:30
+              </time>
+            </div>
+            <p class="excerpt">求函数 <span class="math">f(x) = x³ − 3x + 1</span> 的极值。</p>
+            <div class="foot">
+              <span class="hint">写出完整解答过程</span>
+              <span class="go" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="m9 5 7 7-7 7" />
+                </svg>
+              </span>
+            </div>
+          </a>
+        </section>
+      </div>
+
+      <section class="arrow-spec">
+        <div class="arrow-spec__title">箭头 affordance · 状态</div>
+        <div class="arrow-spec__grid">
+          <div class="arrow-spec__item">
+            <span class="go" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m9 5 7 7-7 7" />
+              </svg>
+            </span>
+            <b>默认</b>
+            <span>text-2 · 1.8px · 无底色</span>
+          </div>
+          <div class="arrow-spec__item is-hover">
+            <span class="go" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m9 5 7 7-7 7" />
+              </svg>
+            </span>
+            <b>悬停</b>
+            <span>primary · 右移 4px · 柔光 · 2px</span>
+          </div>
+          <div class="arrow-spec__item is-pressed">
+            <span class="go" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m9 5 7 7-7 7" />
+              </svg>
+            </span>
+            <b>按下</b>
+            <span>primary · 右移 1px · 柔光 60%</span>
+          </div>
+        </div>
+        <p class="arrow-spec__note">
+          32px 字形 / 38px 热区；整张卡片是链接，箭头本身 <code>aria-hidden</code>。
+        </p>
+      </section>
+
+      <div class="plan">
+        <p>
+          <b>实施口径：</b>当前列表接口只返回题干摘要，所以卡片先统一显示题型徽章 +
+          类型提示；选择题不伪造选项，填空题从题干下划线推导空数。
+        </p>
+        <p>
+          <b>可选增强：</b>如果列表接口补充 <span class="math">option_count</span> /
+          <span class="math">blank_count</span>，只需把提示替换为「4 个选项」「2
+          处空格」，卡片结构不变。
+        </p>
+        <p>
+          <b>操作：</b>右侧放大
+          &gt;，指针在卡片内越靠右微移越多（±8px）；点击后由慢到快向右梭出卡片边缘，
+          到底后再跳转题目。
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

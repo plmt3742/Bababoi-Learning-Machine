@@ -33,7 +33,6 @@ function formatCardDate(value: string): string {
       <div class="qcard__head">
         <p class="qcard__subject">{{ question.subject }}</p>
         <div class="qcard__badges">
-          <span class="tag qcard__type">{{ questionTypeLabel(question.question_type) }}</span>
           <span class="tag" :class="masteryTagClass">
             <span class="dot" aria-hidden="true"></span>
             {{ masteryStatusLabel(question.mastery_status) }}
@@ -214,9 +213,5 @@ function formatCardDate(value: string): string {
   }
 }
 
-@media (max-width: 480px) {
-  .qcard__type {
-    display: none;
-  }
-}
+
 </style>

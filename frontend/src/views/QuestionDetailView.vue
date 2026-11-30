@@ -20,7 +20,6 @@ import { useTaskPolling } from '../composables/useTaskPolling'
 import { hasActiveTasks, latestTask } from '../utils/task'
 import { isSegmentTask, summarizeSegments } from '../utils/segments'
 import { formatDateTime, masteryStatusLabel, questionTypeLabel } from '../utils/question'
-import { parseApiTime } from '../utils/time'
 
 const route = useRoute()
 const router = useRouter()
@@ -118,10 +117,6 @@ const sortedGeneratedQuestions = computed(() => {
   return [...items].sort((left, right) => (left.target_index ?? 99) - (right.target_index ?? 99))
 })
 const generatedCount = computed(() => sortedGeneratedQuestions.value.length)
-const allGeneratedValid = computed(() => {
-  const items = question.value?.generated_questions ?? []
-  return items.length > 0 && items.every((item) => item.validation_status === 'valid')
-})
 const analysisReady = computed(() => Boolean(question.value?.analysis))
 
 const analysisTask = computed(() => latestTask(liveTasks.value, 'analysis'))
@@ -147,20 +142,11 @@ const quizActive = computed(() => {
 })
 const generationBusy = computed(() => quizActive.value || generationRequested.value)
 
-const analysisTaskLabel = computed(() => {
-  const task = analysisTask.value
-  if (!task) return ''
-
-  const date = parseApiTime(task.started_at ?? task.created_at)
-  if (Number.isNaN(date.getTime())) return '分析任务'
-
-  const time = new Intl.DateTimeFormat('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(date)
-  return `分析任务 · ${time}`
+const generationComplete = computed(() => {
+  if (!analysisReady.value || generatedCount.value < 3) return false
+  if (hasActiveTasks(liveTasks.value)) return false
+  if (generationMode.value === 'segments') return segmentSummary.value.failedCount === 0
+  return legacyQuizTask.value?.status !== 'failed'
 })
 
 const generatedEmptyHint = computed(() => {
@@ -593,30 +579,14 @@ onBeforeUnmount(() => {
             :failed="analysisFailed"
             :canceled="analysisCanceled"
             :reanalyzing="reanalyzing"
-            :task-label="analysisTaskLabel"
             @reanalyze="handleReanalyze"
           />
 
           <section class="generated" aria-labelledby="generated-title">
             <div class="subhead">
               <h2 id="generated-title">相似题</h2>
-              <span class="count">{{ generatedCount }} / 3</span>
+              <span class="count">{{ generatedCount }} 道</span>
               <div class="subhead__tools">
-                <span v-if="allGeneratedValid" class="subhead__right">
-                  <svg
-                    class="icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="m5 12 4 4L19 6" />
-                  </svg>
-                  均通过结构校验
-                </span>
                 <button
                   class="btn btn--quiet btn--sm subhead__refresh"
                   type="button"
@@ -646,8 +616,26 @@ onBeforeUnmount(() => {
         </div>
 
         <aside class="detail-aside" aria-label="处理进度">
+          <section v-if="generationComplete" class="paper progress-summary" aria-label="处理进度">
+            <div class="progress-summary__body">
+              <p class="progress-summary__title">
+                <span class="tag tag--ok">
+                  <span class="dot" aria-hidden="true" />
+                  已完成
+                </span>
+                AI 分析与相似题
+              </p>
+              <p class="progress-summary__meta">
+                已生成 {{ generatedCount }} 道相似题，下一步去练习巩固。
+              </p>
+            </div>
+            <button class="btn btn--primary btn--block" type="button" @click="goPractice">
+              去练习 · {{ generatedCount }} 道相似题
+            </button>
+          </section>
+
           <GenerationSegments
-            v-if="generationMode === 'segments'"
+            v-else-if="generationMode === 'segments'"
             :tasks="liveTasks"
             :polling="isPolling"
             :loading="tasksLoading"
@@ -808,6 +796,28 @@ onBeforeUnmount(() => {
   gap: var(--space-3);
 }
 
+.progress-summary {
+  padding: var(--space-4);
+}
+
+.progress-summary__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  color: var(--color-text-1);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm-leading);
+  font-weight: 600;
+}
+
+.progress-summary__meta {
+  margin: 6px 0 var(--space-3);
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm-leading);
+}
+
 .aside-error {
   padding: 10px var(--space-3);
   border: 1px solid var(--color-danger-border);
@@ -943,23 +953,8 @@ onBeforeUnmount(() => {
   margin-left: auto;
 }
 
-.subhead__right {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--color-success);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-}
-
-.subhead__right .icon {
-  width: 14px;
-  height: 14px;
-}
-
 .subhead__refresh {
   min-height: 30px;
-  margin-left: auto;
   padding: 0 var(--space-2);
 }
 

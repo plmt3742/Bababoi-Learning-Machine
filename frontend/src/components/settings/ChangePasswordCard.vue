@@ -83,7 +83,7 @@ async function handleSubmit(): Promise<void> {
 
     if (apiError.status === 404 || apiError.status === 405) {
       unavailable.value = true
-      errorText.value = '后端尚未提供修改密码接口（BE-029）；接口上线后此表单可直接使用。'
+      errorText.value = '当前版本暂未开放修改密码。'
     } else if (apiError.code === 'AUTH_INVALID_CREDENTIALS') {
       errors.current_password = '当前密码不正确'
       await nextTick()
@@ -105,13 +105,12 @@ async function handleSubmit(): Promise<void> {
 <template>
   <section class="panel" aria-labelledby="change-password-title">
     <header class="panel__head">
-      <h2 id="change-password-title">重置密码</h2>
-      <span class="panel__head-hint">Security</span>
+      <h2 id="change-password-title">修改密码</h2>
     </header>
 
     <div class="panel__body change-password">
       <p class="hint change-password__intro">
-        输入当前密码即可重置为新密码。重置成功后当前登录会退出，请用新密码重新登录。忘记当前密码请联系项目管理员授权重置。
+        输入当前密码即可修改为新密码。修改成功后当前登录会退出，请用新密码重新登录。忘记当前密码请联系项目管理员授权重置。
       </p>
 
       <div v-if="unavailable" class="change-password__alert" role="status">
@@ -212,7 +211,7 @@ async function handleSubmit(): Promise<void> {
             :disabled="saving || unavailable"
             :aria-busy="saving"
           >
-            {{ saving ? '重置中…' : '重置密码' }}
+            {{ saving ? '修改中…' : '修改密码' }}
           </button>
         </div>
       </form>

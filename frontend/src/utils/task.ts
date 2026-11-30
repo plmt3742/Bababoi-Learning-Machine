@@ -29,7 +29,7 @@ const TASK_ERROR_MESSAGES: Record<string, string> = {
   AI_INVALID_IMAGE: '图片无法识别，请裁剪后重试。',
   AI_INVALID_KEY: '个人 API Key 无效，请到设置页检查。',
   TASK_NOT_FOUND: '任务不存在或已被清理。',
-  VALIDATION_ERROR: '提交内容未通过校验，请检查后重试。',
+  VALIDATION_ERROR: '提交内容不完整，请检查后重试。',
   INTERNAL_ERROR: '服务端处理失败，请稍后重试。',
 }
 

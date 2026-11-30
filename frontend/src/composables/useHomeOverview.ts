@@ -1,17 +1,15 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getDraft } from '../api/drafts'
 import { normalizeApiError } from '../api/errors'
-import { listPracticeRecords } from '../api/practice'
 import { listQuestions } from '../api/questions'
 import { getStatsOverview } from '../api/stats'
 import { listTasks } from '../api/tasks'
 import type { Draft, QuestionListItem, StatsOverview, Task, TaskStatus } from '../api/types'
-import { formatStatsTime } from '../utils/stats'
 
 export const HOME_QUESTION_LIMIT = 5
 export const HOME_TASK_LIMIT = 3
 
-export type HomeSection = 'stats' | 'questions' | 'tasks' | 'draft' | 'practice'
+export type HomeSection = 'stats' | 'questions' | 'tasks' | 'draft'
 
 export interface HomeSectionError {
   message: string
@@ -34,7 +32,6 @@ function emptyErrors(): HomeSectionErrors {
     questions: null,
     tasks: null,
     draft: null,
-    practice: null,
   }
 }
 
@@ -51,22 +48,14 @@ function toSectionError(cause: unknown): HomeSectionError {
 export function useHomeOverview() {
   const stats = ref<StatsOverview | null>(null)
   const questions = ref<QuestionListItem[]>([])
-  const questionTotal = ref<number | null>(null)
   const tasks = ref<Task[]>([])
   const draft = ref<Draft | null>(null)
-  const practiceTotal = ref<number | null>(null)
 
   const errors = ref<HomeSectionErrors>(emptyErrors())
   const loading = ref(true)
   const refreshing = ref(false)
 
   let requestToken = 0
-
-  const activeTasks = computed(() =>
-    tasks.value.filter((task) => task.status === 'queued' || task.status === 'running'),
-  )
-
-  const failedTasks = computed(() => tasks.value.filter((task) => task.status === 'failed'))
 
   /** Failed tasks first, then active work, newest first inside each group. */
   const attentionTasks = computed(() =>
@@ -85,10 +74,6 @@ export function useHomeOverview() {
 
   const weakPoints = computed(() => stats.value?.weak_knowledge_points ?? [])
 
-  const lastUpdatedText = computed(() =>
-    stats.value ? formatStatsTime(stats.value.updated_at) : '',
-  )
-
   const allFailed = computed(() => {
     const coreSections: HomeSection[] = ['stats', 'questions', 'tasks', 'draft']
     return coreSections.every((section) => errors.value[section] !== null)
@@ -102,14 +87,12 @@ export function useHomeOverview() {
     else refreshing.value = true
 
     try {
-      const [statsResult, questionsResult, tasksResult, draftResult, practiceResult] =
-        await Promise.allSettled([
-          getStatsOverview(),
-          listQuestions({ page: 1, page_size: HOME_QUESTION_LIMIT, sort: 'created_at_desc' }),
-          listTasks({}),
-          getDraft(),
-          listPracticeRecords({ page: 1, page_size: 1 }),
-        ] as const)
+      const [statsResult, questionsResult, tasksResult, draftResult] = await Promise.allSettled([
+        getStatsOverview(),
+        listQuestions({ page: 1, page_size: HOME_QUESTION_LIMIT, sort: 'created_at_desc' }),
+        listTasks({}),
+        getDraft(),
+      ] as const)
 
       if (token !== requestToken) return
 
@@ -123,7 +106,6 @@ export function useHomeOverview() {
 
       if (questionsResult.status === 'fulfilled') {
         questions.value = questionsResult.value.items
-        questionTotal.value = questionsResult.value.total
       } else {
         nextErrors.questions = toSectionError(questionsResult.reason)
       }
@@ -138,12 +120,6 @@ export function useHomeOverview() {
         draft.value = draftResult.value
       } else {
         nextErrors.draft = toSectionError(draftResult.reason)
-      }
-
-      if (practiceResult.status === 'fulfilled') {
-        practiceTotal.value = practiceResult.value.total
-      } else {
-        nextErrors.practice = toSectionError(practiceResult.reason)
       }
 
       errors.value = nextErrors
@@ -171,18 +147,13 @@ export function useHomeOverview() {
   return {
     stats,
     questions,
-    questionTotal,
     tasks,
     draft,
-    practiceTotal,
     errors,
     loading,
     refreshing,
-    activeTasks,
-    failedTasks,
     attentionTasks,
     weakPoints,
-    lastUpdatedText,
     allFailed,
     refresh,
   }

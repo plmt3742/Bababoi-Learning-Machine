@@ -217,7 +217,7 @@ async function processFile(file: File): Promise<void> {
   }
 
   if (prepared.file.size > MAX_UPLOAD_BYTES) {
-    flowError.value = `压缩后仍有 ${formatFileSize(prepared.file.size)}，超过 10MB 上传限制，请重新裁剪或换一张图片。`
+    flowError.value = '图片仍然过大，请重新裁剪或换一张图片。'
     status.value = 'error'
     return
   }
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
         <div class="panel__head">
           <h2 id="image-upload-heading">1 · 选择图片</h2>
           <span class="tag">JPEG / PNG / WebP</span>
-          <p class="panel__head-hint">原图 ≤20MB · 压缩到 ≤5MB / 2000px</p>
+          <p class="panel__head-hint">自动压缩</p>
         </div>
 
         <div class="panel__body">
@@ -503,10 +503,9 @@ onBeforeUnmount(() => {
             <img class="prepared__image" :src="previewUrl" alt="裁剪后的图片预览" />
             <div class="prepared__body">
               <p class="prepared__name">{{ preparedImage.file.name }}</p>
-              <p class="prepared__meta">
-                {{ formatFileSize(preparedImage.file.size) }} · {{ preparedImage.width }} ×
-                {{ preparedImage.height }} px
-              </p>
+          <p class="prepared__meta">
+            {{ formatFileSize(preparedImage.file.size) }} · 已自动压缩
+          </p>
               <p class="prepared__hint">识别前可重新裁剪或换图。</p>
               <div class="prepared__actions">
                 <button

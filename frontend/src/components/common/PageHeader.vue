@@ -75,9 +75,10 @@ defineProps<{
 
   .page-head__actions {
     width: 100%;
+    justify-content: flex-start;
   }
 
-  .page-head__actions :deep(.btn) {
+  .page-head__actions :deep(.btn--primary) {
     width: 100%;
   }
 }
