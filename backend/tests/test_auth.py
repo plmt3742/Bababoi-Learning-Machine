@@ -357,3 +357,49 @@ def test_ip_budget_not_below_class_nat_need() -> None:
     from app.core.config import settings
 
     assert settings.login_ip_rate_limit >= 90
+
+
+def test_own_success_cannot_clear_victim_via_api(client) -> None:
+    """#134 原始复现（API 级）：4 错 + 自己成功 ×6 轮 → 必须出现 429。
+
+    单元级测试直接构造 LoginRateLimiter，抓不到 login() 忘了传 username、
+    或 reset 改回清 IP 桶这类接线错误；这条走真实接口。
+    """
+    victim = _register(client, "api_victim")["user"]["username"]
+    attacker = _register(client, "api_attacker")["user"]["username"]
+    codes = []
+    for _ in range(6):
+        for _ in range(4):
+            codes.append(
+                client.post(
+                    "/api/v1/auth/login",
+                    json={"username": victim, "password": "wrong-pass"},
+                ).status_code
+            )
+        codes.append(
+            client.post(
+                "/api/v1/auth/login",
+                json={"username": attacker, "password": "p@ssw0rd9"},
+            ).status_code
+        )
+    assert 429 in codes, f"24 次错误密码全程未限流（成功登录清零了计数）：{codes}"
+
+
+def test_login_unknown_user_still_runs_bcrypt(client, monkeypatch) -> None:
+    """学生端 #135：未知用户名也要跑一次 dummy bcrypt（spy 计数，不靠计时）。"""
+    from app.services import auth_service
+
+    calls: list[str] = []
+    original = auth_service.verify_password
+
+    def spy(raw: str, hashed: str) -> bool:
+        calls.append(hashed)
+        return original(raw, hashed)
+
+    monkeypatch.setattr(auth_service, "verify_password", spy)
+    resp = client.post(
+        "/api/v1/auth/login",
+        json={"username": "ghost_student_probe", "password": "wrong-pass"},
+    )
+    assert resp.status_code == 401
+    assert calls == [auth_service._DUMMY_HASH]
