@@ -2,7 +2,7 @@
 
 把一道错题变成三道同类题，并追踪掌握度的 AI 错题巩固平台。
 
-> 当前阶段：M0 收尾 / 11.29 演示准备（2026-11-28）
+> 当前阶段：M1a 收尾（核心闭环已合，演示 11.29）
 > 目标用户：大学理科生（高数 / 线代 / 概率论 / 大学物理）
 > 演示截止：11.29
 
@@ -10,7 +10,7 @@
 
 | 层 | 选型 |
 |---|---|
-| 前端 | Vue 3 + Vite + TypeScript + Arco Design Vue + Markdown/KaTeX/Mermaid |
+| 前端 | Vue 3 + Vite + TypeScript + Arco Design Vue |
 | 后端 | Python 3.13 + FastAPI + Pydantic v2 + SQLAlchemy 2.0 |
 | 数据库 | SQLite（本地/测试）+ MySQL 8（部署） |
 | AI | DeepSeek `deepseek-flash`（文本 + 图像，OpenAI 兼容） |
@@ -19,9 +19,9 @@
 ## 仓库结构
 
 ```text
-frontend/                 # Vue 3 学生端（Calm Academic，FE-001~037 页面已完成）
-admin/                    # 内部运维台（ADR-005/009；进入 11.29 演示）
-backend/                  # FastAPI 后端（核心闭环 + 统计/草稿/BYOK/识图已实现）
+frontend/                 # Vue 3 学生端（Calm Academic，页面已全部落地并完成真接口联调）
+admin/                    # P1 内部运维台（ADR-005；不进入 11.29 演示关键路径；#123/#124 已合）
+backend/                  # FastAPI 后端（认证 / 错题 / 三段生成 / 练习 / 统计 / 识图 / 草稿 / BYOK 已合）
 contracts/                # 前后端共享契约（OpenAPI / 示例）
 deploy/                   # Docker Compose / nginx / 部署说明
 scripts/                  # 跨前后端的开发脚本
@@ -43,25 +43,31 @@ Resource/                 # 本地只读参考资料（不上传仓库）
 - 设计手册：`docs/agent/08-design-playbook.md`
 - 风险：`docs/agent/09-risks.md`
 
-## 当前进度（2026-11-28）
+## 当前进度（2026-11-29）
 
-- 前端：FE-001~037 页面与核心联调完成；错题录入/列表/详情、练习、统计、任务中心、设置、图片录入、草稿、生成偏好均可用；Mermaid 解析/答案按需渲染已接入（ADR-011）。
-- 后端：认证、错题 CRUD、AI 分析、三段并发生成、任务队列、练习记录、统计、草稿、BYOK、两步识图、图片录入已实现；`GET /practice/due` 契约已定，待实现（#126）。
-- 管理端：ADR-005 + ADR-009；`admin/` 进入 11.29 演示（范围见 `docs/agent/28-admin-console.md`）。
-- 演示前待收口：后端 #114（越权软删）/ #115（搜索大小写）修复；`GET /practice/due` 后端 #126；打印卷与今日待复习前端已完成、待 PR；staging 已于 11-17 更新并回归（见 24 号文档）。
-- 范围 / 交互 / 验收以 `docs/product/01-prd-lite.md` + `02-ia-and-flows.md` + `03-page-specs.md` 为准。
+- `origin/main @ 98e0154`（截至 2026-11-29）：后端核心闭环已合（认证与多设备会话、错题 CRUD、分析、三段并发生题、排队取消、识图任务化、练习、统计、草稿、BYOK、限流、改密登出）；管理端地基/只读端点（#123/#124）已合
+- 前端：学生端页面全部落地，真接口联调完成（练习 / 图片 / 草稿 / 统计 / 偏好）
+- 收尾：ADR-010 密码重置（线上申请 + 管理员审批）文档定稿；#114 越权软删、#115 搜索大小写两个边界问题已修（#121）
+- 管理端：ADR-005 定 `admin/` 为 P1 内部运维台，不进入 11.29 演示关键路径；只读端点见 #124
+- 图片录入 v2（正式决策）：用户裁剪 → 多题文本提取（①②…）→ 逐条确认 → 分析/答案/解析 → 选择 1–3 道生成；不做 bbox/框题
+- 范围 / 交互 / 验收以 `docs/product/01-prd-lite.md` + `02-ia-and-flows.md` + `03-page-specs.md` 为准
 
 ## 本地启动
 
-> 前后端均可运行；前端默认 mock，联调时把 `frontend/.env.local` 的 `VITE_USE_MOCK` 设为 `false`。
+> 前后端都能本地起；后端需要 `uv` 与 `JWT_SECRET`（≥32 字节），默认 `LLM_MOCK=true` 不调真实模型。
 
 ```bash
 # 前端
 cd frontend && pnpm install && pnpm dev
 
-# 后端（需要 uv 和 JWT_SECRET）
-cd backend && uv sync && uv run uvicorn app.main:app --reload   # http://127.0.0.1:8000/api/v1/health
-cd backend && uv run ruff check app tests && uv run pytest      # 检查与测试
+# 后端
+cd backend && uv sync
+cp .env.example .env                                            # 填 JWT_SECRET（≥32 字节）
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload                            # http://127.0.0.1:8000/api/v1/health
+uv run ruff check app tests && uv run pytest                    # 检查与测试
+# 可选：灌演示数据（APP_ENV / DEMO_PASSWORD 走进程环境变量，见 .env.example）
+uv run python scripts/seed_demo.py
 ```
 
 ## 本地工具（不上传）

@@ -292,3 +292,17 @@ def test_duplicate_username_does_not_consume_register_quota(client, monkeypatch)
         json={"username": "carol", "password": "p@ssw0rd9"},
     )
     assert blocked.status_code == 429, blocked.text
+
+
+def test_duplicate_username_probe_is_rate_limited(client) -> None:
+    """重名 409 不扣注册额度，但探测本身要限速：第 21 次重复住 → 429。"""
+    payload = {"username": "probe_target", "password": "p@ssw0rd9"}
+    assert client.post("/api/v1/auth/register", json=payload).status_code == 200
+
+    for _ in range(20):
+        dup = client.post("/api/v1/auth/register", json=payload)
+        assert dup.status_code == 409, dup.text
+
+    blocked = client.post("/api/v1/auth/register", json=payload)
+    assert blocked.status_code == 429, blocked.text
+    assert blocked.json()["detail"]["code"] == str(ErrorCode.AUTH_RATE_LIMITED)

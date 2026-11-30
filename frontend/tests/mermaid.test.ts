@@ -16,6 +16,15 @@ describe('splitMermaidFences', () => {
     ])
   })
 
+  it('keeps tilde fences and parameterized backtick fences as markdown', () => {
+    const tilde = '~~~mermaid\nflowchart LR\nA --> B\n~~~'
+    const parameterized = '```mermaid title="flow"\nflowchart LR\nA --> B\n```'
+    expect(splitMermaidFences(tilde)).toEqual([{ type: 'markdown', content: tilde }])
+    expect(splitMermaidFences(parameterized)).toEqual([
+      { type: 'markdown', content: parameterized },
+    ])
+  })
+
   it('handles CRLF and uppercase fences, and keeps unclosed fences as markdown', () => {
     expect(splitMermaidFences('A\r\n```MERMAID\r\nflowchart TD\r\nX-->Y\r\n```')).toEqual([
       { type: 'markdown', content: 'A' },
