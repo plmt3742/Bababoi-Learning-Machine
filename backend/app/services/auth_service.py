@@ -56,6 +56,7 @@ class LoginRateLimiter:
         self._per_ip.record("login-ip", ip)
 
     def reset(self, _ip: str, username: str) -> None:
+        """只有账号桶会被清，IP 桶不清（#134）。"""
         # 只清自己那一格。清 IP 桶 = 又回到"用自己的账号给攻击者开路"（#134）
         self._per_account.reset("login-account", self._account_key(username))
 
