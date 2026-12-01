@@ -496,3 +496,35 @@ def test_seed_admin_non_local_requires_strong_password(tmp_path, app_env):
     assert result.returncode == 2
     assert "12" in result.stderr
     assert sqlite3.connect(db_path).execute("select count(*) from users").fetchone()[0] == 0
+
+
+def test_admin_unknown_user_still_runs_bcrypt(client, monkeypatch) -> None:
+    """管理端用户名不存在也要跑 dummy bcrypt，否则耗时能区分账号是否存在。"""
+    from app.services import admin_auth_service
+
+    calls: list[str] = []
+    original = admin_auth_service.verify_password
+
+    def spy(raw: str, hashed: str) -> bool:
+        calls.append(hashed)
+        return original(raw, hashed)
+
+    monkeypatch.setattr(admin_auth_service, "verify_password", spy)
+    resp = _admin_login(client, "ghost_admin_probe", "wrong-pass")
+    assert resp.status_code == 401
+    assert calls == [admin_auth_service._ADMIN_DUMMY]
+
+
+def test_student_username_on_admin_does_not_lock_admin_account_bucket(client, db) -> None:
+    """管理端账号桶按用户名隔离：学生名连错 5 次只锁它自己，不影响 admin01。
+
+    这条不测 IP 维度（管理端 IP 桶 20/900，6 次失败远未触及）。
+    """
+    register_user(client, username="student_probe")
+    _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
+
+    for _ in range(settings.login_rate_limit):
+        assert _admin_login(client, "student_probe", "wrong-pass").status_code == 401
+    assert _admin_login(client, "student_probe", "wrong-pass").status_code == 429
+
+    assert _admin_login(client, "admin01", ADMIN_PASSWORD).status_code == 200

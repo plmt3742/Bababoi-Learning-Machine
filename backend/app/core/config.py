@@ -46,14 +46,23 @@ class Settings(BaseSettings):
     # ADM-002：管理员 token 单独 8h（交接单 §12 待确认项 1 的默认值）。
     # 同一签名密钥与 token_version 校验链，只是签发时 exp 更短。
     admin_token_expire_hours: int = 8
-    # 登录失败限流（05 §6.3）：5 次/分钟/IP；存储由下面的 rate_limit_storage_url 决定
+    # 登录失败限流（05 §6.3）：账号 5 次/分钟（主防线）+ IP 300 次/小时。
+    # IP 桶是横向上限（换用户名每个试几次），不因某次成功登录清零；
+    # 300 的依据：全班 30 人一个 NAT 出口，正常手误约 90 次/小时，300 留出余量。
     login_rate_limit: int = 5
     login_rate_window_s: int = 60
+    login_ip_rate_limit: int = 300
+    login_ip_rate_window_s: int = 3600
     # 注册按 IP 限额：注册是零成本的，不挡的话"换号"就能绕过按用户的 AI 额度。
     # 默认 30/小时：实验室考核全班通常一个 NAT 出口，3/小时会把正常注册挡在外面；
     # 公开部署想收紧就调小（或被邀请码取代）。
     register_rate_limit: int = 30
     register_rate_window_s: int = 3600
+    # 管理端登录的 IP 桶（账号桶沿用上面的 login_rate_limit / window）：
+    # 窗口取 15 分钟而不是 1 小时——被恶意打满时最多锁 15 分钟；
+    # 管理员 15 分钟内失败 20 次在正常使用中不可能。
+    admin_login_ip_rate_limit: int = 20
+    admin_login_ip_rate_window_s: int = 900
     # 限流存储（limits URI）：单实例默认进程内存；多实例改 redis://host:6379/0
     #（需安装 limits[redis]），业务代码不用改
     rate_limit_storage_url: str = "memory://"

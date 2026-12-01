@@ -159,27 +159,27 @@ def test_login_rate_limit_after_five_failures(client) -> None:
 
 
 def test_rate_limit_counts_ips_independently() -> None:
-    """限流按 IP 隔离：一个 IP 打满不影响另一个（单元级，不起服务）。"""
-    limiter = LoginRateLimiter(limit=2, window_s=60)
-    for _ in range(2):
-        limiter.record_failure("1.1.1.1")
+    """IP 桶按 IP 隔离：一个出口打满不影响另一个（账号桶用不同用户名避开）。"""
+    limiter = LoginRateLimiter(limit=5, window_s=60, ip_limit=2, ip_window_s=60)
+    limiter.record_failure("1.1.1.1", "alice")
+    limiter.record_failure("1.1.1.1", "bob")
     with pytest.raises(ApiError) as exc:
-        limiter.check("1.1.1.1")
+        limiter.check("1.1.1.1", "carol")  # IP 桶满，未登录过的新用户名也被挡
     assert exc.value.code == ErrorCode.AUTH_RATE_LIMITED
 
-    limiter.check("2.2.2.2")  # 不抛，即未限流
+    limiter.check("2.2.2.2", "carol")  # 不抛，即另一个出口未受影响
 
 
 def test_rate_limit_window_expires() -> None:
     """滑动窗口滑过之后重新放行（计数与过期清理由 limits 负责）。"""
-    limiter = LoginRateLimiter(limit=1, window_s=1)
-    limiter.record_failure("198.51.100.7")
+    limiter = LoginRateLimiter(limit=1, window_s=1, ip_limit=100, ip_window_s=3600)
+    limiter.record_failure("198.51.100.7", "alice")
     with pytest.raises(ApiError) as excinfo:
-        limiter.check("198.51.100.7")
+        limiter.check("198.51.100.7", "alice")
     assert excinfo.value.code == ErrorCode.AUTH_RATE_LIMITED
 
     time.sleep(1.05)
-    limiter.check("198.51.100.7")  # 窗口滑过，不抛
+    limiter.check("198.51.100.7", "alice")  # 窗口滑过，不抛
 
 
 def test_limit_identifiers_have_business_namespace(client, monkeypatch) -> None:
@@ -212,8 +212,10 @@ def test_limit_identifiers_have_business_namespace(client, monkeypatch) -> None:
 
     namespaced = {(method, identifiers[0]) for method, identifiers in seen if identifiers}
     assert ("hit", "register") in namespaced, "注册要带 register 前缀"
-    assert ("check", "login") in namespaced, "登录要带 login 前缀"
-    assert ("record", "login") in namespaced, "登录失败计数也要带 login 前缀"
+    assert ("check", "login-account") in namespaced, "登录账号桶要带 login-account 前缀"
+    assert ("check", "login-ip") in namespaced, "登录 IP 桶要带 login-ip 前缀"
+    assert ("record", "login-account") in namespaced, "登录失败账号计数要带命名空间"
+    assert ("record", "login-ip") in namespaced, "登录失败 IP 计数要带命名空间"
     assert ("check", "change-password") in namespaced, "改密要带 change-password 前缀"
     assert ("record", "change-password") in namespaced, "改密失败计数也要带 change-password 前缀"
 
@@ -306,3 +308,137 @@ def test_duplicate_username_probe_is_rate_limited(client) -> None:
     blocked = client.post("/api/v1/auth/register", json=payload)
     assert blocked.status_code == 429, blocked.text
     assert blocked.json()["detail"]["code"] == str(ErrorCode.AUTH_RATE_LIMITED)
+
+
+def test_successful_login_does_not_clear_victim_bucket() -> None:
+    """#134 核心：攻击者用自己的账号登录成功，不能清掉受害者的失败计数。"""
+    limiter = LoginRateLimiter(limit=2, window_s=60, ip_limit=1000, ip_window_s=3600)
+    limiter.record_failure("1.1.1.1", "victim")
+    limiter.record_failure("1.1.1.1", "victim")
+    limiter.reset("1.1.1.1", "attacker")
+    with pytest.raises(ApiError) as exc:
+        limiter.check("1.1.1.1", "victim")
+    assert exc.value.code == ErrorCode.AUTH_RATE_LIMITED
+
+
+def test_ip_bucket_survives_any_reset() -> None:
+    """#134 另一半：IP 桶不能被任何一次成功登录清零。"""
+    limiter = LoginRateLimiter(limit=100, window_s=60, ip_limit=2, ip_window_s=3600)
+    limiter.record_failure("2.2.2.2", "a")
+    limiter.record_failure("2.2.2.2", "b")
+    limiter.reset("2.2.2.2", "a")
+    with pytest.raises(ApiError) as exc:
+        limiter.check("2.2.2.2", "c")
+    assert exc.value.code == ErrorCode.AUTH_RATE_LIMITED
+
+
+def test_account_bucket_is_case_insensitive() -> None:
+    """账号键 casefold：MySQL 默认 _ci，大小写变体不能各拿一份额度。"""
+    limiter = LoginRateLimiter(limit=1, window_s=60, ip_limit=1000, ip_window_s=3600)
+    limiter.record_failure("3.3.3.3", "Alice")
+    with pytest.raises(ApiError):
+        limiter.check("3.3.3.3", "aLiCe")
+    limiter.check("3.3.3.3", "bob")  # 别的账号不受影响
+
+
+def test_reset_only_clears_own_account() -> None:
+    """清零只清自己那一格。"""
+    limiter = LoginRateLimiter(limit=1, window_s=60, ip_limit=1000, ip_window_s=3600)
+    limiter.record_failure("4.4.4.4", "me")
+    limiter.record_failure("4.4.4.4", "other")
+    limiter.reset("4.4.4.4", "me")
+    limiter.check("4.4.4.4", "me")
+    with pytest.raises(ApiError):
+        limiter.check("4.4.4.4", "other")
+
+
+def test_ip_budget_not_below_class_nat_need() -> None:
+    """30 人同出口各错 3 次约 90；额度低于这个数，一个班能把全班锁掉。"""
+    from app.core.config import settings
+
+    assert settings.login_ip_rate_limit >= 90
+
+
+def test_attacker_success_keeps_victim_locked_via_api(client) -> None:
+    """账号桶经真实 login() 接线生效：攻击者自己成功登录，受害者仍被锁。
+
+    不是 #134 的原始复现——账号桶第 2 轮就会锁，变异（reset 连 IP 桶一起清）
+    这条照样绿；IP 桶的横向复现见 test_horizontal_stuffing_blocked_via_api。
+    """
+    victim = _register(client, "api_victim")["user"]["username"]
+    attacker = _register(client, "api_attacker")["user"]["username"]
+    codes = []
+    for _ in range(6):
+        for _ in range(4):
+            codes.append(
+                client.post(
+                    "/api/v1/auth/login",
+                    json={"username": victim, "password": "wrong-pass"},
+                ).status_code
+            )
+        codes.append(
+            client.post(
+                "/api/v1/auth/login",
+                json={"username": attacker, "password": "p@ssw0rd9"},
+            ).status_code
+        )
+    assert 429 in codes, f"24 次错误密码全程未限流（成功登录清零了计数）：{codes}"
+
+
+def test_horizontal_stuffing_blocked_via_api(client, monkeypatch) -> None:
+    """IP 桶经真实 login() 接线生效：同 IP 换用户名，中间一次成功登录不清 IP 桶。
+
+    把 IP 桶压到 3/60：两个不同用户名各错 1 次 → 攻击者自己成功登录（只清账号桶）
+    → 第三个用户名再错 1 次记满 IP 桶 → 第四个用户名 429。变异（reset 连 IP 桶
+    一起清、login 不记 IP 桶）都会让这条红。
+    """
+    from limits import parse
+
+    from app.services.auth_service import login_limiter
+
+    monkeypatch.setattr(login_limiter._per_ip, "item", parse("3/60 seconds"))
+    _register(client, "h_attacker")
+    for name in ("h_ghost_a", "h_ghost_b"):
+        resp = client.post(
+            "/api/v1/auth/login", json={"username": name, "password": "bad-pass"}
+        )
+        assert resp.status_code == 401, resp.text
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"username": "h_attacker", "password": "p@ssw0rd9"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"username": "h_ghost_c", "password": "bad-pass"},
+        ).status_code
+        == 401
+    )
+    blocked = client.post(
+        "/api/v1/auth/login", json={"username": "h_ghost_d", "password": "bad-pass"}
+    )
+    assert blocked.status_code == 429, blocked.text
+    assert blocked.json()["detail"]["code"] == str(ErrorCode.AUTH_RATE_LIMITED)
+
+
+def test_login_unknown_user_still_runs_bcrypt(client, monkeypatch) -> None:
+    """学生端 #135：未知用户名也要跑一次 dummy bcrypt（spy 计数，不靠计时）。"""
+    from app.services import auth_service
+
+    calls: list[str] = []
+    original = auth_service.verify_password
+
+    def spy(raw: str, hashed: str) -> bool:
+        calls.append(hashed)
+        return original(raw, hashed)
+
+    monkeypatch.setattr(auth_service, "verify_password", spy)
+    resp = client.post(
+        "/api/v1/auth/login",
+        json={"username": "ghost_student_probe", "password": "wrong-pass"},
+    )
+    assert resp.status_code == 401
+    assert calls == [auth_service._DUMMY_HASH]
