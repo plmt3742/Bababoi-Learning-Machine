@@ -51,6 +51,9 @@ describe('resolvePracticeShortcut', () => {
     expect(
       resolvePracticeShortcut({ ...base, key: ' ', code: 'Space', ctrlKey: true }),
     ).toBeNull()
+    expect(
+      resolvePracticeShortcut({ ...base, key: ' ', code: 'Space', repeat: true }),
+    ).toBeNull()
   })
 
   it('grades with 1/2 only after reveal and when not submitting', () => {

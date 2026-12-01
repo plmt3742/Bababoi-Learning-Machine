@@ -173,12 +173,20 @@ export interface PracticeShortcutInput {
   metaKey?: boolean
   ctrlKey?: boolean
   altKey?: boolean
+  repeat?: boolean
 }
 
 export function resolvePracticeShortcut(
   input: PracticeShortcutInput,
 ): PracticeShortcut | null {
-  if (input.defaultPrevented || input.metaKey || input.ctrlKey || input.altKey) return null
+  if (
+    input.defaultPrevented ||
+    input.metaKey ||
+    input.ctrlKey ||
+    input.altKey ||
+    input.repeat
+  )
+    return null
   if (input.editable) return null
   if (input.activatable && (input.key === ' ' || input.key === 'Enter')) return null
 

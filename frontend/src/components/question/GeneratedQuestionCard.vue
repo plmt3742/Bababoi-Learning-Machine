@@ -2,7 +2,12 @@
 import { computed } from 'vue'
 import type { GeneratedQuestion } from '../../api/types'
 import MarkdownRenderer from '../common/MarkdownRenderer.vue'
-import { difficultyLabel, formatDate, questionTypeLabel } from '../../utils/question'
+import {
+  difficultyLabel,
+  formatDate,
+  questionTypeLabel,
+  validationStatusLabel,
+} from '../../utils/question'
 
 const props = defineProps<{
   question: GeneratedQuestion
@@ -12,6 +17,12 @@ const props = defineProps<{
 const number = computed(() => String(props.index).padStart(2, '0'))
 const typeText = computed(() => questionTypeLabel(props.question.question_type))
 const difficultyText = computed(() => difficultyLabel(props.question.difficulty))
+const validationText = computed(() => validationStatusLabel(props.question.validation_status))
+const validationClass = computed(() => {
+  if (props.question.validation_status === 'valid') return 'tag--ok'
+  if (props.question.validation_status === 'invalid') return 'tag--fail'
+  return 'tag--draft'
+})
 const hasOptions = computed(() => Boolean(props.question.options?.length))
 const blanks = computed(() => props.question.blanks ?? [])
 const practiceText = computed(() => {
@@ -38,6 +49,7 @@ const hasQa = computed(
       <div class="gen-card__tags">
         <span class="tag">{{ typeText }}</span>
         <span class="tag tag--point">{{ difficultyText }}</span>
+        <span class="tag" :class="validationClass">{{ validationText }}</span>
       </div>
     </div>
 

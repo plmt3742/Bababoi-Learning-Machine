@@ -5,13 +5,13 @@
 
 ## 1. 现在是什么状态
 
-- 分支：`feat/mascot-assets`，HEAD `67d6a17`（PR #119 的资产包提交）。
-- 工作区有大量**未提交**改动；其中 30 个文件在本次会话开始前就已修改，不要把工作区整包回滚。当前状态是“原版 Calm Academic 视觉 + 少量 style-safe 改动”。
+- PR 分支：`feat/style-safe-ui`，基于 `origin/main`（已含合并后的 PR #119 资产包）。
+- 本地原分支：`feat/mascot-assets`，还有大量未提交 WIP；本 PR 只包含下列 style-safe 改动，不含那些 WIP。
 - 前端页面视觉已经回到原版：冷灰底 `#F3F4F6`、8px 卡片圆角、10px frame 圆角、近零阴影、原 AppShell、原字体。
 - 原 3x3 点阵 logo（`BrandMark.vue`）已保留，登录页、顶部栏、favicon 都是原版；**不要替换这个 logo**。
 - 已完成：详情页 + 练习页的 style-safe（不改视觉语言）结构与交互调整；小纸最小接入（空状态 + 404）。
 - 未完成：首页、错题本、录入/编辑、任务中心、统计、设置还没有做这一轮 style-safe 重构。
-- 没有 commit、没有 PR；需要用户确认后再提交。
+- 本 PR 已提交这些 style-safe 改动；本地原分支的其余 WIP 仍需单独处理。
 
 ## 2. 重要决策（不要重复踩坑）
 
@@ -26,7 +26,7 @@
 
 ### 2.2 小纸资产的正确口径
 
-- 正式资产：PR #119（head `7bfb068`，`docs/product/drafts/mascot-kit/`，v1.0.0）。
+- 正式资产：PR #119 已合并到 main（`docs/product/drafts/mascot-kit/`，v1.0.0）。
   - 平面：`mascot-body.svg`、`mascot-mark.svg`、`states/state-{curious,thinking,happy,error}.svg`。
   - 应用副本：`frontend/src/assets/mascot/` 下同名 6 个文件（与 kit 的 blob 哈希一致）。
   - manifest：状态表情建议 ≥120px；≤48px 用 mark；平面透明、无投影/渐变。
@@ -55,7 +55,6 @@
   - 404 卡片顶部加入 44px `Mascot3D`（curious）；原 404 文案、按钮、卡片样式不变。
 - `frontend/src/views/QuestionDetailView.vue`
   - H1 从“错题详情”改为章节名（如“导数与极值”），回退到 subject/分析考点；副标题补题型。
-  - 完成态右侧提示改为“已生成 X 道相似题，下一步去练习巩固。”
   - 其余布局、样式、轮询、重试、删除逻辑未动。
 - `frontend/src/components/question/GeneratedQuestionCard.vue`
   - 每道相似题增加题型 `.tag`（解答题/选择题/填空题），与难度并列。
@@ -67,12 +66,11 @@
   - 原有提交/失败/重试、选项、填空、计时逻辑未动。
 - `frontend/src/components/practice/PracticeResultPanel.vue`
   - 结果头部按成绩给下一步：全对 / 全错 / 部分正确三种文案；原有统计、逐题记录、掌握度同步未动。
+
 - `frontend/src/types/components.d.ts`
-  - 构建/开发服务器自动生成，新增 `Mascot3D` 声明；不要手写其他组件声明。
+  - 构建自动补充 `Mascot3D` 声明；随本 PR 一起提交，避免本地与 CI 生成差异。
 
-### 文件状态提醒
-
-`git status` 里还有本次会话之前就存在的未提交改动（`docs/README.md`、`docs/product/*`、`api/mocks/index.ts`、`HomeView.vue`、`QuestionCreateView.vue`、`SettingsView.vue` 等）。不要 `git checkout` 整包回滚，也不要用 `git add -A` 提交；提交时只挑本次相关文件。
+本 PR 只包含上述文件；本地原分支的其他未提交 WIP 不会进入本 PR。
 
 ## 4. 已验证
 

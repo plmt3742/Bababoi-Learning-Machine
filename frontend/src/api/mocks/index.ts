@@ -1610,12 +1610,24 @@ export function setupMocks(): void {
         const dueReason = resolveDueReason(question.mastery_status, lastPracticedAt, now)
         if (!dueReason) return null
 
+        // 05 §6.5：最近一次答错优先 → 练习次数少 → id
         const picked = [...generated].sort((a, b) => {
           const aRecords = recordsByGenerated.get(a.id) ?? []
           const bRecords = recordsByGenerated.get(b.id) ?? []
-          const aWrong = aRecords.filter((record) => !record.is_correct).length
-          const bWrong = bRecords.filter((record) => !record.is_correct).length
-          if (aWrong !== bWrong) return bWrong - aWrong
+          const aLastWrong = aRecords
+            .filter((record) => !record.is_correct)
+            .map((record) => record.created_at)
+            .sort()
+            .at(-1)
+          const bLastWrong = bRecords
+            .filter((record) => !record.is_correct)
+            .map((record) => record.created_at)
+            .sort()
+            .at(-1)
+          if (Boolean(aLastWrong) !== Boolean(bLastWrong)) return aLastWrong ? -1 : 1
+          if (aLastWrong && bLastWrong && aLastWrong !== bLastWrong) {
+            return bLastWrong.localeCompare(aLastWrong)
+          }
           if (aRecords.length !== bRecords.length) return aRecords.length - bRecords.length
           return a.id - b.id
         })[0]

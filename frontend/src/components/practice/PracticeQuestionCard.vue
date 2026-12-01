@@ -148,6 +148,7 @@ function handleKeydown(event: KeyboardEvent): void {
     metaKey: event.metaKey,
     ctrlKey: event.ctrlKey,
     altKey: event.altKey,
+    repeat: event.repeat,
   })
 
   if (!shortcut) return

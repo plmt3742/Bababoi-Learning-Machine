@@ -176,9 +176,15 @@ function formatClock(date: Date): string {
 }
 
 const now = ref(new Date())
+const showMascot = ref(true)
+let mascotMedia: MediaQueryList | null = null
 const clockText = computed(() => formatClock(now.value))
 const clockIso = computed(() => now.value.toISOString())
 let clockTimer = 0
+
+function syncMascotVisibility(): void {
+  showMascot.value = mascotMedia?.matches ?? true
+}
 
 function scheduleClock(): void {
   clockTimer = window.setTimeout(
@@ -191,11 +197,15 @@ function scheduleClock(): void {
 }
 
 onMounted(() => {
+  mascotMedia = window.matchMedia('(min-width: 900px)')
+  syncMascotVisibility()
+  mascotMedia.addEventListener('change', syncMascotVisibility)
   now.value = new Date()
   scheduleClock()
 })
 
 onBeforeUnmount(() => {
+  mascotMedia?.removeEventListener('change', syncMascotVisibility)
   cancelAnimationFrame(countRaf)
   window.clearTimeout(clockTimer)
   window.clearTimeout(shootTimer)
@@ -207,7 +217,7 @@ onBeforeUnmount(() => {
     <header class="workbench__head">
       <div class="workbench__mascot" aria-hidden="true">
         <div class="workbench__mascot-art">
-          <HomeMascot />
+          <HomeMascot v-if="showMascot" />
         </div>
       </div>
       <div class="workbench__headline">
@@ -264,6 +274,12 @@ onBeforeUnmount(() => {
             </span>
             <span class="workbench__also-arrow" aria-hidden="true">→</span>
           </RouterLink>
+        </div>
+        <div v-else class="workbench__also">
+          <span class="workbench__section-label">
+            <span class="workbench__section-index">02</span>其他薄弱点
+          </span>
+          <p class="workbench__muted">暂无其他薄弱点</p>
         </div>
       </section>
 
