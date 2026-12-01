@@ -72,6 +72,18 @@ const clearActive = () => {
 const tickY = (tick: number) =>
   100 - PAD_BOTTOM - (tick / maxCount.value) * (100 - PAD_BOTTOM - PAD_TOP)
 const revealDelay = (index: number) => `${140 + index * 140}ms`
+const bandLeft = (index: number) => {
+  if (index === 0) return 0
+  const step = 100 / Math.max(1, coords.value.length - 1)
+  return coords.value[index].x - step / 2
+}
+const bandWidth = (index: number) => {
+  const n = coords.value.length
+  if (n <= 1) return 100
+  if (index === 0) return coords.value[1].x / 2
+  if (index === n - 1) return 100 - bandLeft(index)
+  return 100 / (n - 1)
+}
 </script>
 
 <template>
@@ -171,15 +183,29 @@ const revealDelay = (index: number) => `${140 + index * 140}ms`
             top: `${coord.y}%`,
             animationDelay: revealDelay(coord.index),
           }"
-          :aria-label="pointLabel(coord.index)"
-          @mouseenter="setActive(coord.index)"
-          @focus="setActive(coord.index)"
-          @mouseleave="clearActive"
-          @blur="clearActive"
-          @click="setActive(coord.index)"
+          aria-hidden="true"
+          tabindex="-1"
         >
           <span class="pulse-chart__dot" />
         </button>
+        <div class="pulse-chart__hits">
+          <button
+            v-for="(coord, index) in coords"
+            :key="`hit-${coord.date}`"
+            type="button"
+            class="pulse-chart__hit"
+            :style="{
+              left: `${bandLeft(index)}%`,
+              width: `${bandWidth(index)}%`,
+            }"
+            :aria-label="pointLabel(index)"
+            @mouseenter="setActive(index)"
+            @focus="setActive(index)"
+            @mouseleave="clearActive"
+            @blur="clearActive"
+            @click="setActive(index)"
+          />
+        </div>
       </div>
       <div class="pulse-chart__axis-gutter" aria-hidden="true" />
       <ol class="pulse-chart__axis" aria-hidden="true">
@@ -381,7 +407,7 @@ const revealDelay = (index: number) => `${140 + index * 140}ms`
 
 .pulse-chart__point {
   position: absolute;
-  z-index: 3;
+  z-index: 2;
   display: grid;
   width: 24px;
   height: 24px;
@@ -392,13 +418,31 @@ const revealDelay = (index: number) => `${140 + index * 140}ms`
   border-radius: 50%;
   background: transparent;
   transform: translate(-50%, -50%);
-  cursor: pointer;
+  pointer-events: none;
   animation: pulse-fade-in 200ms ease-out both;
 }
 
-.pulse-chart__point:focus-visible {
+.pulse-chart__hits {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.pulse-chart__hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pulse-chart__hit:focus-visible {
   outline: 2px solid var(--color-primary-light-4);
-  outline-offset: 1px;
+  outline-offset: -2px;
+  border-radius: 4px;
 }
 
 .pulse-chart__dot {

@@ -11,6 +11,7 @@ import {
   IconRefresh,
 } from '@arco-design/web-vue/es/icon'
 import type { GenerationTargetIndex, Task } from '../../api/types'
+import StatusChip from '../common/StatusChip.vue'
 import { latestTask } from '../../utils/task'
 import {
   SEGMENT_INDEXES,
@@ -18,6 +19,7 @@ import {
   segmentGroupStatusLabel,
   summarizeSegments,
 } from '../../utils/segments'
+import { statusChipSpec, type StatusChipState } from '../../utils/statusChip'
 import SegmentCard from './SegmentCard.vue'
 
 type AnalysisState = 'waiting' | 'queued' | 'running' | 'done' | 'failed' | 'canceled'
@@ -131,48 +133,41 @@ const showRefreshAction = computed(
       Boolean(props.errorMessage)),
 )
 
-const overallTag = computed<{ label: string; className: string; tone: 'done' | 'run' | 'fail' }>(
-  () => {
-    if (props.timedOut || props.stopped) {
-      return { label: '已暂停', className: 'tag--draft', tone: 'run' }
+const overallTag = computed<StatusChipState>(() => {
+  if (props.timedOut || props.stopped) {
+    return { label: '已暂停', tone: 'warning', mark: 'half', pulse: false }
+  }
+  if (analysisFailed.value) {
+    return { label: '需要处理', ...statusChipSpec('failed') }
+  }
+  if (
+    props.polling ||
+    generationPending.value ||
+    segmentSummary.value.status === 'running' ||
+    segmentSummary.value.status === 'queued'
+  ) {
+    return { label: '进行中', tone: 'primary', mark: 'dot', pulse: true }
+  }
+  if (segmentSummary.value.status === 'done') {
+    return { label: '已完成', ...statusChipSpec('done') }
+  }
+  if (
+    segmentSummary.value.status === 'canceled' ||
+    segmentSummary.value.status === 'partial-canceled'
+  ) {
+    return {
+      label: segmentGroupStatusLabel(segmentSummary.value.status),
+      ...statusChipSpec(segmentSummary.value.status),
     }
-    if (analysisFailed.value) {
-      return { label: '需要处理', className: 'tag--fail', tone: 'fail' }
-    }
-    if (
-      props.polling ||
-      generationPending.value ||
-      segmentSummary.value.status === 'running' ||
-      segmentSummary.value.status === 'queued'
-    ) {
-      return { label: '进行中', className: 'tag--run', tone: 'run' }
-    }
-    if (segmentSummary.value.status === 'done') {
-      return { label: '已完成', className: 'tag--ok', tone: 'done' }
-    }
-    if (
-      segmentSummary.value.status === 'canceled' ||
-      segmentSummary.value.status === 'partial-canceled'
-    ) {
-      return {
-        label: segmentGroupStatusLabel(segmentSummary.value.status),
-        className: 'tag--draft',
-        tone: 'run',
-      }
-    }
-    if (segmentSummary.value.status === 'partial-failed') {
-      return {
-        label: segmentGroupStatusLabel('partial-failed'),
-        className: 'tag--draft',
-        tone: 'run',
-      }
-    }
-    if (segmentSummary.value.status === 'failed') {
-      return { label: segmentGroupStatusLabel('failed'), className: 'tag--fail', tone: 'fail' }
-    }
-    return { label: '等待中', className: '', tone: 'run' }
-  },
-)
+  }
+  if (segmentSummary.value.status === 'partial-failed') {
+    return { label: segmentGroupStatusLabel('partial-failed'), ...statusChipSpec('partial-failed') }
+  }
+  if (segmentSummary.value.status === 'failed') {
+    return { label: segmentGroupStatusLabel('failed'), ...statusChipSpec('failed') }
+  }
+  return { label: '等待中', ...statusChipSpec('waiting') }
+})
 
 const progressNote = computed(() => {
   if (props.timedOut) {
@@ -238,36 +233,7 @@ function reanalyze(): void {
   <section class="segments-card" aria-labelledby="segments-progress-title">
     <div class="segments-card__head">
       <h2 id="segments-progress-title">处理进度</h2>
-      <span class="tag" :class="overallTag.className">
-        <svg
-          v-if="overallTag.tone === 'done'"
-          class="icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m5 12 4 4L19 6" />
-        </svg>
-        <svg
-          v-else-if="overallTag.tone === 'fail'"
-          class="icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m6 6 12 12M18 6 6 18" />
-        </svg>
-        <span v-else-if="overallTag.className === 'tag--run'" class="dot" aria-hidden="true" />
-        {{ overallTag.label }}
-      </span>
+      <StatusChip v-bind="overallTag" />
     </div>
 
     <div class="analysis-row" :class="`analysis-row--${analysisState}`">
@@ -392,7 +358,9 @@ function reanalyze(): void {
         :title="analysisReady ? undefined : 'AI 分析完成后即可生成相似题'"
         @click="emit('generate')"
       >
-        {{ segmentSummary.failedCount > 0 ? '重新生成整组（最多 3 道）' : '生成相似题（最多 3 道）' }}
+        {{
+          segmentSummary.failedCount > 0 ? '重新生成整组（最多 3 道）' : '生成相似题（最多 3 道）'
+        }}
       </button>
       <button
         v-if="canPractice && !generationActive"

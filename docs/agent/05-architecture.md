@@ -1,13 +1,13 @@
 ---
 owner: 人机 / 霹雳马桶
-last_updated: 2026-11-28
+last_updated: 2026-11-30
 status: active
 read_when: 写前后端代码前；改 API/数据模型前；联调前
 ---
 
 # 05 · 架构与契约
 
-> 状态：**v0.6.32**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.6.33**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -428,7 +428,7 @@ erDiagram
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/questions` | 创建错题；`{content_md, answer_md?, explanation_md?, subject, chapter?, question_type, options?, blanks?, tags?: string[], image_path?, source_type?}`；`content_md` ≤5000（§5.2）；保存后自动入队 analysis；返回 `{question, task_id}` |
-| GET | `/questions` | 列表；`?page&page_size&subject&tag&mastery_status&q&sort=created_at_desc`；返回 `excerpt`；列表项含 `image_path`（错题本要显示原图/缩略图只能靠它，逐条再请求详情不算实现）；`q` 的搜索范围 = 题干 + 知识点标签名（PRD 5.2.3），大小写不敏感 |
+| GET | `/questions` | 列表；`?page&page_size&subject&tag&mastery_status&q&sort=created_at_desc\|created_at_asc`（`sort` 只接受这两个值，默认 `created_at_desc`，非法值 400）；返回 `excerpt`；列表项含 `image_path`（错题本要显示原图/缩略图只能靠它，逐条再请求详情不算实现）；`q` 的搜索范围 = 题干 + 知识点标签名（PRD 5.2.3），大小写不敏感 |
 | GET | `/questions/{id}` | 详情；含 `tags`、`analysis`、`tasks`、`generated_questions`（可选 `include=generated`） |
 | PATCH | `/questions/{id}` | 更新题干/答案/解析/学科/章节/标签/`analysis`/`mastery_status` + **`question_type`/`options`/`blanks` 完整三题型编辑（BE-025 已实现）**：切换题型会清掉不适用的一半（`solve`→两项清空、`choice`→清 `blanks`、`blank`→清 `options`），未提交的字段保持原值（`exclude_unset`）；四个结构输入（题型/题干/选项/空位）任一变动都由 `validate_type_payload` 整题复核，不合法 **400 且整笔回滚**，message 走 `structure_problem_zh` 的中文文案 |
 | DELETE | `/questions/{id}` | 软删除；204 |
@@ -1298,6 +1298,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-11-30 | v0.6.33 | 错题本页接入设计稿：`GET /questions` 新增 `sort=created_at_asc`（默认 `created_at_desc`，非法值 400），前端书架/详情/最近错题列表同源筛选与排序；新组件 `QuestionBookDetail.vue` | 霹雳马桶 / agent |
 | 2026-11-28 | v0.6.32 | **ADM-002/009 地基落地**：`users` 增加 role/disabled/must_change_password/临时密码过期，新增 `admin_audit_logs`、`password_reset_requests`、`admin_alert_acks`（迁移 `9a4c7d2e8b1f`）；`require_admin` 每次查 DB，角色不进 JWT；实现 `/admin/auth/login`（8h token）、`/admin/me`、`/admin/logout`（登录/登出写审计）；新增错误码 `ACCOUNT_DISABLED`、`ADMIN_REQUIRED`；§6.10 端点表按 `admin/src/api/admin.ts` 校正（去掉 `/metrics/*`、`PATCH users`、`content_flags` 等早期草稿叫法） | 人机 / agent |
 | 2026-11-28 | v0.6.31 | **Admin API 入口与线上密码重置定稿**：新增 §6.10（ADR-005/009）；`users.role`、`admin_audit_logs`、`password_reset_requests`、`content_flags` 待建；公开密码申请固定 202 泛化响应；临时密码登录带 `must_change_password`，改密前仅放行 `/auth/me`、`/auth/logout`、`/auth/change-password`，其他业务 403 `PASSWORD_CHANGE_REQUIRED`；补临时密码重新生成端点 | 霹雳马桶 / agent |
 | 2026-11-04 | v0 | 初稿：架构、数据模型、API、AI 流水线 | 霹雳马桶 / agent |

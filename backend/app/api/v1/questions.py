@@ -1,6 +1,8 @@
 """错题路由（05 §6.4）：五个端点都是薄壳，业务在 question_service。"""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -42,6 +44,7 @@ def list_questions(
     tag: str | None = None,
     mastery_status: MasterStatus | None = None,
     q: str | None = Query(default=None, max_length=100),
+    sort: Literal["created_at_desc", "created_at_asc"] = "created_at_desc",
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> QuestionPage:
@@ -54,6 +57,7 @@ def list_questions(
         tag=tag,
         mastery_status=mastery_status,
         q=q,
+        sort=sort,
     )
     return QuestionPage(items=items, total=total, page=page, page_size=page_size)
 

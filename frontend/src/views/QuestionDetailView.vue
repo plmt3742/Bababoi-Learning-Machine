@@ -8,6 +8,7 @@ import EmptyState from '../components/common/EmptyState.vue'
 import ErrorState from '../components/common/ErrorState.vue'
 import LoadingSkeleton from '../components/common/LoadingSkeleton.vue'
 import MarkdownRenderer from '../components/common/MarkdownRenderer.vue'
+import StatusChip from '../components/common/StatusChip.vue'
 import GenerationProgress from '../components/ai/GenerationProgress.vue'
 import GenerationSegments from '../components/ai/GenerationSegments.vue'
 import AnalysisCard from '../components/question/AnalysisCard.vue'
@@ -20,6 +21,7 @@ import { useTaskPolling } from '../composables/useTaskPolling'
 import { hasActiveTasks, latestTask } from '../utils/task'
 import { isSegmentTask, summarizeSegments } from '../utils/segments'
 import { formatDateTime, masteryStatusLabel, questionTypeLabel } from '../utils/question'
+import { statusChipSpec } from '../utils/statusChip'
 
 const route = useRoute()
 const router = useRouter()
@@ -95,13 +97,6 @@ const detailSubtitle = computed(() => {
   if (createdAt.value) parts.push(`录入于 ${createdAt.value}`)
   return parts.join(' · ')
 })
-const masteryTagClass = computed(() => {
-  const status = question.value?.mastery_status
-  if (status === 'mastered') return 'tag--mastered'
-  if (status === 'unmastered') return 'tag--unmastered'
-  return 'tag--reviewing'
-})
-
 const hasAnswer = computed(() => Boolean(question.value?.answer_md?.trim()))
 const hasExplanation = computed(() => Boolean(question.value?.explanation_md?.trim()))
 const blanks = computed(() => question.value?.blanks ?? [])
@@ -474,10 +469,10 @@ onBeforeUnmount(() => {
           <p>{{ detailSubtitle }}</p>
         </div>
         <div class="page-head__actions">
-          <span class="tag" :class="masteryTagClass">
-            <span class="dot" aria-hidden="true" />
-            {{ masteryStatusLabel(question.mastery_status) }}
-          </span>
+          <StatusChip
+            :label="masteryStatusLabel(question.mastery_status)"
+            v-bind="statusChipSpec(question.mastery_status)"
+          />
           <button class="btn btn--outline" type="button" @click="goEdit">
             <IconEdit class="icon" />
             编辑

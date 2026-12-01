@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppTopBar from './AppTopBar.vue'
+import CursorOrb from '../common/CursorOrb.vue'
 import { mobileNavigation } from './navigation'
 
 const route = useRoute()
@@ -21,6 +22,7 @@ const isWorkspace = computed(() => route.name === 'question-new')
         :class="{ 'app-viewport--workspace': isWorkspace }"
         tabindex="-1"
       >
+        <CursorOrb mode="idle" />
         <RouterView />
       </main>
     </div>
@@ -75,9 +77,15 @@ const isWorkspace = computed(() => route.name === 'question-new')
 }
 
 .app-viewport {
+  position: relative;
   padding: var(--space-7);
   border-radius: 0 0 var(--radius-frame) var(--radius-frame);
   background: var(--color-surface);
+}
+
+.app-viewport > :not(.cursor-orb) {
+  position: relative;
+  z-index: 1;
 }
 
 .app-viewport--workspace {

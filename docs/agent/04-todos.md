@@ -251,6 +251,9 @@ ID:
 | 2026-11-06 | FE-009/019 | AI 进度轮询、任务中心、失败重试、草稿行完成；PR #19 CI 绿，待合并 |
 | 2026-11-06 | FE-022 | Calm Academic 全量视觉覆写：AppShell/四核心屏/登录/占位/404；lint/typecheck/build/format + Playwright 1366/375 通过；PR #21 stacked，待合并 |
 | 2026-11-29 | FE-041 | 首页工作台专项优化：01-04 发丝线分区、实时时钟、3D 小纸、48px 箭头操作区、透明 favicon；三版分块与题型/按钮设计稿入 `frontend/design-lab/` |
+| 2026-11-30 | 光标球设计 | 鼠标跟随光球 v5：改为 Canvas 2D metaball 标量场 + 卡片边缘覆盖层；卡片诱饵从单点改为沿最近边的胶囊，支持卡片左侧边、卡片缝隙与拐角的连续粘滞带；拐角双胶囊 + 10px 圆角裁切；屏幕边缘改为边缘胶囊、不再压扁；保留悬停收缩、离开淡出、触屏/减少动效关闭、成功态常驻。设计稿 `cursor-orb.html`，规则见 `frontend/design-lab/cursor-orb.md` |
+| 2026-11-30 | 错题本书架嵌入 | 将 `docs/product/drafts/question-book/` 的书架入口系统化迁入错题本页：新增 `QuestionBookShelf.vue`、`utils/notebook.ts`、`utils/questionBooks.ts`；书本 3D、描边、滑杆惯性/回弹/伸缩、骨架过渡均保留；选书联动 `subject` 筛选并同步 URL；`tests/question-books.test.ts` 覆盖聚合逻辑；typecheck/lint/test/build 通过 |
+| 2026-11-30 | 错题本页设计稿落地 | 书架大标题+指标与悬停卡片；新增 `QuestionBookDetail.vue`（3D 书本可点击翻开/合上、掌握度三段条、最近一题）；页头改为居中吉祥物 hero；列表改为书架联动的“最近错题”紧凑行，搜索/掌握状态/标签/排序全部走 `GET /questions` 并同步 URL；后端补 `sort=created_at_asc` 与 OpenAPI 快照；分页、空态、错误态与清空筛选齐备；前端 typecheck/lint/test/build、后端 ruff/pytest 通过 |
 
 ## 7. 本周分工建议（11.4–11.7）
 

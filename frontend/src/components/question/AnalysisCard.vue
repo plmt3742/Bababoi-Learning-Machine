@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Analysis } from '../../api/types'
 import MarkdownRenderer from '../common/MarkdownRenderer.vue'
+import StatusChip from '../common/StatusChip.vue'
 import { difficultyLabel } from '../../utils/question'
 
 const props = withDefaults(
@@ -34,40 +35,10 @@ const knowledgePoints = computed(() => props.analysis?.knowledge_points ?? [])
       <div class="paper__title-group">
         <span class="ai-badge" aria-hidden="true">AI</span>
         <h2 id="analysis-title">AI 分析</h2>
-        <span v-if="analysis" class="tag tag--ok">
-          <svg
-            class="icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m5 12 4 4L19 6" />
-          </svg>
-          分析完成
-        </span>
-        <span v-else-if="failed" class="tag tag--fail">
-          <svg
-            class="icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
-          分析失败
-        </span>
-        <span v-else-if="canceled" class="tag tag--draft">分析已取消</span>
-        <span v-else-if="pending" class="tag tag--run">
-          <span class="dot" aria-hidden="true" />
-          分析中
-        </span>
+        <StatusChip v-if="analysis" label="分析完成" tone="success" mark="check" />
+        <StatusChip v-else-if="failed" label="分析失败" tone="danger" mark="cross" />
+        <StatusChip v-else-if="canceled" label="分析已取消" tone="muted" mark="ring" />
+        <StatusChip v-else-if="pending" label="分析中" tone="primary" mark="dot" pulse />
       </div>
       <span v-if="taskLabel" class="paper__meta">{{ taskLabel }}</span>
     </div>

@@ -258,7 +258,7 @@ export interface QuestionListQuery {
   tag?: string
   mastery_status?: MasteryStatus
   q?: string
-  sort?: string
+  sort?: 'created_at_desc' | 'created_at_asc'
 }
 
 export interface TaskListQuery {

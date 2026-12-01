@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { GenerationTargetIndex, Task } from '../../api/types'
+import StatusChip from '../common/StatusChip.vue'
 import { difficultyLabel } from '../../utils/question'
 import { segmentDifficulty, segmentStatusLabel, type SegmentStatus } from '../../utils/segments'
+import { statusChipSpec } from '../../utils/statusChip'
 import { taskFailureMessage } from '../../utils/task'
 
 const props = withDefaults(
@@ -38,22 +40,6 @@ const status = computed<SegmentStatus>(() => {
   return props.requested ? 'queued' : 'waiting'
 })
 const statusText = computed(() => segmentStatusLabel(status.value))
-const statusClass = computed(() => {
-  switch (status.value) {
-    case 'done':
-      return 'tag tag--ok'
-    case 'failed':
-      return 'tag tag--fail'
-    case 'running':
-      return 'tag tag--run'
-    case 'canceled':
-      return 'tag tag--draft'
-    case 'waiting':
-      return 'tag tag--point'
-    default:
-      return 'tag'
-  }
-})
 const errorText = computed(() => {
   if (!props.task || props.task.status !== 'failed') return ''
   return taskFailureMessage(props.task)
@@ -88,10 +74,7 @@ function handleRegenerate(): void {
     <div class="segment__head">
       <span class="segment__no" aria-hidden="true">{{ number }}</span>
       <span class="tag segment__difficulty">{{ difficultyText }}</span>
-      <span class="segment__status" :class="statusClass">
-        <span v-if="status === 'running'" class="dot" aria-hidden="true" />
-        {{ statusText }}
-      </span>
+      <StatusChip class="segment__status" :label="statusText" v-bind="statusChipSpec(status)" />
     </div>
 
     <p v-if="errorText" class="segment__error">

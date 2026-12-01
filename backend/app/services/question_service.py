@@ -121,6 +121,7 @@ def list_questions(
     tag: str | None,
     mastery_status: str | None,
     q: str | None,
+    sort: str = "created_at_desc",
 ) -> tuple[list[QuestionListItem], int]:
     stmt = select(Question).where(
         Question.user_id == user_id, Question.deleted_at.is_(None)
@@ -147,9 +148,13 @@ def list_questions(
         stmt = stmt.where(or_(content_hit, tag_hit))
 
     total = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    if sort == "created_at_asc":
+        order = (Question.created_at.asc(), Question.id.asc())
+    else:
+        order = (Question.created_at.desc(), Question.id.desc())
     rows = session.scalars(
         stmt.options(selectinload(Question.tags))
-        .order_by(Question.created_at.desc(), Question.id.desc())
+        .order_by(*order)
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()

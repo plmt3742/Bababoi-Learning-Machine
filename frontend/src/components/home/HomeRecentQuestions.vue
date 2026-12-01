@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import type { MasteryStatus, QuestionListItem } from '../../api/types'
+import type { QuestionListItem } from '../../api/types'
 import MarkdownRenderer from '../common/MarkdownRenderer.vue'
+import StatusChip from '../common/StatusChip.vue'
 import HomeSectionNotice from './HomeSectionNotice.vue'
 import { masteryStatusLabel } from '../../utils/question'
 import { formatStatsTime } from '../../utils/stats'
+import { statusChipSpec } from '../../utils/statusChip'
 
 withDefaults(
   defineProps<{
@@ -15,12 +17,6 @@ withDefaults(
 )
 
 const emit = defineEmits<{ retry: [] }>()
-
-const MASTERY_TAG_CLASSES: Record<MasteryStatus, string> = {
-  unmastered: 'tag--unmastered',
-  reviewing: 'tag--reviewing',
-  mastered: 'tag--mastered',
-}
 </script>
 
 <template>
@@ -69,10 +65,11 @@ const MASTERY_TAG_CLASSES: Record<MasteryStatus, string> = {
         >
           <div class="recent__top">
             <p class="recent__subject">{{ question.subject }}</p>
-            <span class="tag" :class="MASTERY_TAG_CLASSES[question.mastery_status]">
-              <span class="dot" aria-hidden="true" />
-              {{ masteryStatusLabel(question.mastery_status) }}
-            </span>
+            <StatusChip
+              class="recent__flag"
+              :label="masteryStatusLabel(question.mastery_status)"
+              v-bind="statusChipSpec(question.mastery_status)"
+            />
           </div>
 
           <div class="recent__excerpt">
@@ -172,7 +169,7 @@ const MASTERY_TAG_CLASSES: Record<MasteryStatus, string> = {
   color: var(--color-border-strong);
 }
 
-.recent__top .tag {
+.recent__flag {
   margin-left: auto;
 }
 
@@ -235,7 +232,7 @@ const MASTERY_TAG_CLASSES: Record<MasteryStatus, string> = {
     padding: var(--space-3) var(--space-4);
   }
 
-  .recent__top .tag {
+  .recent__flag {
     margin-left: 0;
   }
 

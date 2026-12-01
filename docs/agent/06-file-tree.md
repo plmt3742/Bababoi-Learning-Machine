@@ -159,16 +159,16 @@ BababoiLearningMachine/
 │   │   ├── assets/                # 图片/字体等静态资源
 │   │   ├── components/
 │   │   │   ├── layout/            # AppShell/AppTopBar/BrandMark/navigation（Calm 顶部 appbar，无 sidebar）
-│   │   │   ├── question/          # QuestionCard/TagList
+│   │   │   ├── question/          # QuestionCard/TagList/QuestionBookShelf（3D 书架入口）/QuestionBookDetail（3D 书本详情）
 │   │   │   ├── ai/                # AIGenerationPanel/StreamStatus
 │   │   │   ├── upload/            # ImageInput/图片预览/拍照相册入口
-│   │   │   └── common/            # EmptyState/ErrorState/Loading
-│   │   ├── composables/           # useAuth/useSSE/useImagePicker/usePagination
+│   │   │   └── common/            # EmptyState/ErrorState/Loading/CursorOrb
+│   │   ├── composables/           # useAuth/useSSE/useImagePicker/usePagination/useCursorOrb
 │   │   ├── router/
 │   │   ├── stores/
 │   │   ├── styles/                # tokens/arco/global
 │   │   ├── types/
-│   │   ├── utils/                 # markdown/sanitize/format/error
+│   │   ├── utils/                 # markdown/sanitize/format/error/notebook（3D 本子）/questionBooks（学科书架聚合）
 │   │   └── views/                 # 页面
 │   ├── tests/                     # Vitest 单测
 │   └── e2e/                       # Playwright
@@ -239,14 +239,14 @@ BababoiLearningMachine/
 | `admin/` | 内部运维台（独立 Vue app，进入 11.29 演示）：总览/用户/内容/任务/AI 日志/审计/密码申请 | 学生端功能、教师端、密钥、完整 RBAC |
 | `frontend/src/api/` | Axios 实例、端点函数、请求/响应类型 | 业务组件、页面状态 |
 | `frontend/src/components/` | 可复用展示/交互组件 | 页面级数据请求（放 views/composables） |
-| `frontend/src/components/common/` | 共享 UI（PageHeader/Empty/Error/Loading/Markdown/Tag） | 业务组件、API 调用 |
+| `frontend/src/components/common/` | 共享 UI（PageHeader/Empty/Error/Loading/Markdown/Tag/CursorOrb 光标光球） | 业务组件、API 调用 |
 | `frontend/src/components/home/` | 首页工作台、7 天曲线、3D 小纸（Three.js） | 页面级数据请求（放 views/composables） |
-| `frontend/design-lab/` | 首页/按钮/题型/分块设计稿（静态，不参与构建） | 生产代码、后端接口 |
+| `frontend/design-lab/` | 首页/按钮/题型/分块/光标球设计稿（静态，不参与构建；索引见 `README.md`，光标球规则见 `cursor-orb.md`） | 生产代码、后端接口 |
 | `frontend/src/components/upload/` | 图片上传、预览、手机拍照/相册入口 | 业务 API 编排（放 views/composables） |
 | `frontend/src/components/settings/` | 设置页独立表单卡（账号安全/修改密码） | 页面级数据请求（放 views/composables） |
 | `frontend/src/views/` | 路由页面，负责编排数据与组件 | 大段可复用 UI（拆到 components） |
 | `frontend/src/stores/` | 跨页面状态（auth、ui） | 只在一个组件用的局部状态 |
-| `frontend/src/composables/` | 可复用逻辑（SSE、分页、异步状态） | 纯展示 |
+| `frontend/src/composables/` | 可复用逻辑（SSE、分页、异步状态、光标光球渲染） | 纯展示 |
 | `frontend/src/utils/` | 纯函数（markdown、sanitize、format、password 校验） | 有副作用的业务逻辑 |
 | `backend/app/api/v1/` | 路由、参数校验、鉴权、调用 service | SQL、业务规则 |
 | `backend/app/services/` | 业务规则、事务、AI 编排 | HTTP 细节 |

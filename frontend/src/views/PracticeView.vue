@@ -5,6 +5,7 @@ import EmptyState from '../components/common/EmptyState.vue'
 import ErrorState from '../components/common/ErrorState.vue'
 import LoadingSkeleton from '../components/common/LoadingSkeleton.vue'
 import PageHeader from '../components/common/PageHeader.vue'
+import StatusChip from '../components/common/StatusChip.vue'
 import PracticeQuestionCard from '../components/practice/PracticeQuestionCard.vue'
 import PracticeResultPanel from '../components/practice/PracticeResultPanel.vue'
 import { normalizeApiError } from '../api/errors'
@@ -454,10 +455,12 @@ onBeforeUnmount(() => {
             {{ elapsedLabel }}
           </span>
         </div>
-        <span v-else-if="finished" class="tag tag--ok">
-          <span class="dot" aria-hidden="true" />
-          本轮 {{ results.length }} 题已完成
-        </span>
+        <StatusChip
+          v-else-if="finished"
+          :label="`本轮 ${results.length} 题已完成`"
+          tone="success"
+          mark="check"
+        />
       </template>
     </PageHeader>
 
@@ -562,22 +565,22 @@ onBeforeUnmount(() => {
       @action="goQuestionDetail"
     />
 
-      <PracticeResultPanel
-        v-else-if="finished"
-        :results="results"
-        :questions="practiceQuestions"
-        :mastery-status="masteryStatus"
-        :mastery-syncing="masterySyncing"
-        :mastery-error="masteryError"
-        :mastery-synced="masterySynced"
-        :mixed="dueMode"
-        :synced-parents="dueSyncedParents"
-        :back-label="dueMode ? '返回错题本' : '返回错题详情'"
-        @restart="restartPractice"
-        @back="goQuestionDetail"
-        @stats="goStats"
-        @retry-sync="retryMasterySync"
-      />
+    <PracticeResultPanel
+      v-else-if="finished"
+      :results="results"
+      :questions="practiceQuestions"
+      :mastery-status="masteryStatus"
+      :mastery-syncing="masterySyncing"
+      :mastery-error="masteryError"
+      :mastery-synced="masterySynced"
+      :mixed="dueMode"
+      :synced-parents="dueSyncedParents"
+      :back-label="dueMode ? '返回错题本' : '返回错题详情'"
+      @restart="restartPractice"
+      @back="goQuestionDetail"
+      @stats="goStats"
+      @retry-sync="retryMasterySync"
+    />
 
     <div v-else-if="currentQuestion" class="practice-shell">
       <div class="progress-rail" aria-hidden="true">

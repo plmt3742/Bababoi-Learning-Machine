@@ -1175,6 +1175,7 @@ export function setupMocks(): void {
     const tag = readQuery(config, 'tag')
     const masteryStatus = readQuery(config, 'mastery_status')
     const search = readQuery(config, 'q')?.toLowerCase() ?? null
+    const ascending = readQuery(config, 'sort') === 'created_at_asc'
 
     const filtered = state.questions.filter((question) => {
       if (subject && question.subject !== subject) return false
@@ -1194,7 +1195,11 @@ export function setupMocks(): void {
       return true
     })
 
-    const sorted = [...filtered].sort((a, b) => b.created_at.localeCompare(a.created_at))
+    const sorted = [...filtered].sort((a, b) =>
+      ascending
+        ? a.created_at.localeCompare(b.created_at) || a.id - b.id
+        : b.created_at.localeCompare(a.created_at) || b.id - a.id,
+    )
     const start = (page - 1) * pageSize
 
     return [

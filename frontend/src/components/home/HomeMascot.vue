@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import * as THREE from 'three'
 
+const props = withDefaults(defineProps<{ outlineScale?: number }>(), { outlineScale: 1.08 })
+
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 let disposeScene: (() => void) | null = null
 
@@ -211,7 +213,7 @@ function createScene(canvas: HTMLCanvasElement): () => void {
   card.add(body)
 
   const outline = new THREE.Mesh(bodyGeometry.clone(), inkMaterial)
-  outline.scale.setScalar(1.08)
+  outline.scale.setScalar(props.outlineScale)
   card.add(outline)
 
   const frontTexture = createFrontTexture(renderer)

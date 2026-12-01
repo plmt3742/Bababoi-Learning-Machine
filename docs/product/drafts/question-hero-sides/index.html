@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>错题页 hero 两侧 · 3 版方案 · Bababoi Learning Machine</title>
+    <style>
+      :root {
+        --bg: #eef0f4;
+        --surface: #ffffff;
+        --subtle: #fbfbfc;
+        --deep: #e9ebef;
+        --rule: #dfe2e7;
+        --ink-1: #1b1f24;
+        --ink-2: #414a57;
+        --ink-3: #5f6775;
+        --border: #e4e6ea;
+        --border-strong: #cfd3da;
+        --primary: #165dff;
+        --primary-hover: #0e42d2;
+        --primary-soft: #edf3ff;
+        --primary-softer: #f6f9ff;
+        --primary-border: #cfddff;
+        --success: #1f9d63;
+        --warning: #d99a1e;
+        --danger: #d64545;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+          "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --radius: 8px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 40px 24px 80px;
+        background: var(--bg);
+        color: var(--ink-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 22px;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .lab {
+        width: min(1180px, 100%);
+        margin: 0 auto;
+      }
+
+      .lab__kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 10px;
+        color: var(--ink-3);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+
+      .lab__kicker::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        background: var(--primary);
+      }
+
+      .lab__title {
+        margin: 0 0 10px;
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+
+      .lab__lede {
+        max-width: 760px;
+        margin: 0 0 30px;
+        color: var(--ink-2);
+        font-size: 14px;
+        line-height: 24px;
+      }
+
+      .variant {
+        margin: 0 0 34px;
+      }
+
+      .variant__head {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        margin: 0 0 10px;
+        padding-top: 12px;
+        border-top: 2px solid var(--ink-1);
+      }
+
+      .variant__no {
+        color: var(--primary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+      }
+
+      .variant__name {
+        font-size: 18px;
+        font-weight: 650;
+      }
+
+      .variant__desc {
+        color: var(--ink-3);
+        font-size: 13px;
+      }
+
+      .frame {
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        box-shadow:
+          0 1px 2px rgba(20, 28, 45, 0.05),
+          0 14px 40px rgba(20, 28, 45, 0.05);
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        height: 56px;
+        padding: 0 24px;
+        border-bottom: 1px solid var(--border);
+        font-size: 14px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 650;
+      }
+
+      .brand i {
+        width: 16px;
+        height: 16px;
+        background:
+          linear-gradient(var(--primary), var(--primary)) 0 0 / 4px 4px no-repeat,
+          linear-gradient(var(--primary), var(--primary)) 6px 6px / 4px 4px no-repeat,
+          linear-gradient(var(--primary), var(--primary)) 12px 12px / 4px 4px no-repeat,
+          #e1e5ec;
+        display: inline-block;
+      }
+
+      .brand span {
+        color: var(--ink-3);
+        font-weight: 400;
+      }
+
+      .nav {
+        display: flex;
+        gap: 2px;
+        color: var(--ink-2);
+      }
+
+      .nav b {
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: var(--primary-soft);
+        color: var(--primary-hover);
+        font-weight: 600;
+      }
+
+      .nav span {
+        padding: 4px 10px;
+      }
+
+      .who {
+        margin-left: auto;
+        color: var(--ink-2);
+      }
+
+      .stage {
+        position: relative;
+        padding: 37px 40px 0;
+      }
+
+      .hero {
+        position: relative;
+        height: 356px;
+        text-align: center;
+      }
+
+      .hero--band {
+        height: 500px;
+      }
+
+      .mascot {
+        position: relative;
+        width: 150px;
+        height: 180px;
+        margin: 20px auto 0;
+        border: 3px solid var(--ink-1);
+        border-radius: 10px 10px 4px 4px;
+        background: linear-gradient(180deg, #fbfcfe 0%, #f4f6f9 100%);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+      }
+
+      .mascot::before {
+        content: "";
+        position: absolute;
+        top: -3px;
+        right: -3px;
+        width: 46px;
+        height: 46px;
+        background: var(--primary);
+        clip-path: polygon(0 0, 100% 0, 100% 100%);
+      }
+
+      .mascot::after {
+        content: "";
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        width: 12px;
+        height: 12px;
+        background: var(--ink-1);
+        clip-path: polygon(100% 0, 100% 100%, 0 0);
+        opacity: 0.9;
+      }
+
+      .eye {
+        position: absolute;
+        top: 52px;
+        width: 13px;
+        height: 22px;
+        border-radius: 8px;
+        background: var(--ink-1);
+      }
+
+      .eye--l {
+        left: 43px;
+      }
+
+      .eye--r {
+        right: 43px;
+      }
+
+      .smile {
+        position: absolute;
+        top: 92px;
+        left: 50%;
+        width: 42px;
+        height: 20px;
+        border-bottom: 4px solid var(--ink-1);
+        border-radius: 0 0 50% 50%;
+        transform: translateX(-50%);
+      }
+
+      .hero__side {
+        position: absolute;
+        top: 0;
+        width: 240px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border-strong);
+        text-align: left;
+      }
+
+      .side--left {
+        left: 0;
+      }
+
+      .side--right {
+        right: 0;
+        text-align: right;
+      }
+
+      .side-label {
+        margin: 0;
+        color: var(--primary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+      }
+
+      .side-value {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin: 4px 0 0;
+        font-size: 12px;
+        line-height: 1.2;
+      }
+
+      .side-value b {
+        font-family: var(--font-mono);
+        font-size: 28px;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+      }
+
+      .side--right .side-value b {
+        font-family: var(--font-sans);
+        font-size: 18px;
+        font-weight: 650;
+        letter-spacing: 0;
+      }
+
+      .side-value span {
+        color: var(--ink-3);
+        font-size: 12px;
+      }
+
+      .spark {
+        display: flex;
+        align-items: flex-end;
+        gap: 7px;
+        width: 100%;
+        height: 52px;
+        margin-top: 10px;
+      }
+
+      .spark span {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        height: 100%;
+      }
+
+      .spark i {
+        display: block;
+        width: 100%;
+        max-width: 18px;
+        border-radius: 2px 2px 0 0;
+        background: var(--primary);
+      }
+
+      .spark i.is-zero {
+        background: var(--border);
+      }
+
+      .spark small {
+        color: var(--ink-3);
+        font-family: var(--font-mono);
+        font-size: 9px;
+        line-height: 12px;
+      }
+
+      .side-note {
+        margin: 8px 0 0;
+        color: var(--ink-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .side-rule {
+        width: 100%;
+        height: 1px;
+        margin-top: 52px;
+        background: var(--border);
+      }
+
+      .side-caption {
+        margin: 8px 0 0;
+        color: var(--ink-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .side-rate {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        margin: 2px 0 0;
+        font-family: var(--font-mono);
+        font-size: 24px;
+        font-weight: 650;
+        line-height: 1.1;
+      }
+
+      .side-rate small {
+        color: var(--ink-3);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 400;
+      }
+
+      .side-bar {
+        display: flex;
+        width: 100%;
+        height: 4px;
+        margin-top: 8px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: var(--deep);
+      }
+
+      .side-bar i {
+        display: block;
+        height: 100%;
+      }
+
+      .side-bar .mastered {
+        background: var(--success);
+      }
+
+      .side-bar .reviewing {
+        background: var(--warning);
+      }
+
+      .side-bar .unmastered {
+        background: var(--danger);
+      }
+
+      .side-link {
+        margin-top: 6px;
+        color: var(--primary);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .hero__center {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .hero__kicker {
+        margin: 6px 0 0;
+        color: var(--ink-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .hero__title {
+        margin: 10px 0 0;
+        font-size: 30px;
+        line-height: 40px;
+        font-weight: 650;
+        letter-spacing: -0.012em;
+      }
+
+      .hero__summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: center;
+        gap: 10px;
+        margin: 8px 0 0;
+        color: var(--ink-3);
+        font-size: 12px;
+        line-height: 20px;
+      }
+
+      .hero__summary b {
+        margin-right: 3px;
+        color: var(--ink-1);
+        font-family: var(--font-mono);
+        font-size: 15px;
+        font-weight: 650;
+      }
+
+      .hero__summary i {
+        width: 1px;
+        height: 12px;
+        align-self: center;
+        background: var(--border-strong);
+      }
+
+      .hero__sub {
+        margin: 6px 0 0;
+        color: var(--ink-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .hero__actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 38px;
+        padding: 0 15px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: var(--surface);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .btn--primary {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: #fff;
+        font-weight: 600;
+      }
+
+      .btn--outline {
+        border-color: var(--border-strong);
+        color: var(--ink-2);
+      }
+
+      .shelf-head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 18px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+      }
+
+      .shelf-head::before {
+        content: "";
+        width: 3px;
+        height: 26px;
+        border-radius: 2px;
+        background: var(--primary);
+      }
+
+      .shelf-no {
+        color: var(--primary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+      }
+
+      .shelf-head h2 {
+        margin: 0;
+        font-size: 22px;
+        line-height: 30px;
+        font-weight: 650;
+      }
+
+      .shelf-tools {
+        margin-left: auto;
+        color: var(--ink-3);
+        font-size: 12px;
+      }
+
+      .shelf-line {
+        width: 30%;
+        height: 2px;
+        margin: 20px auto 0;
+        background: var(--border);
+      }
+
+      .shelf-line i {
+        display: block;
+        width: 36%;
+        height: 100%;
+        background: var(--primary);
+      }
+
+      /* 方案 B：纸卡 */
+      .side-card {
+        position: absolute;
+        top: 0;
+        width: 250px;
+        padding: 18px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        text-align: left;
+      }
+
+      .side-card--left {
+        left: 0;
+      }
+
+      .side-card--right {
+        right: 0;
+        text-align: right;
+      }
+
+      .side-card .side-rule {
+        margin-top: 28px;
+      }
+
+      .side-card__foot {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-top: 8px;
+        color: var(--ink-3);
+        font-size: 12px;
+      }
+
+      .side-card--right .side-card__foot {
+        flex-direction: row-reverse;
+      }
+
+      .side-card__foot b {
+        color: var(--primary);
+        font-weight: 600;
+      }
+
+      /* 方案 C：横向概览带 */
+      .band {
+        position: relative;
+        z-index: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr 1fr;
+        width: 100%;
+        margin: 0 auto;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--subtle);
+      }
+
+      .band__cell {
+        padding: 18px 20px;
+        border-right: 1px solid var(--border);
+        text-align: left;
+      }
+
+      .band__cell:last-child {
+        border-right: 0;
+        text-align: right;
+      }
+
+      .band .spark {
+        height: 42px;
+      }
+
+      .band__value {
+        margin: 4px 0 0;
+        font-family: var(--font-mono);
+        font-size: 22px;
+        font-weight: 650;
+        line-height: 26px;
+      }
+
+      .band__value span {
+        color: var(--ink-3);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 400;
+      }
+
+      .band__note {
+        margin: 4px 0 0;
+        color: var(--ink-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .hero--band .hero__center {
+        margin-top: 16px;
+      }
+
+      .hero--band .mascot {
+        margin-top: 0;
+        width: 130px;
+        height: 156px;
+      }
+
+      .hero--band .mascot::before {
+        width: 40px;
+        height: 40px;
+      }
+
+      .hero--band .eye {
+        top: 44px;
+      }
+
+      .hero--band .smile {
+        top: 80px;
+      }
+
+      .hero--band .band {
+        margin-top: 8px;
+      }
+
+      .hero--band .hero__kicker {
+        margin-top: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lab">
+      <p class="lab__kicker">错题页 / Hero sides</p>
+      <h1 class="lab__title">hero 两侧区域 · 3 版方案</h1>
+      <p class="lab__lede">
+        三版都保留中间的吉祥物、标题和两个按钮，只改左右两侧的信息承载方式。A 是当前在用的
+        编辑注记；B 用两张纸卡把数据分组；C 把两侧合成一条横向概览带，让中间更紧凑。
+      </p>
+
+      <section class="variant">
+        <div class="variant__head">
+          <span class="variant__no">A</span>
+          <span class="variant__name">编辑注记</span>
+          <span class="variant__desc">细线 + 无底色，轻，像书页边注；和纸面最融合</span>
+        </div>
+        <div class="frame">
+          <div class="topbar">
+            <div class="brand"><i></i>Bababoi <span>错题学习机</span></div>
+            <div class="nav"><span>首页</span><b>错题本</b><span>录入错题</span><span>任务中心</span></div>
+            <div class="who">student01</div>
+          </div>
+          <div class="stage">
+            <div class="hero">
+              <aside class="hero__side side--left">
+                <p class="side-label">近 7 天</p>
+                <p class="side-value"><b>18</b><span>道新录入</span></p>
+                <div class="spark">
+                  <span><i style="height: 4px" class="is-zero"></i><small>25</small></span>
+                  <span><i style="height: 4px" class="is-zero"></i><small>26</small></span>
+                  <span><i style="height: 4px" class="is-zero"></i><small>27</small></span>
+                  <span><i style="height: 30px"></i><small>28</small></span>
+                  <span><i style="height: 9px"></i><small>29</small></span>
+                  <span><i style="height: 9px"></i><small>30</small></span>
+                  <span><i style="height: 4px" class="is-zero"></i><small>01</small></span>
+                </div>
+                <p class="side-note">最近录入 11-30 22:27</p>
+                <div class="side-rule"></div>
+                <p class="side-caption">3 天有录入 · 单日最多 12 道</p>
+              </aside>
+              <div class="hero__center">
+                <div class="mascot"><span class="eye eye--l"></span><span class="eye eye--r"></span><span class="smile"></span></div>
+                <p class="hero__kicker">错题概览 · QUESTION BOOKS</p>
+                <h2 class="hero__title">错题本</h2>
+                <p class="hero__summary">
+                  <span><b>8</b> 本错题本</span><i></i><span><b>18</b> 道错题</span><i></i><span><b>15</b> 待复习</span><i></i><span><b>17%</b> 掌握率</span>
+                </p>
+                <p class="hero__sub">最近录入 11-30 22:27 · 点一本书查看最近错题</p>
+                <div class="hero__actions">
+                  <button class="btn btn--primary">＋ 录入错题</button>
+                  <button class="btn btn--outline">导出打印卷</button>
+                </div>
+              </div>
+              <aside class="hero__side side--right">
+                <p class="side-label">薄弱学科</p>
+                <p class="side-value"><b>概率论</b></p>
+                <p class="side-rate">0%<small>掌握率</small></p>
+                <span class="side-bar"><i class="reviewing" style="width: 100%"></i></span>
+                <p class="side-note">4 道错题 · 待复习 4</p>
+                <div class="side-rule"></div>
+                <p class="side-caption">多维随机变量</p>
+                <p class="side-link">查看这本书 →</p>
+              </aside>
+            </div>
+            <div class="shelf-head">
+              <span class="shelf-no">01</span>
+              <h2>选择错题本</h2>
+              <span class="shelf-tools">搜索　视图</span>
+            </div>
+            <div class="shelf-line"><i></i></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="variant">
+        <div class="variant__head">
+          <span class="variant__no">B</span>
+          <span class="variant__name">双纸卡</span>
+          <span class="variant__desc">左右各一张浅色卡，数据分组更明确，和首页的数据卡一致</span>
+        </div>
+        <div class="frame">
+          <div class="topbar">
+            <div class="brand"><i></i>Bababoi <span>错题学习机</span></div>
+            <div class="nav"><span>首页</span><b>错题本</b><span>录入错题</span><span>任务中心</span></div>
+            <div class="who">student01</div>
+          </div>
+          <div class="stage">
+            <div class="hero">
+              <aside class="side-card side-card--left">
+                <p class="side-label">近 7 天</p>
+                <p class="side-value"><b>18</b><span>道新录入</span></p>
+                <div class="spark">
+                  <span><i style="height: 4px" class="is-zero"></i><small>25</small></span>
+                  <span><i style="height: 4px" class="is-zero"></i><small>26</small></span>
+                  <span><i style="height: 4px" class="is-zero"></i><small>27</small></span>
+                  <span><i style="height: 30px"></i><small>28</small></span>
+                  <span><i style="height: 9px"></i><small>29</small></span>
+                  <span><i style="height: 9px"></i><small>30</small></span>
+                  <span><i style="height: 4px" class="is-zero"></i><small>01</small></span>
+                </div>
+                <p class="side-note">最近录入 11-30 22:27</p>
+                <div class="side-rule"></div>
+                <div class="side-card__foot"><span>3 天有录入 · 单日最多 12 道</span><b>查看</b></div>
+              </aside>
+              <div class="hero__center">
+                <div class="mascot"><span class="eye eye--l"></span><span class="eye eye--r"></span><span class="smile"></span></div>
+                <p class="hero__kicker">错题概览 · QUESTION BOOKS</p>
+                <h2 class="hero__title">错题本</h2>
+                <p class="hero__summary">
+                  <span><b>8</b> 本错题本</span><i></i><span><b>18</b> 道错题</span><i></i><span><b>15</b> 待复习</span><i></i><span><b>17%</b> 掌握率</span>
+                </p>
+                <p class="hero__sub">最近录入 11-30 22:27 · 点一本书查看最近错题</p>
+                <div class="hero__actions">
+                  <button class="btn btn--primary">＋ 录入错题</button>
+                  <button class="btn btn--outline">导出打印卷</button>
+                </div>
+              </div>
+              <aside class="side-card side-card--right">
+                <p class="side-label">薄弱学科</p>
+                <p class="side-value"><b>概率论</b></p>
+                <p class="side-rate">0%<small>掌握率</small></p>
+                <span class="side-bar"><i class="reviewing" style="width: 100%"></i></span>
+                <p class="side-note">4 道错题 · 待复习 4</p>
+                <div class="side-rule"></div>
+                <div class="side-card__foot"><span>多维随机变量</span><b>查看这本书 →</b></div>
+              </aside>
+            </div>
+            <div class="shelf-head">
+              <span class="shelf-no">01</span>
+              <h2>选择错题本</h2>
+              <span class="shelf-tools">搜索　视图</span>
+            </div>
+            <div class="shelf-line"><i></i></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="variant">
+        <div class="variant__head">
+          <span class="variant__no">C</span>
+          <span class="variant__name">横向概览带</span>
+          <span class="variant__desc">两侧合并成一条四格概览，横贯整行；中间更紧凑，左右不再各空一块</span>
+        </div>
+        <div class="frame">
+          <div class="topbar">
+            <div class="brand"><i></i>Bababoi <span>错题学习机</span></div>
+            <div class="nav"><span>首页</span><b>错题本</b><span>录入错题</span><span>任务中心</span></div>
+            <div class="who">student01</div>
+          </div>
+          <div class="stage">
+            <div class="hero hero--band">
+              <div class="band">
+                <div class="band__cell">
+                  <p class="side-label">近 7 天</p>
+                  <p class="band__value">18 <span>道新录入</span></p>
+                  <div class="spark">
+                    <span><i style="height: 4px" class="is-zero"></i><small>25</small></span>
+                    <span><i style="height: 4px" class="is-zero"></i><small>26</small></span>
+                    <span><i style="height: 4px" class="is-zero"></i><small>27</small></span>
+                    <span><i style="height: 26px"></i><small>28</small></span>
+                    <span><i style="height: 8px"></i><small>29</small></span>
+                    <span><i style="height: 8px"></i><small>30</small></span>
+                    <span><i style="height: 4px" class="is-zero"></i><small>01</small></span>
+                  </div>
+                </div>
+                <div class="band__cell">
+                  <p class="side-label">规模</p>
+                  <p class="band__value">8 <span>本错题本</span></p>
+                  <p class="band__note">18 道错题 · 按学科整理</p>
+                  <p class="band__note">最近录入 11-30 22:27</p>
+                </div>
+                <div class="band__cell">
+                  <p class="side-label">复习</p>
+                  <p class="band__value">15 <span>道待复习</span></p>
+                  <p class="band__note">掌握率 17% · 已掌握 3</p>
+                  <span class="side-bar" style="margin-top: 10px"><i class="mastered" style="width: 17%"></i><i class="unmastered" style="width: 83%"></i></span>
+                </div>
+                <div class="band__cell">
+                  <p class="side-label">薄弱学科</p>
+                  <p class="band__value">概率论 <span>0%</span></p>
+                  <p class="band__note">4 道错题 · 待复习 4 · 多维随机变量</p>
+                  <p class="side-link">查看这本书 →</p>
+                </div>
+              </div>
+              <div class="hero__center">
+                <div class="mascot"><span class="eye eye--l"></span><span class="eye eye--r"></span><span class="smile"></span></div>
+                <p class="hero__kicker">错题概览 · QUESTION BOOKS</p>
+                <h2 class="hero__title">错题本</h2>
+                <p class="hero__sub">最近录入 11-30 22:27 · 点一本书查看最近错题</p>
+                <div class="hero__actions">
+                  <button class="btn btn--primary">＋ 录入错题</button>
+                  <button class="btn btn--outline">导出打印卷</button>
+                </div>
+              </div>
+            </div>
+            <div class="shelf-head">
+              <span class="shelf-no">01</span>
+              <h2>选择错题本</h2>
+              <span class="shelf-tools">搜索　视图</span>
+            </div>
+            <div class="shelf-line"><i></i></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

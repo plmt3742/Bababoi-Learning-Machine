@@ -1,22 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import type { MasteryStatus, QuestionListItem } from '../../api/types'
+import type { QuestionListItem } from '../../api/types'
 import MarkdownRenderer from '../common/MarkdownRenderer.vue'
+import StatusChip from '../common/StatusChip.vue'
 import { masteryStatusLabel, questionTypeLabel } from '../../utils/question'
+import { statusChipSpec } from '../../utils/statusChip'
 
 const props = defineProps<{ question: QuestionListItem }>()
-
-const MASTERY_TAG_CLASSES: Record<MasteryStatus, string> = {
-  unmastered: 'tag--unmastered',
-  reviewing: 'tag--reviewing',
-  mastered: 'tag--mastered',
-}
 
 const detailPath = computed(() => `/questions/${props.question.id}`)
 const createdAt = computed(() => formatCardDate(props.question.created_at))
 const ariaLabel = computed(() => `查看错题：${props.question.excerpt}`)
-const masteryTagClass = computed(() => MASTERY_TAG_CLASSES[props.question.mastery_status])
 
 function formatCardDate(value: string): string {
   const date = new Date(value)
@@ -33,10 +28,10 @@ function formatCardDate(value: string): string {
       <div class="qcard__head">
         <p class="qcard__subject">{{ question.subject }}</p>
         <div class="qcard__badges">
-          <span class="tag" :class="masteryTagClass">
-            <span class="dot" aria-hidden="true"></span>
-            {{ masteryStatusLabel(question.mastery_status) }}
-          </span>
+          <StatusChip
+            :label="masteryStatusLabel(question.mastery_status)"
+            v-bind="statusChipSpec(question.mastery_status)"
+          />
         </div>
       </div>
 
@@ -212,6 +207,4 @@ function formatCardDate(value: string): string {
     margin-left: 0;
   }
 }
-
-
 </style>

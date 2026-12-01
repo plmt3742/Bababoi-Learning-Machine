@@ -9,6 +9,7 @@ import EmptyState from '../components/common/EmptyState.vue'
 import ErrorState from '../components/common/ErrorState.vue'
 import LoadingSkeleton from '../components/common/LoadingSkeleton.vue'
 import MarkdownRenderer from '../components/common/MarkdownRenderer.vue'
+import StatusChip from '../components/common/StatusChip.vue'
 import SegmentCard from '../components/ai/SegmentCard.vue'
 import { getDraft } from '../api/drafts'
 import { generateQuestions, getQuestion } from '../api/questions'
@@ -25,7 +26,8 @@ import {
   latestSegmentTask,
   segmentGroupStatusLabel,
 } from '../utils/segments'
-import type { QuizSegmentGroup, SegmentGroupStatus } from '../utils/segments'
+import type { QuizSegmentGroup } from '../utils/segments'
+import { statusChipSpec } from '../utils/statusChip'
 
 type StatusFilter = 'all' | TaskStatus
 
@@ -273,14 +275,6 @@ function taskStatusText(status: TaskStatus): string {
   return taskStatusLabel(status)
 }
 
-function taskStatusTagClass(status: TaskStatus): string {
-  if (status === 'done') return 'tag tag--ok'
-  if (status === 'failed') return 'tag tag--fail'
-  if (status === 'running') return 'tag tag--run'
-  if (status === 'canceled') return 'tag tag--draft'
-  return 'tag'
-}
-
 function rowFailed(row: TaskRow): boolean {
   if (row.kind === 'task') return row.task.status === 'failed'
   return row.group.status === 'failed' || row.group.status === 'partial-failed'
@@ -288,15 +282,6 @@ function rowFailed(row: TaskRow): boolean {
 
 function rowPartial(row: TaskRow): boolean {
   return row.kind === 'group' && row.group.status === 'partial-failed'
-}
-
-function groupStatusTagClass(status: SegmentGroupStatus): string {
-  if (status === 'done') return 'tag tag--ok'
-  if (status === 'failed') return 'tag tag--fail'
-  if (status === 'partial-failed') return 'tag tag--draft'
-  if (status === 'canceled' || status === 'partial-canceled') return 'tag tag--draft'
-  if (status === 'running') return 'tag tag--run'
-  return 'tag'
 }
 
 function groupSegmentTotal(group: QuizSegmentGroup): number {
@@ -573,10 +558,10 @@ onMounted(() => {
               <div class="task-row__stage">{{ taskStageLabel(row.task.stage) }}</div>
 
               <div class="task-row__status">
-                <span :class="taskStatusTagClass(row.task.status)">
-                  <span v-if="row.task.status === 'running'" class="dot" aria-hidden="true" />
-                  {{ taskStatusText(row.task.status) }}
-                </span>
+                <StatusChip
+                  :label="taskStatusText(row.task.status)"
+                  v-bind="statusChipSpec(row.task.status)"
+                />
               </div>
 
               <div class="task-row__time">
@@ -641,10 +626,10 @@ onMounted(() => {
               </div>
 
               <div class="task-row__status">
-                <span :class="groupStatusTagClass(row.group.status)">
-                  <span v-if="row.group.status === 'running'" class="dot" aria-hidden="true" />
-                  {{ segmentGroupStatusLabel(row.group.status) }}
-                </span>
+                <StatusChip
+                  :label="segmentGroupStatusLabel(row.group.status)"
+                  v-bind="statusChipSpec(row.group.status)"
+                />
               </div>
 
               <div class="task-row__time">

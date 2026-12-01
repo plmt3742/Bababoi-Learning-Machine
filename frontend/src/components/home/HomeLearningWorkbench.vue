@@ -2,19 +2,16 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { IconRefresh } from '@arco-design/web-vue/es/icon'
-import type {
-  MasteryStatus,
-  QuestionListItem,
-  StatsOverview,
-  StatsWeakKnowledgePoint,
-} from '../../api/types'
+import type { QuestionListItem, StatsOverview, StatsWeakKnowledgePoint } from '../../api/types'
 import MarkdownRenderer from '../common/MarkdownRenderer.vue'
+import StatusChip from '../common/StatusChip.vue'
 import {
   masteryStatusLabel,
   knowledgePointDescription,
   questionTypeLabel,
 } from '../../utils/question'
 import { fillRecentSevenDays, formatStatsTime, summarizeTrend } from '../../utils/stats'
+import { statusChipSpec } from '../../utils/statusChip'
 import HomePulseChart from './HomePulseChart.vue'
 import HomeMascot from './HomeMascot.vue'
 
@@ -32,12 +29,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{ refresh: [] }>()
 const router = useRouter()
-
-const MASTERY_TAG_CLASSES: Record<MasteryStatus, string> = {
-  unmastered: 'tag--unmastered',
-  reviewing: 'tag--reviewing',
-  mastered: 'tag--mastered',
-}
 
 const topWeak = computed(() => props.weakPoints[0] ?? null)
 const otherWeak = computed(() => props.weakPoints[1] ?? null)
@@ -358,10 +349,11 @@ onBeforeUnmount(() => {
             </svg>
             {{ focusTypeLabel }}
           </span>
-          <span class="tag" :class="MASTERY_TAG_CLASSES[focusQuestion.mastery_status]">
-            <span class="dot" aria-hidden="true" />
-            {{ masteryStatusLabel(focusQuestion.mastery_status) }}
-          </span>
+          <StatusChip
+            class="workbench__question-flag"
+            :label="masteryStatusLabel(focusQuestion.mastery_status)"
+            v-bind="statusChipSpec(focusQuestion.mastery_status)"
+          />
           <time class="workbench__question-time" :datetime="focusQuestion.created_at">
             <svg
               viewBox="0 0 24 24"
@@ -853,7 +845,7 @@ onBeforeUnmount(() => {
   height: 12px;
 }
 
-.workbench__question-top .tag {
+.workbench__question-flag {
   margin-left: auto;
 }
 
@@ -1121,7 +1113,7 @@ onBeforeUnmount(() => {
     padding: var(--space-3) var(--space-4);
   }
 
-  .workbench__question-top .tag {
+  .workbench__question-flag {
     margin-left: 0;
   }
 

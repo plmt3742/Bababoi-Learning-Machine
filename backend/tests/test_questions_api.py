@@ -126,6 +126,25 @@ def test_list_paginates_and_returns_excerpt_not_full_text(client) -> None:
     assert resp.status_code == 400
 
 
+def test_list_sorts_oldest_first_on_request(client) -> None:
+    """设计稿的排序切换：默认最新在前，显式 created_at_asc 时最早在前。"""
+    token = register_user(client)["access_token"]
+    ids = [
+        _create(client, token, _choice_payload(content_md=f"排序题 {i}"))["question"]["id"]
+        for i in range(3)
+    ]
+    headers = auth_headers(token)
+
+    desc = client.get("/api/v1/questions?sort=created_at_desc", headers=headers).json()
+    asc = client.get("/api/v1/questions?sort=created_at_asc", headers=headers).json()
+
+    assert [item["id"] for item in desc["items"]] == list(reversed(ids))
+    assert [item["id"] for item in asc["items"]] == ids
+
+    bad = client.get("/api/v1/questions?sort=bogus", headers=headers)
+    assert bad.status_code == 400
+
+
 def test_list_filters_by_subject_tag_mastery_and_keyword(client) -> None:
     token = register_user(client)["access_token"]
     _create(client, token, _choice_payload())  # 高等数学 / 导数、极值
