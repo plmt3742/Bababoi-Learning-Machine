@@ -1,0 +1,2101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>首页状态标记 · 3 版设计稿 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-page-deep: #e9ebef;
+        --color-page-rule: #dfe2e7;
+        --color-surface-subtle: #fbfbfc;
+        --color-surface-hover: #fdfdfe;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-hover: #0e42d2;
+        --color-primary-active: #0e42d2;
+        --color-primary-soft: #edf3ff;
+        --color-primary-softer: #f6f9ff;
+        --color-primary-border: #cfddff;
+        --color-success: #1b6e43;
+        --color-success-soft: #eef6f0;
+        --color-success-border: #cfe5d7;
+        --color-success-text: #1b6e43;
+        --color-warning: #8a5a00;
+        --color-warning-soft: #fbf5e6;
+        --color-warning-border: #ead9b4;
+        --color-warning-text: #8a5a00;
+        --color-danger: #b42318;
+        --color-danger-soft: #fcf2f1;
+        --color-danger-border: #efd1cd;
+        --color-danger-text: #b42318;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+        --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        --font-math: 'Cambria Math', Cambria, 'Times New Roman', 'Songti SC', 'STSong', serif;
+        --text-sm: 14px;
+        --text-sm-leading: 22px;
+        --text-base: 16px;
+        --text-base-leading: 28px;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-7: 32px;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+        --radius-frame: 10px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 20px;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+      }
+
+      /* ---------------------------------------------------------------- lab */
+
+      .lab {
+        width: min(1180px, calc(100% - 48px));
+        margin: 0 auto;
+        padding: 56px 0 104px;
+      }
+
+      .lab__kicker {
+        display: inline-block;
+        color: var(--color-primary-active);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+      }
+
+      .lab__title {
+        margin: 10px 0 0;
+        font-size: 34px;
+        line-height: 42px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .lab__lede {
+        max-width: 74ch;
+        margin: 14px 0 0;
+        color: var(--color-text-2);
+        font-size: 15px;
+        line-height: 26px;
+        text-wrap: pretty;
+      }
+
+      .lab__nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 22px;
+      }
+
+      .lab__nav a {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 11px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .lab__nav a:hover {
+        border-color: var(--color-border-strong);
+        color: var(--color-text-1);
+      }
+
+      .lab__nav b {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      /* ------------------------------------------------------------- drafts */
+
+      .draft {
+        margin-top: 52px;
+        scroll-margin-top: 24px;
+      }
+
+      .draft__head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 2px 8px;
+      }
+
+      .draft__id {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+      }
+
+      .draft__name {
+        font-size: 15px;
+        line-height: 22px;
+        font-weight: 600;
+      }
+
+      .draft__badge {
+        padding: 1px 8px;
+        border: 1px solid var(--color-primary-border);
+        border-radius: 999px;
+        background: var(--color-primary-softer);
+        color: var(--color-primary-active);
+        font-size: 11px;
+        line-height: 17px;
+        font-weight: 600;
+      }
+
+      .draft__note {
+        max-width: 92ch;
+        margin: 0 2px 14px;
+        color: var(--color-text-3);
+        font-size: 13px;
+        line-height: 21px;
+        text-wrap: pretty;
+      }
+
+      .draft__note b {
+        color: var(--color-text-2);
+        font-weight: 600;
+      }
+
+      /* --------------------------------------------------------- workbench */
+
+      .wb {
+        padding: 26px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-frame);
+        background: var(--color-surface);
+      }
+
+      .wb__head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .wb__kicker {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 18px;
+        letter-spacing: 0.08em;
+      }
+
+      .wb__head h2 {
+        margin: 6px 0 0;
+        font-size: 24px;
+        line-height: 32px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .wb__clock {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 18px;
+        white-space: nowrap;
+      }
+
+      .wb__grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 22px;
+        padding-top: 20px;
+      }
+
+      .main-col {
+        min-width: 0;
+      }
+
+      /* --------------------------------------------------------- sec label */
+
+      .sec {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 20px 0 10px;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+
+      .sec:first-child {
+        margin-top: 0;
+      }
+
+      .sec__num {
+        color: var(--color-primary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0;
+      }
+
+      .sec__more {
+        margin-left: auto;
+        color: var(--color-primary-active);
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0;
+      }
+
+      /* ---------------------------------------------------------- focus card */
+
+      .focus {
+        position: relative;
+        display: block;
+        padding: 16px 18px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        transition: border-color 0.15s ease;
+      }
+
+      .focus:hover {
+        border-color: var(--color-border-strong);
+      }
+
+      .focus__top {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .focus__subject {
+        color: var(--color-text-2);
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .focus__type {
+        display: inline-flex;
+        align-items: center;
+        height: 22px;
+        padding: 0 7px;
+        border: 1px solid var(--color-page-rule);
+        border-radius: var(--radius-sm);
+        background: var(--color-bg);
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 1;
+      }
+
+      .focus__time {
+        margin-left: auto;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+
+      .focus__q {
+        margin: 10px 0 0;
+        font-size: 16px;
+        line-height: 26px;
+      }
+
+      .focus__hint {
+        margin: 4px 0 0;
+        color: var(--color-text-3);
+        font-size: 13px;
+        line-height: 20px;
+      }
+
+      .focus__foot {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 14px;
+      }
+
+      .focus__meta {
+        display: grid;
+        gap: 2px;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .focus__meta b {
+        color: var(--color-text-2);
+        font-weight: 500;
+      }
+
+      .focus__go {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        flex: none;
+        border: 1px solid var(--color-primary-border);
+        border-radius: 50%;
+        background: var(--color-primary-softer);
+        color: var(--color-primary-active);
+        transition:
+          background-color 0.15s ease,
+          transform 0.15s ease;
+      }
+
+      .focus:hover .focus__go {
+        background: var(--color-primary-soft);
+        transform: translateX(2px);
+      }
+
+      .focus__go svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      /* -------------------------------------------------------- review band */
+
+      .band {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px 12px;
+        margin-top: 18px;
+        padding: 11px 14px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface-subtle);
+      }
+
+      .band__label {
+        padding: 1px 7px;
+        border-radius: var(--radius-sm);
+        background: var(--color-primary-soft);
+        color: var(--color-primary-active);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+      }
+
+      .band__text {
+        color: var(--color-text-2);
+        font-size: 13px;
+        line-height: 20px;
+      }
+
+      .band__text b {
+        color: var(--color-text-1);
+        font-family: var(--font-mono);
+      }
+
+      .band__go {
+        margin-left: auto;
+        color: var(--color-primary-active);
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      /* --------------------------------------------------------- question list */
+
+      .qlist {
+        margin: 0;
+        padding: 0;
+        border-top: 1px solid var(--color-border);
+        list-style: none;
+      }
+
+      .q {
+        padding: 13px 0;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .q:hover {
+        background: var(--color-surface-hover);
+      }
+
+      .q__top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 24px;
+      }
+
+      .q__subject {
+        min-width: 0;
+        color: var(--color-text-2);
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .q__text {
+        margin: 2px 0 0;
+        color: var(--color-text-1);
+        font-size: 14px;
+        line-height: 22px;
+      }
+
+      .q__bottom {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        margin-top: 7px;
+      }
+
+      .pt {
+        padding: 1px 6px;
+        border: 1px solid var(--color-page-rule);
+        border-radius: var(--radius-sm);
+        background: var(--color-bg);
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 17px;
+      }
+
+      .q__time {
+        margin-left: auto;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+
+      /* ------------------------------------------------------------- rail */
+
+      .rail {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-width: 0;
+      }
+
+      .panel {
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        overflow: hidden;
+      }
+
+      .panel__head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .panel__head h3 {
+        margin: 0;
+        font-size: 15px;
+        line-height: 22px;
+        font-weight: 600;
+      }
+
+      .panel__head span {
+        margin-left: auto;
+        color: var(--color-text-3);
+        font-size: 12px;
+      }
+
+      .weak {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 30px 46px 44px;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 16px;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .weak:last-child {
+        border-bottom: 0;
+      }
+
+      .weak__name {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .weak__rank {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 400;
+      }
+
+      .weak__wrong {
+        color: var(--color-danger-text);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+
+      .weak__total {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+
+      .weak__acc {
+        color: var(--color-text-2);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        text-align: right;
+      }
+
+      .task {
+        padding: 11px 16px;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .task:last-child {
+        border-bottom: 0;
+      }
+
+      .task--fail {
+        background: var(--color-danger-soft);
+      }
+
+      .task__top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .task__title {
+        color: var(--color-text-1);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .task__stage {
+        color: var(--color-text-3);
+        font-size: 13px;
+        font-weight: 400;
+      }
+
+      .task__meta {
+        margin: 2px 0 0;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+
+      .task__err {
+        display: flex;
+        gap: 6px;
+        margin: 7px 0 0;
+        color: var(--color-text-2);
+        font-size: 12px;
+        line-height: 19px;
+      }
+
+      .task__code {
+        color: var(--color-danger-text);
+        font-family: var(--font-mono);
+        font-weight: 600;
+      }
+
+      /* ==============================================================
+         CURRENT (reference only) — copied from src/styles/global.css
+         ============================================================== */
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 8px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .tag .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .tag--reviewing {
+        color: var(--color-warning-text);
+        background: var(--color-warning-soft);
+        border-color: var(--color-warning-border);
+      }
+
+      .tag--unmastered {
+        color: var(--color-danger-text);
+        background: var(--color-danger-soft);
+        border-color: var(--color-danger-border);
+      }
+
+      .tag--mastered {
+        color: var(--color-success-text);
+        background: var(--color-success-soft);
+        border-color: var(--color-success-border);
+      }
+
+      .tag--ok {
+        color: var(--color-success-text);
+        background: var(--color-success-soft);
+        border-color: var(--color-success-border);
+      }
+
+      .tag--fail {
+        color: var(--color-danger-text);
+        background: var(--color-danger-soft);
+        border-color: var(--color-danger-border);
+      }
+
+      .tag--run {
+        color: var(--color-primary-active);
+        background: var(--color-primary-soft);
+        border-color: var(--color-primary-border);
+      }
+
+      /* ==============================================================
+         V1 · 计量 — neutral label + three-segment meter
+         ============================================================== */
+
+      .g {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        white-space: nowrap;
+      }
+
+      .g__label {
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+      }
+
+      .g__bars {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 12px;
+        flex: none;
+      }
+
+      .g__bars i {
+        display: block;
+        width: 4px;
+        border-radius: 1px;
+        background: var(--color-page-rule);
+      }
+
+      .g__bars i:nth-child(1) {
+        height: 6px;
+      }
+
+      .g__bars i:nth-child(2) {
+        height: 9px;
+      }
+
+      .g__bars i:nth-child(3) {
+        height: 12px;
+      }
+
+      .g--unmastered .g__bars i.on {
+        background: var(--color-danger);
+      }
+
+      .g--reviewing .g__bars i.on {
+        background: var(--color-warning);
+      }
+
+      .g--mastered .g__bars i.on {
+        background: var(--color-success);
+      }
+
+      .g--mastered .g__label {
+        color: var(--color-success-text);
+      }
+
+      .g--queued .g__bars i.on {
+        background: var(--color-border-strong);
+      }
+
+      .g--run .g__bars i.on {
+        background: var(--color-primary);
+      }
+
+      .g--run .g__bars i.pulse {
+        background: var(--color-primary-border);
+        animation: calm-soft-pulse 1.6s ease-in-out infinite;
+      }
+
+      .g--ok .g__bars i.on {
+        background: var(--color-success);
+      }
+
+      .g--fail .g__bars i.on {
+        background: var(--color-danger);
+      }
+
+      .g--canceled .g__label {
+        color: var(--color-text-3);
+      }
+
+      @keyframes calm-soft-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+
+      /* ==============================================================
+         V2 · 印记 — hairline stamp, no fill, one glyph per state
+         ============================================================== */
+
+      .s {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 24px;
+        padding: 0 7px;
+        border: 1px solid var(--color-border);
+        border-radius: 3px;
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 1;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+
+      .s__mark {
+        width: 9px;
+        height: 9px;
+        flex: none;
+      }
+
+      .s__mark--ring {
+        border: 1.5px solid currentColor;
+        border-radius: 50%;
+      }
+
+      .s__mark--half {
+        border: 1.5px solid currentColor;
+        border-radius: 50%;
+        background: linear-gradient(to top, currentColor 50%, transparent 50%);
+      }
+
+      .s__mark--dot {
+        width: 7px;
+        height: 7px;
+        margin: 0 1px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .s--unmastered {
+        color: var(--color-danger-text);
+        border-color: var(--color-danger-border);
+      }
+
+      .s--reviewing {
+        color: var(--color-warning-text);
+        border-color: var(--color-warning-border);
+      }
+
+      .s--mastered {
+        color: var(--color-success-text);
+        border-color: var(--color-success-border);
+      }
+
+      .s--queued {
+        color: var(--color-text-3);
+      }
+
+      .s--run {
+        color: var(--color-primary-active);
+        border-color: var(--color-primary-border);
+        background: var(--color-primary-softer);
+      }
+
+      .s--run .s__mark--dot {
+        animation: calm-soft-pulse 1.6s ease-in-out infinite;
+      }
+
+      .s--ok {
+        color: var(--color-success-text);
+        border-color: var(--color-success-border);
+      }
+
+      .s--fail {
+        color: var(--color-danger-text);
+        border-color: var(--color-danger-border);
+      }
+
+      .s--canceled {
+        border-style: dashed;
+        color: var(--color-text-3);
+      }
+
+      /* ==============================================================
+         V3 · 页边 — no container, 2px tick + tracked label
+         ============================================================== */
+
+      .m {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--color-text-2);
+        white-space: nowrap;
+      }
+
+      .m__tick {
+        width: 2px;
+        height: 14px;
+        flex: none;
+        border-radius: 1px;
+        background: currentColor;
+      }
+
+      .m__label {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+      }
+
+      .m--unmastered {
+        color: var(--color-danger-text);
+      }
+
+      .m--reviewing {
+        color: var(--color-warning-text);
+      }
+
+      .m--mastered {
+        color: var(--color-success-text);
+      }
+
+      .m--queued {
+        color: var(--color-text-3);
+      }
+
+      .m--run {
+        color: var(--color-primary-active);
+      }
+
+      .m--ok {
+        color: var(--color-text-3);
+      }
+
+      .m--fail {
+        color: var(--color-danger-text);
+      }
+
+      .m--canceled {
+        color: var(--color-border-strong);
+      }
+
+      .m--canceled .m__label {
+        color: var(--color-text-3);
+      }
+
+      /* status sits at the row's right edge in every context */
+      .q__top .g,
+      .q__top .s,
+      .q__top .m,
+      .task__top .g,
+      .task__top .s,
+      .task__top .m,
+      .focus__top .g,
+      .focus__top .s {
+        margin-left: auto;
+      }
+
+      .focus__top .m {
+        margin-left: auto;
+      }
+
+      .focus__top .m + .focus__time {
+        margin-left: 0;
+      }
+
+      .focus__top .g + .focus__time,
+      .focus__top .s + .focus__time {
+        margin-left: 2px;
+      }
+
+      /* ==============================================================
+         Reference strip + comparison matrix
+         ============================================================== */
+
+      .now {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 34px;
+        padding: 16px 18px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+
+      .now__label {
+        margin-right: 2px;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+      }
+
+      .now__note {
+        flex: 1 1 100%;
+        margin: 0;
+        padding-top: 10px;
+        border-top: 1px solid var(--color-border);
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 19px;
+        text-wrap: pretty;
+      }
+
+      .matrix-wrap {
+        margin-top: 18px;
+        overflow-x: auto;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+
+      .matrix {
+        width: 100%;
+        min-width: 820px;
+        border-collapse: collapse;
+      }
+
+      .matrix th,
+      .matrix td {
+        padding: 11px 16px;
+        border-bottom: 1px solid var(--color-border);
+        text-align: left;
+        vertical-align: middle;
+      }
+
+      .matrix thead th {
+        background: var(--color-surface-subtle);
+        color: var(--color-text-3);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+
+      .matrix thead th:first-child {
+        color: var(--color-text-2);
+      }
+
+      .matrix tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .matrix__family {
+        width: 92px;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-align: center;
+        border-right: 1px solid var(--color-border);
+      }
+
+      .matrix__state {
+        width: 96px;
+        color: var(--color-text-2);
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .matrix td {
+        width: 22%;
+      }
+
+      .advice {
+        margin-top: 34px;
+        padding: 20px 22px;
+        border: 1px solid var(--color-border);
+        border-left: 2px solid var(--color-primary);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+
+      .advice h2 {
+        margin: 0 0 10px;
+        font-size: 17px;
+        line-height: 26px;
+        font-weight: 600;
+      }
+
+      .advice p {
+        max-width: 86ch;
+        margin: 0 0 10px;
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 24px;
+        text-wrap: pretty;
+      }
+
+      .advice p:last-child {
+        margin-bottom: 0;
+      }
+
+      .advice b {
+        color: var(--color-text-1);
+      }
+
+      /* ---------------------------------------------------------- responsive */
+
+      @media (max-width: 1040px) {
+        .wb__grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 760px) {
+        .lab {
+          width: calc(100% - 32px);
+          padding-top: 36px;
+        }
+
+        .lab__title {
+          font-size: 26px;
+          line-height: 34px;
+        }
+
+        .wb {
+          padding: 16px;
+        }
+
+        .wb__head {
+          flex-direction: column;
+          gap: 6px;
+        }
+
+        .focus__go {
+          display: none;
+        }
+
+        .focus__time {
+          margin-left: 0;
+        }
+
+        .focus__top .g,
+        .focus__top .s,
+        .focus__top .m {
+          margin-left: 0;
+        }
+
+        .q__top {
+          flex-wrap: wrap;
+        }
+
+        .q__top .g,
+        .q__top .s,
+        .q__top .m {
+          margin-left: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="lab">
+      <span class="lab__kicker">HOME · 状态标记</span>
+      <h1 class="lab__title">掌握度与任务状态 · 3 版</h1>
+      <p class="lab__lede">
+        三版都把同一套语义放回真实的「聚焦题目 / 最近错题 /
+        需要关注的任务」里，页面结构与数据完全一致，
+        只替换状态标记本身，便于横向比较。共同约束：掌握度是<b>有先后顺序的三档</b>，任务状态是
+        <b>没有顺序的四种作业态</b>，两者不能共用同一种形状；重复出现时不得变成色块噪音。
+      </p>
+
+      <nav class="lab__nav" aria-label="设计稿索引">
+        <a href="#now"><b>00</b> 现状</a>
+        <a href="#v1"><b>V1</b> 计量</a>
+        <a href="#v2"><b>V2</b> 印记</a>
+        <a href="#v3"><b>V3</b> 页边</a>
+        <a href="#matrix"><b>—</b> 状态矩阵</a>
+      </nav>
+
+      <!-- ======================================================= 现状 -->
+      <section class="now" id="now">
+        <span class="now__label">CURRENT</span>
+        <span class="tag tag--unmastered"><span class="dot"></span>未掌握</span>
+        <span class="tag tag--reviewing"><span class="dot"></span>复习中</span>
+        <span class="tag tag--mastered"><span class="dot"></span>已掌握</span>
+        <span class="tag tag--fail"><span class="dot"></span>失败</span>
+        <span class="tag tag--run"><span class="dot"></span>进行中</span>
+        <p class="now__note">
+          现行标签的问题不在配色，而在形状：三种状态共用同一个 6px 圆点，语义全部押在色相上；
+          三块高饱和底在四条列表里重复后成为全页最响的信号，反而盖过题目本身。
+        </p>
+      </section>
+
+      <!-- ======================================================= V1 -->
+      <section class="draft" id="v1">
+        <div class="draft__head">
+          <span class="draft__id">V1</span>
+          <span class="draft__name">计量 · 中性文字 + 三段刻度</span>
+        </div>
+        <p class="draft__note">
+          把「掌握度」直接画成 1/3 → 2/3 → 3/3 的刻度，语义交给<b>结构</b>而不是色块；
+          文字保持中性，只有「已掌握」的标签收成绿色。任务状态复用同一套刻度语言： 排队 1/3、生成
+          2/3 加节拍、完成 3/3、失败 3/3 转红。
+        </p>
+
+        <div class="wb">
+          <header class="wb__head">
+            <div>
+              <span class="wb__kicker">学习概览 · LEARNING OVERVIEW</span>
+              <h2>学习首页</h2>
+            </div>
+            <span class="wb__clock">2026-11-29 14:26:08</span>
+          </header>
+
+          <div class="wb__grid">
+            <div class="main-col">
+              <div class="sec"><span class="sec__num">04</span>最近聚焦题目</div>
+
+              <a class="focus" href="#v1">
+                <div class="focus__top">
+                  <span class="focus__subject">高等数学</span>
+                  <span class="focus__type">解答题</span>
+                  <span class="g g--reviewing">
+                    <span class="g__label">复习中</span>
+                    <span class="g__bars" aria-hidden="true"
+                      ><i class="on"></i><i class="on"></i><i></i
+                    ></span>
+                  </span>
+                  <time class="focus__time">11-05 17:30</time>
+                </div>
+                <p class="focus__q">求函数 f(x) = x³ − 3x + 1 的极值。</p>
+                <p class="focus__hint">写出完整解答过程</p>
+                <div class="focus__foot">
+                  <div class="focus__meta">
+                    <span>章节 <b>导数与极值</b></span>
+                    <span>知识点 <b>导数 / 极值</b></span>
+                  </div>
+                  <span class="focus__go" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m9 5 7 7-7 7" />
+                    </svg>
+                  </span>
+                </div>
+              </a>
+
+              <div class="band">
+                <span class="band__label">今日待复习</span>
+                <span class="band__text"><b>1</b> 道题到期 · 按掌握度与上次练习时间排序</span>
+                <a class="band__go" href="#v1">开始刷题 →</a>
+              </div>
+
+              <div class="sec">最近错题<a class="sec__more" href="#v1">查看全部</a></div>
+
+              <ul class="qlist">
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">高等数学</span>
+                    <span class="g g--reviewing">
+                      <span class="g__label">复习中</span>
+                      <span class="g__bars" aria-hidden="true"
+                        ><i class="on"></i><i class="on"></i><i></i
+                      ></span>
+                    </span>
+                  </div>
+                  <p class="q__text">求函数 f(x) = x³ − 3x + 1 的极值。</p>
+                  <div class="q__bottom">
+                    <span class="pt">导数</span><span class="pt">极值</span>
+                    <time class="q__time">11-05 17:30</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">线性代数</span>
+                    <span class="g g--unmastered">
+                      <span class="g__label">未掌握</span>
+                      <span class="g__bars" aria-hidden="true"
+                        ><i class="on"></i><i></i><i></i
+                      ></span>
+                    </span>
+                  </div>
+                  <p class="q__text">设 A = [[1, 2], [2, 1]]，求 A 的特征值与特征向量。</p>
+                  <div class="q__bottom">
+                    <span class="pt">特征值</span><span class="pt">矩阵</span>
+                    <time class="q__time">11-04 22:10</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">概率论与数理统计</span>
+                    <span class="g g--mastered">
+                      <span class="g__label">已掌握</span>
+                      <span class="g__bars" aria-hidden="true"
+                        ><i class="on"></i><i class="on"></i><i class="on"></i
+                      ></span>
+                    </span>
+                  </div>
+                  <p class="q__text">设 P(A) = 0.6，P(B|A) = 0.5，则 P(AB) = ( )。</p>
+                  <div class="q__bottom">
+                    <span class="pt">条件概率</span><span class="pt">乘法公式</span>
+                    <time class="q__time">11-03 16:20</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">大学物理</span>
+                    <span class="g g--unmastered">
+                      <span class="g__label">未掌握</span>
+                      <span class="g__bars" aria-hidden="true"
+                        ><i class="on"></i><i></i><i></i
+                      ></span>
+                    </span>
+                  </div>
+                  <p class="q__text">
+                    一飞轮以角速度 ω₀ = 10 rad/s 转动，经 t = 5 s 匀减速停止，角加速度大小为 ___。
+                  </p>
+                  <div class="q__bottom">
+                    <span class="pt">刚体转动</span><span class="pt">角加速度</span>
+                    <time class="q__time">11-02 19:05</time>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <aside class="rail">
+              <section class="panel">
+                <header class="panel__head">
+                  <h3>薄弱知识点</h3>
+                  <span>按错误次数 · Top 5</span>
+                </header>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">01</span>导数</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 2</span>
+                  <span class="weak__acc">50%</span>
+                </div>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">02</span>极值</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 2</span>
+                  <span class="weak__acc">50%</span>
+                </div>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">03</span>特征值</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 3</span>
+                  <span class="weak__acc">33%</span>
+                </div>
+              </section>
+
+              <section class="panel">
+                <header class="panel__head">
+                  <h3>需要关注的任务</h3>
+                  <span>任务中心 ›</span>
+                </header>
+                <div class="task task--fail">
+                  <div class="task__top">
+                    <span class="task__title">查看题目</span>
+                    <span class="task__stage">分析</span>
+                    <span class="g g--fail">
+                      <span class="g__label">失败</span>
+                      <span class="g__bars" aria-hidden="true"
+                        ><i class="on"></i><i class="on"></i><i class="on"></i
+                      ></span>
+                    </span>
+                  </div>
+                  <p class="task__meta">11-04 22:10</p>
+                  <p class="task__err">
+                    <span class="task__code">AI_TIMEOUT</span>
+                    <span>AI 服务响应超时，请重试。</span>
+                  </p>
+                </div>
+                <div class="task">
+                  <div class="task__top">
+                    <span class="task__title">查看题目</span>
+                    <span class="task__stage">生成题</span>
+                    <span class="g g--run">
+                      <span class="g__label">进行中</span>
+                      <span class="g__bars" aria-hidden="true"
+                        ><i class="on"></i><i class="on"></i><i class="pulse"></i
+                      ></span>
+                    </span>
+                  </div>
+                  <p class="task__meta">11-03 16:22</p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= V2 -->
+      <section class="draft" id="v2">
+        <div class="draft__head">
+          <span class="draft__id">V2</span>
+          <span class="draft__name">印记 · 细描边 + 每态一个字形</span>
+          <span class="draft__badge">推荐</span>
+        </div>
+        <p class="draft__note">
+          保留标签的<b>边界感</b>（学生需要一眼定位状态），但去掉底色，改用 1px 描边和字形承载语义：
+          空心圆＝未开始、半圆＝进行中、对勾＝完成。任务态加上「×」（失败）与虚线框（已取消）。
+          视觉重量与现在接近，扫读成本最低，是最保险的一版。
+        </p>
+
+        <div class="wb">
+          <header class="wb__head">
+            <div>
+              <span class="wb__kicker">学习概览 · LEARNING OVERVIEW</span>
+              <h2>学习首页</h2>
+            </div>
+            <span class="wb__clock">2026-11-29 14:26:08</span>
+          </header>
+
+          <div class="wb__grid">
+            <div class="main-col">
+              <div class="sec"><span class="sec__num">04</span>最近聚焦题目</div>
+
+              <a class="focus" href="#v2">
+                <div class="focus__top">
+                  <span class="focus__subject">高等数学</span>
+                  <span class="focus__type">解答题</span>
+                  <span class="s s--reviewing">
+                    <span class="s__mark s__mark--half" aria-hidden="true"></span>
+                    复习中
+                  </span>
+                  <time class="focus__time">11-05 17:30</time>
+                </div>
+                <p class="focus__q">求函数 f(x) = x³ − 3x + 1 的极值。</p>
+                <p class="focus__hint">写出完整解答过程</p>
+                <div class="focus__foot">
+                  <div class="focus__meta">
+                    <span>章节 <b>导数与极值</b></span>
+                    <span>知识点 <b>导数 / 极值</b></span>
+                  </div>
+                  <span class="focus__go" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m9 5 7 7-7 7" />
+                    </svg>
+                  </span>
+                </div>
+              </a>
+
+              <div class="band">
+                <span class="band__label">今日待复习</span>
+                <span class="band__text"><b>1</b> 道题到期 · 按掌握度与上次练习时间排序</span>
+                <a class="band__go" href="#v2">开始刷题 →</a>
+              </div>
+
+              <div class="sec">最近错题<a class="sec__more" href="#v2">查看全部</a></div>
+
+              <ul class="qlist">
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">高等数学</span>
+                    <span class="s s--reviewing">
+                      <span class="s__mark s__mark--half" aria-hidden="true"></span>
+                      复习中
+                    </span>
+                  </div>
+                  <p class="q__text">求函数 f(x) = x³ − 3x + 1 的极值。</p>
+                  <div class="q__bottom">
+                    <span class="pt">导数</span><span class="pt">极值</span>
+                    <time class="q__time">11-05 17:30</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">线性代数</span>
+                    <span class="s s--unmastered">
+                      <span class="s__mark s__mark--ring" aria-hidden="true"></span>
+                      未掌握
+                    </span>
+                  </div>
+                  <p class="q__text">设 A = [[1, 2], [2, 1]]，求 A 的特征值与特征向量。</p>
+                  <div class="q__bottom">
+                    <span class="pt">特征值</span><span class="pt">矩阵</span>
+                    <time class="q__time">11-04 22:10</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">概率论与数理统计</span>
+                    <span class="s s--mastered">
+                      <svg
+                        class="s__mark"
+                        viewBox="0 0 12 12"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m2.5 6.4 2.4 2.4 4.6-5.2" />
+                      </svg>
+                      已掌握
+                    </span>
+                  </div>
+                  <p class="q__text">设 P(A) = 0.6，P(B|A) = 0.5，则 P(AB) = ( )。</p>
+                  <div class="q__bottom">
+                    <span class="pt">条件概率</span><span class="pt">乘法公式</span>
+                    <time class="q__time">11-03 16:20</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">大学物理</span>
+                    <span class="s s--unmastered">
+                      <span class="s__mark s__mark--ring" aria-hidden="true"></span>
+                      未掌握
+                    </span>
+                  </div>
+                  <p class="q__text">
+                    一飞轮以角速度 ω₀ = 10 rad/s 转动，经 t = 5 s 匀减速停止，角加速度大小为 ___。
+                  </p>
+                  <div class="q__bottom">
+                    <span class="pt">刚体转动</span><span class="pt">角加速度</span>
+                    <time class="q__time">11-02 19:05</time>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <aside class="rail">
+              <section class="panel">
+                <header class="panel__head">
+                  <h3>薄弱知识点</h3>
+                  <span>按错误次数 · Top 5</span>
+                </header>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">01</span>导数</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 2</span>
+                  <span class="weak__acc">50%</span>
+                </div>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">02</span>极值</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 2</span>
+                  <span class="weak__acc">50%</span>
+                </div>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">03</span>特征值</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 3</span>
+                  <span class="weak__acc">33%</span>
+                </div>
+              </section>
+
+              <section class="panel">
+                <header class="panel__head">
+                  <h3>需要关注的任务</h3>
+                  <span>任务中心 ›</span>
+                </header>
+                <div class="task task--fail">
+                  <div class="task__top">
+                    <span class="task__title">查看题目</span>
+                    <span class="task__stage">分析</span>
+                    <span class="s s--fail">
+                      <svg
+                        class="s__mark"
+                        viewBox="0 0 12 12"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m3 3 6 6M9 3l-6 6" />
+                      </svg>
+                      失败
+                    </span>
+                  </div>
+                  <p class="task__meta">11-04 22:10</p>
+                  <p class="task__err">
+                    <span class="task__code">AI_TIMEOUT</span>
+                    <span>AI 服务响应超时，请重试。</span>
+                  </p>
+                </div>
+                <div class="task">
+                  <div class="task__top">
+                    <span class="task__title">查看题目</span>
+                    <span class="task__stage">生成题</span>
+                    <span class="s s--run">
+                      <span class="s__mark s__mark--dot" aria-hidden="true"></span>
+                      进行中
+                    </span>
+                  </div>
+                  <p class="task__meta">11-03 16:22</p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= V3 -->
+      <section class="draft" id="v3">
+        <div class="draft__head">
+          <span class="draft__id">V3</span>
+          <span class="draft__name">页边 · 无容器字标 + 2px 竖标</span>
+        </div>
+        <p class="draft__note">
+          彻底去掉边框与底色，状态退化成「一根 2px 竖标 + 三个字」，像课本页边的批注。
+          因为三种掌握度的字数都是三字，竖标在列表里会自然对齐成一列，安静但成体系。
+          <b>代价</b>：最不显眼的一版，「未掌握」的提醒强度弱于前两版。
+        </p>
+
+        <div class="wb">
+          <header class="wb__head">
+            <div>
+              <span class="wb__kicker">学习概览 · LEARNING OVERVIEW</span>
+              <h2>学习首页</h2>
+            </div>
+            <span class="wb__clock">2026-11-29 14:26:08</span>
+          </header>
+
+          <div class="wb__grid">
+            <div class="main-col">
+              <div class="sec"><span class="sec__num">04</span>最近聚焦题目</div>
+
+              <a class="focus" href="#v3">
+                <div class="focus__top">
+                  <span class="focus__subject">高等数学</span>
+                  <span class="focus__type">解答题</span>
+                  <span class="m m--reviewing">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">复习中</span>
+                  </span>
+                  <time class="focus__time">11-05 17:30</time>
+                </div>
+                <p class="focus__q">求函数 f(x) = x³ − 3x + 1 的极值。</p>
+                <p class="focus__hint">写出完整解答过程</p>
+                <div class="focus__foot">
+                  <div class="focus__meta">
+                    <span>章节 <b>导数与极值</b></span>
+                    <span>知识点 <b>导数 / 极值</b></span>
+                  </div>
+                  <span class="focus__go" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m9 5 7 7-7 7" />
+                    </svg>
+                  </span>
+                </div>
+              </a>
+
+              <div class="band">
+                <span class="band__label">今日待复习</span>
+                <span class="band__text"><b>1</b> 道题到期 · 按掌握度与上次练习时间排序</span>
+                <a class="band__go" href="#v3">开始刷题 →</a>
+              </div>
+
+              <div class="sec">最近错题<a class="sec__more" href="#v3">查看全部</a></div>
+
+              <ul class="qlist">
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">高等数学</span>
+                    <span class="m m--reviewing">
+                      <i class="m__tick" aria-hidden="true"></i>
+                      <span class="m__label">复习中</span>
+                    </span>
+                  </div>
+                  <p class="q__text">求函数 f(x) = x³ − 3x + 1 的极值。</p>
+                  <div class="q__bottom">
+                    <span class="pt">导数</span><span class="pt">极值</span>
+                    <time class="q__time">11-05 17:30</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">线性代数</span>
+                    <span class="m m--unmastered">
+                      <i class="m__tick" aria-hidden="true"></i>
+                      <span class="m__label">未掌握</span>
+                    </span>
+                  </div>
+                  <p class="q__text">设 A = [[1, 2], [2, 1]]，求 A 的特征值与特征向量。</p>
+                  <div class="q__bottom">
+                    <span class="pt">特征值</span><span class="pt">矩阵</span>
+                    <time class="q__time">11-04 22:10</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">概率论与数理统计</span>
+                    <span class="m m--mastered">
+                      <i class="m__tick" aria-hidden="true"></i>
+                      <span class="m__label">已掌握</span>
+                    </span>
+                  </div>
+                  <p class="q__text">设 P(A) = 0.6，P(B|A) = 0.5，则 P(AB) = ( )。</p>
+                  <div class="q__bottom">
+                    <span class="pt">条件概率</span><span class="pt">乘法公式</span>
+                    <time class="q__time">11-03 16:20</time>
+                  </div>
+                </li>
+
+                <li class="q">
+                  <div class="q__top">
+                    <span class="q__subject">大学物理</span>
+                    <span class="m m--unmastered">
+                      <i class="m__tick" aria-hidden="true"></i>
+                      <span class="m__label">未掌握</span>
+                    </span>
+                  </div>
+                  <p class="q__text">
+                    一飞轮以角速度 ω₀ = 10 rad/s 转动，经 t = 5 s 匀减速停止，角加速度大小为 ___。
+                  </p>
+                  <div class="q__bottom">
+                    <span class="pt">刚体转动</span><span class="pt">角加速度</span>
+                    <time class="q__time">11-02 19:05</time>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <aside class="rail">
+              <section class="panel">
+                <header class="panel__head">
+                  <h3>薄弱知识点</h3>
+                  <span>按错误次数 · Top 5</span>
+                </header>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">01</span>导数</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 2</span>
+                  <span class="weak__acc">50%</span>
+                </div>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">02</span>极值</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 2</span>
+                  <span class="weak__acc">50%</span>
+                </div>
+                <div class="weak">
+                  <span class="weak__name"><span class="weak__rank">03</span>特征值</span>
+                  <span class="weak__wrong">错 1</span>
+                  <span class="weak__total">练习 3</span>
+                  <span class="weak__acc">33%</span>
+                </div>
+              </section>
+
+              <section class="panel">
+                <header class="panel__head">
+                  <h3>需要关注的任务</h3>
+                  <span>任务中心 ›</span>
+                </header>
+                <div class="task task--fail">
+                  <div class="task__top">
+                    <span class="task__title">查看题目</span>
+                    <span class="task__stage">分析</span>
+                    <span class="m m--fail">
+                      <i class="m__tick" aria-hidden="true"></i>
+                      <span class="m__label">失败</span>
+                    </span>
+                  </div>
+                  <p class="task__meta">11-04 22:10</p>
+                  <p class="task__err">
+                    <span class="task__code">AI_TIMEOUT</span>
+                    <span>AI 服务响应超时，请重试。</span>
+                  </p>
+                </div>
+                <div class="task">
+                  <div class="task__top">
+                    <span class="task__title">查看题目</span>
+                    <span class="task__stage">生成题</span>
+                    <span class="m m--run">
+                      <i class="m__tick" aria-hidden="true"></i>
+                      <span class="m__label">进行中</span>
+                    </span>
+                  </div>
+                  <p class="task__meta">11-03 16:22</p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================== 状态矩阵 -->
+      <section class="draft" id="matrix">
+        <div class="draft__head">
+          <span class="draft__id">MATRIX</span>
+          <span class="draft__name">全部状态横向对照</span>
+        </div>
+        <p class="draft__note">
+          完整状态集：掌握度 3 态 + 任务 5 态。任何一版定稿前，八种状态都必须在这张表里同时成立，
+          不能只测列表里出现频率最高的那两种。
+        </p>
+
+        <div class="matrix-wrap">
+          <table class="matrix">
+            <thead>
+              <tr>
+                <th scope="col">族</th>
+                <th scope="col">状态</th>
+                <th scope="col">现状</th>
+                <th scope="col">V1 计量</th>
+                <th scope="col">V2 印记</th>
+                <th scope="col">V3 页边</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="matrix__family" rowspan="3">掌握度</td>
+                <td class="matrix__state">未掌握</td>
+                <td>
+                  <span class="tag tag--unmastered"><span class="dot"></span>未掌握</span>
+                </td>
+                <td>
+                  <span class="g g--unmastered">
+                    <span class="g__label">未掌握</span>
+                    <span class="g__bars" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+                  </span>
+                </td>
+                <td>
+                  <span class="s s--unmastered">
+                    <span class="s__mark s__mark--ring" aria-hidden="true"></span>
+                    未掌握
+                  </span>
+                </td>
+                <td>
+                  <span class="m m--unmastered">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">未掌握</span>
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td class="matrix__state">复习中</td>
+                <td>
+                  <span class="tag tag--reviewing"><span class="dot"></span>复习中</span>
+                </td>
+                <td>
+                  <span class="g g--reviewing">
+                    <span class="g__label">复习中</span>
+                    <span class="g__bars" aria-hidden="true"
+                      ><i class="on"></i><i class="on"></i><i></i
+                    ></span>
+                  </span>
+                </td>
+                <td>
+                  <span class="s s--reviewing">
+                    <span class="s__mark s__mark--half" aria-hidden="true"></span>
+                    复习中
+                  </span>
+                </td>
+                <td>
+                  <span class="m m--reviewing">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">复习中</span>
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td class="matrix__state">已掌握</td>
+                <td>
+                  <span class="tag tag--mastered"><span class="dot"></span>已掌握</span>
+                </td>
+                <td>
+                  <span class="g g--mastered">
+                    <span class="g__label">已掌握</span>
+                    <span class="g__bars" aria-hidden="true"
+                      ><i class="on"></i><i class="on"></i><i class="on"></i
+                    ></span>
+                  </span>
+                </td>
+                <td>
+                  <span class="s s--mastered">
+                    <svg
+                      class="s__mark"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m2.5 6.4 2.4 2.4 4.6-5.2" />
+                    </svg>
+                    已掌握
+                  </span>
+                </td>
+                <td>
+                  <span class="m m--mastered">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">已掌握</span>
+                  </span>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="matrix__family" rowspan="5">任务</td>
+                <td class="matrix__state">排队中</td>
+                <td><span class="tag">排队中</span></td>
+                <td>
+                  <span class="g g--queued">
+                    <span class="g__label">排队中</span>
+                    <span class="g__bars" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+                  </span>
+                </td>
+                <td>
+                  <span class="s s--queued">
+                    <span class="s__mark s__mark--ring" aria-hidden="true"></span>
+                    排队中
+                  </span>
+                </td>
+                <td>
+                  <span class="m m--queued">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">排队中</span>
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td class="matrix__state">进行中</td>
+                <td>
+                  <span class="tag tag--run"><span class="dot"></span>进行中</span>
+                </td>
+                <td>
+                  <span class="g g--run">
+                    <span class="g__label">进行中</span>
+                    <span class="g__bars" aria-hidden="true"
+                      ><i class="on"></i><i class="on"></i><i class="pulse"></i
+                    ></span>
+                  </span>
+                </td>
+                <td>
+                  <span class="s s--run">
+                    <span class="s__mark s__mark--dot" aria-hidden="true"></span>
+                    进行中
+                  </span>
+                </td>
+                <td>
+                  <span class="m m--run">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">进行中</span>
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td class="matrix__state">完成</td>
+                <td>
+                  <span class="tag tag--ok"><span class="dot"></span>完成</span>
+                </td>
+                <td>
+                  <span class="g g--ok">
+                    <span class="g__label">完成</span>
+                    <span class="g__bars" aria-hidden="true"
+                      ><i class="on"></i><i class="on"></i><i class="on"></i
+                    ></span>
+                  </span>
+                </td>
+                <td>
+                  <span class="s s--ok">
+                    <svg
+                      class="s__mark"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m2.5 6.4 2.4 2.4 4.6-5.2" />
+                    </svg>
+                    完成
+                  </span>
+                </td>
+                <td>
+                  <span class="m m--ok">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">完成</span>
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td class="matrix__state">失败</td>
+                <td>
+                  <span class="tag tag--fail"><span class="dot"></span>失败</span>
+                </td>
+                <td>
+                  <span class="g g--fail">
+                    <span class="g__label">失败</span>
+                    <span class="g__bars" aria-hidden="true"
+                      ><i class="on"></i><i class="on"></i><i class="on"></i
+                    ></span>
+                  </span>
+                </td>
+                <td>
+                  <span class="s s--fail">
+                    <svg
+                      class="s__mark"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m3 3 6 6M9 3l-6 6" />
+                    </svg>
+                    失败
+                  </span>
+                </td>
+                <td>
+                  <span class="m m--fail">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">失败</span>
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td class="matrix__state">已取消</td>
+                <td><span class="tag">已取消</span></td>
+                <td>
+                  <span class="g g--canceled">
+                    <span class="g__label">已取消</span>
+                    <span class="g__bars" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+                  </span>
+                </td>
+                <td>
+                  <span class="s s--canceled">
+                    <span class="s__mark s__mark--ring" aria-hidden="true"></span>
+                    已取消
+                  </span>
+                </td>
+                <td>
+                  <span class="m m--canceled">
+                    <i class="m__tick" aria-hidden="true"></i>
+                    <span class="m__label">已取消</span>
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ======================================================= 建议 -->
+      <section class="advice">
+        <h2>怎么选</h2>
+        <p>
+          <b>V2 是默认推荐。</b>列表里四条题挨着排，扫读成本最低，且描边＋字形的信息量足以在 0.3
+          秒内区分三档；去掉底色后页面不再有三块抢眼色块，与 Calm Academic 的「单一强调色」一致。
+          实现上只是把现有 <code>.tag</code> 的填充改成描边，改动面最小。
+        </p>
+        <p>
+          <b>如果想把「掌握度」做成产品的记忆点</b>，选 V1：三段刻度是「追踪掌握度」这句话最直接的
+          视觉翻译，答辩演示时一眼能读懂进度。但 3px 刻度在 1x 屏上偏小，建议只在聚焦题目卡、
+          统计页这类「掌握度是主角」的位置使用，列表仍用 V2。
+        </p>
+        <p>
+          <b>如果整页仍嫌吵</b>，选 V3：它把状态压到接近正文，代价是「未掌握」不再有提醒强度，
+          需要靠排序或分组来补足紧迫感。
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

@@ -109,6 +109,7 @@ function rank(index: number): string {
 .weak__row {
   padding: var(--space-3) var(--space-6);
   border-bottom: 1px solid var(--color-border);
+  transition: background-color 0.16s ease;
 }
 
 .weak__row:last-child {
@@ -141,6 +142,11 @@ function rank(index: number): string {
   font-size: var(--text-sm);
   font-weight: 400;
   letter-spacing: 0.02em;
+  transition: color 0.16s ease;
+}
+
+.weak__row:hover .weak__rank {
+  color: var(--color-primary);
 }
 
 .weak__label {

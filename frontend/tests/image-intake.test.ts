@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ImageExtractionResult } from '../src/api/types'
+import type { ImageExtractionResult, Question } from '../src/api/types'
 import {
   canSelectImageItem,
   createImageItemDrafts,
@@ -20,7 +20,6 @@ const extraction: ImageExtractionResult = {
       content_md: '求极值。',
       question_type: 'solve',
       subject: '高等数学',
-      chapter: '导数与极值',
       difficulty: 'medium',
       options: null,
       blanks: null,
@@ -33,7 +32,6 @@ const extraction: ImageExtractionResult = {
       content_md: '填空 ___。',
       question_type: 'blank',
       subject: null,
-      chapter: null,
       difficulty: null,
       options: null,
       blanks: null,
@@ -61,6 +59,14 @@ describe('image intake helpers', () => {
     const edited = { ...item, content_md: '填空 ___（已补全）。' }
     expect(isImageItemEdited(edited)).toBe(true)
     expect(canSelectImageItem(edited)).toBe(true)
+  })
+
+  it('locks an item once it has been saved so retry cannot duplicate it', () => {
+    const item = createImageItemDrafts(extraction)[0]
+    expect(canSelectImageItem(item)).toBe(true)
+
+    const saved = { ...item, savedQuestion: { id: 1 } as Question }
+    expect(canSelectImageItem(saved)).toBe(false)
   })
 
   it('keeps an incomplete item locked when its valid structure was never edited', () => {

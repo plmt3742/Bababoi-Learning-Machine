@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>首页下半区 · C 焦点清单 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-page-deep: #e9ebef;
+        --color-page-rule: #dfe2e7;
+        --color-surface-subtle: #fbfbfc;
+        --color-surface-hover: #fdfdfe;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-hover: #0e42d2;
+        --color-primary-soft: #edf3ff;
+        --color-primary-softer: #f6f9ff;
+        --color-primary-border: #cfddff;
+        --color-success: #1b6e43;
+        --color-warning: #8a5a00;
+        --color-danger: #b42318;
+        --color-danger-soft: #fcf2f1;
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --text-sm: 14px;
+        --text-sm-leading: 22px;
+        --text-base: 16px;
+        --text-base-leading: 28px;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-7: 32px;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 22px;
+        -webkit-font-smoothing: antialiased;
+      }
+      .lab-head {
+        max-width: 1140px;
+        margin: 0 auto;
+        padding: 28px 32px 0;
+      }
+      .lab-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--color-primary);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .lab-tag::before {
+        content: "";
+        width: 18px;
+        height: 1px;
+        background: var(--color-primary);
+      }
+      .lab-head h1 {
+        margin: 10px 0 6px;
+        font-size: 22px;
+        line-height: 32px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .lab-head p {
+        max-width: 780px;
+        margin: 0;
+        color: var(--color-text-3);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      .frame {
+        max-width: 1140px;
+        margin: 20px auto 48px;
+        padding: 32px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+
+      .context {
+        padding-bottom: 20px;
+        margin-bottom: 24px;
+        border-bottom: 1px solid var(--color-border);
+      }
+      .context__head {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        color: var(--color-text-2);
+      }
+      .context__no {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .context__head b { font-size: 15px; font-weight: 600; }
+      .context__head span { color: var(--color-text-3); font-size: 12px; }
+      .context__card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        margin-top: 12px;
+        padding: 14px 18px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        color: var(--color-text-3);
+        font-size: 13px;
+      }
+      .context__card b { color: var(--color-text-2); font-weight: 600; }
+
+      .lower {
+        display: grid;
+        grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+      }
+      .panel {
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        overflow: hidden;
+      }
+      .panel__head {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        padding: 18px 20px 14px;
+      }
+      .panel__kicker {
+        margin: 0;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .panel__title {
+        margin: 2px 0 0;
+        font-size: 18px;
+        line-height: 26px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .panel__head-actions { margin-left: auto; }
+      .link {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        color: var(--color-primary);
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .link:hover { color: var(--color-primary-hover); }
+      .link svg { width: 14px; height: 14px; }
+
+      /* 焦点错题 */
+      .focus-wrap { padding: 2px 20px 0; }
+      .focus {
+        position: relative;
+        display: block;
+        padding: 18px 20px 18px 22px;
+        border: 1px solid var(--color-primary-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-primary-softer);
+        color: inherit;
+        text-decoration: none;
+        transition: border-color 0.15s ease;
+      }
+      .focus:hover { border-color: var(--color-primary); }
+      .focus:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+      .focus__kicker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        color: var(--color-primary-hover);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 18px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .focus__kicker time {
+        margin-left: auto;
+        color: var(--color-text-3);
+        letter-spacing: 0;
+        text-transform: none;
+      }
+      .focus__stem {
+        margin: 8px 0 0;
+        color: var(--color-text-1);
+        font-size: 19px;
+        line-height: 30px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+      .focus__stem em { font-family: var(--font-mono); font-style: normal; }
+      .focus__foot {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .subject {
+        color: var(--color-text-2);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--color-text-3);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .status::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .status--danger { color: var(--color-danger); }
+      .status--warn { color: var(--color-warning); }
+      .status--ok { color: var(--color-success); }
+      .tag {
+        padding: 0 8px;
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 12px;
+        line-height: 20px;
+      }
+      .focus__cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+        height: 30px;
+        padding: 0 14px;
+        border-radius: var(--radius-md);
+        background: var(--color-primary);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .focus__cta svg { width: 14px; height: 14px; }
+
+      /* 队列 */
+      .queue {
+        margin: 14px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .queue li { border-top: 1px solid var(--color-border); }
+      .queue li:first-child { border-top: 0; }
+      .queue a,
+      .queue .row {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 4px;
+        color: inherit;
+        text-decoration: none;
+      }
+      .queue a:hover .q-stem { color: var(--color-primary); }
+      .q-no {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .q-line {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+      }
+      .q-subject {
+        flex: none;
+        color: var(--color-text-3);
+        font-size: 12px;
+      }
+      .q-stem {
+        overflow: hidden;
+        color: var(--color-text-1);
+        font-size: 14px;
+        line-height: 22px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        transition: color 0.15s ease;
+      }
+      .q-time {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      /* 薄弱知识点 */
+      .weak { padding: 0 20px 6px; }
+      .weak__row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 12px;
+        padding: 13px 0;
+        border-bottom: 1px solid var(--color-border);
+        align-items: baseline;
+      }
+      .weak__row:last-child { border-bottom: 0; }
+      .weak__name {
+        margin: 0;
+        color: var(--color-text-1);
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .weak__wrong {
+        color: var(--color-danger);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .weak__meter {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .weak__track {
+        flex: 1;
+        height: 5px;
+        border-radius: 999px;
+        background: var(--color-page-deep);
+        overflow: hidden;
+      }
+      .weak__track i {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--color-text-3);
+      }
+      .weak__pct {
+        width: 40px;
+        color: var(--color-text-2);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        text-align: right;
+      }
+
+      /* 任务条 */
+      .tasks { padding: 0 20px 14px; }
+      .task {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr) auto;
+        gap: 10px;
+        align-items: center;
+        padding: 12px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-surface-subtle);
+      }
+      .task + .task { margin-top: 8px; }
+      .task--bad { border-color: #efd1cd; background: var(--color-danger-soft); }
+      .task__icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--color-primary-soft);
+        color: var(--color-primary);
+      }
+      .task--bad .task__icon { background: #fbe4e2; color: var(--color-danger); }
+      .task__icon svg { width: 15px; height: 15px; }
+      .task__title {
+        margin: 0;
+        color: var(--color-text-1);
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+      }
+      .task__meta {
+        margin: 1px 0 0;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .task__meta code {
+        padding: 0 4px;
+        border-radius: 3px;
+        background: #fbe4e2;
+        color: var(--color-danger);
+        font-family: var(--font-mono);
+        font-size: 11px;
+      }
+      .task__state {
+        font-size: 12px;
+        color: var(--color-primary);
+        white-space: nowrap;
+      }
+      .task--bad .task__state { color: var(--color-danger); }
+
+      .note {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 24px;
+        padding-top: 18px;
+        border-top: 1px solid var(--color-border);
+        color: var(--color-text-3);
+        font-size: 13px;
+        line-height: 20px;
+      }
+      .note b { display: block; margin-bottom: 2px; color: var(--color-text-2); }
+
+      @media (max-width: 1023px) {
+        .lower { grid-template-columns: minmax(0, 1fr); }
+        .note { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      }
+      @media (max-width: 767px) {
+        .frame { margin: 12px; padding: 18px; }
+        .lab-head { padding: 20px 16px 0; }
+        .panel__head { padding: 14px 14px 10px; }
+        .focus-wrap, .weak, .tasks { padding-left: 14px; padding-right: 14px; }
+        .focus__stem { font-size: 17px; line-height: 27px; }
+        .focus__cta { margin-left: 0; }
+        .q-subject { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="lab-head">
+      <span class="lab-tag">C · 焦点清单</span>
+      <h1>先给一条最该看的错题，再给队列</h1>
+      <p>
+        解决“不清晰”：列表里每条错题权重不同——最新的一条升级成焦点卡，题干 19px、带操作；
+        其余按序号排队，一行一条。解决“廉价”：不再是同质化的横线行，而是明确的主次，信息靠字号与留白建立层级。
+      </p>
+    </header>
+
+    <main class="frame">
+      <div class="context">
+        <div class="context__head">
+          <span class="context__no">04</span>
+          <b>最近聚焦题目</b>
+          <span>上一区块，仅作节奏参照</span>
+        </div>
+        <div class="context__card">
+          <span><b>高等数学</b> · 解答题 · 章节未归类 · 知识点 导数 / 极值 / 单调性</span>
+          <span>未掌握 · 11-30 22:27</span>
+        </div>
+      </div>
+
+      <div class="lower">
+        <section class="panel" aria-labelledby="c-recent">
+          <header class="panel__head">
+            <div>
+              <p class="panel__kicker">Recent · 最新一条优先</p>
+              <h2 class="panel__title" id="c-recent">最近错题</h2>
+            </div>
+            <div class="panel__head-actions">
+              <a class="link" href="#">
+                查看全部 5 条
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </a>
+            </div>
+          </header>
+
+          <div class="focus-wrap">
+            <a class="focus" href="#">
+              <p class="focus__kicker">最新录入 <time>11-30 22:27</time></p>
+              <p class="focus__stem">求函数 <em>f(x)=x³−3x</em> 的单调区间与极值。</p>
+              <div class="focus__foot">
+                <span class="subject">高等数学</span>
+                <span class="status status--danger">未掌握</span>
+                <span class="tag">导数</span>
+                <span class="tag">极值</span>
+                <span class="tag">单调性</span>
+                <span class="focus__cta">
+                  打开这道题
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
+                </span>
+              </div>
+            </a>
+
+            <ol class="queue">
+              <li>
+                <a href="#">
+                  <span class="q-no">02</span>
+                  <span class="q-line">
+                    <span class="q-subject">高等数学</span>
+                    <span class="q-stem">任务面板验证二：求偏导。</span>
+                  </span>
+                  <time class="q-time">11-29 04:11</time>
+                </a>
+              </li>
+              <li>
+                <a href="#">
+                  <span class="q-no">03</span>
+                  <span class="q-line">
+                    <span class="q-subject">概率论</span>
+                    <span class="q-stem">任务面板验证一：求期望。</span>
+                  </span>
+                  <time class="q-time">11-29 04:11</time>
+                </a>
+              </li>
+              <li>
+                <a href="#">
+                  <span class="q-no">04</span>
+                  <span class="q-line">
+                    <span class="q-subject">线性代数</span>
+                    <span class="q-stem">验证任务面板：求矩阵 A 的秩。</span>
+                  </span>
+                  <time class="q-time">11-29 04:10</time>
+                </a>
+              </li>
+              <li>
+                <a href="#">
+                  <span class="q-no">05</span>
+                  <span class="q-line">
+                    <span class="q-subject">高等数学</span>
+                    <span class="q-stem">验证进行中状态：求 y³ 的导数。</span>
+                  </span>
+                  <time class="q-time">11-29 04:09</time>
+                </a>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <div class="side">
+          <section class="panel" aria-labelledby="c-weak">
+            <header class="panel__head">
+              <div>
+                <p class="panel__kicker">Weak · 按错误次数</p>
+                <h2 class="panel__title" id="c-weak">薄弱知识点</h2>
+              </div>
+              <div class="panel__head-actions">
+                <a class="link" href="#">统计</a>
+              </div>
+            </header>
+            <div class="weak">
+              <div class="weak__row">
+                <p class="weak__name">单调性</p>
+                <span class="weak__wrong">错 8 次</span>
+                <div class="weak__meter">
+                  <span class="weak__track"><i style="width: 67%"></i></span>
+                  <span class="weak__pct">67%</span>
+                </div>
+              </div>
+              <div class="weak__row">
+                <p class="weak__name">导数</p>
+                <span class="weak__wrong">错 8 次</span>
+                <div class="weak__meter">
+                  <span class="weak__track"><i style="width: 67%"></i></span>
+                  <span class="weak__pct">67%</span>
+                </div>
+              </div>
+              <div class="weak__row">
+                <p class="weak__name">极值</p>
+                <span class="weak__wrong">错 8 次</span>
+                <div class="weak__meter">
+                  <span class="weak__track"><i style="width: 67%"></i></span>
+                  <span class="weak__pct">67%</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="c-tasks">
+            <header class="panel__head">
+              <div>
+                <p class="panel__kicker">Tasks · AI 生成</p>
+                <h2 class="panel__title" id="c-tasks">需要关注的任务</h2>
+              </div>
+              <div class="panel__head-actions">
+                <a class="link" href="#">任务中心</a>
+              </div>
+            </header>
+            <div class="tasks">
+              <div class="task">
+                <span class="task__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </span>
+                <div>
+                  <p class="task__title">正在为「求偏导」生成相似题</p>
+                  <p class="task__meta">第 2 段 · 12-01 10:24</p>
+                </div>
+                <span class="task__state">生成中</span>
+              </div>
+              <div class="task task--bad">
+                <span class="task__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 8v5M12 16.5v.5" />
+                    <path d="M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                  </svg>
+                </span>
+                <div>
+                  <p class="task__title">「求期望」生成中断</p>
+                  <p class="task__meta"><code>LLM_TIMEOUT</code> · 12-01 09:58</p>
+                </div>
+                <span class="task__state">需处理</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="note">
+        <div><b>一条主线</b>最新的错题成为焦点卡，19px 题干 + 主按钮；其余 4 条退为一行一条的队列，扫读成本低。</div>
+        <div><b>清晰的权重</b>同一区域内只有一处主操作（打开这道题），薄弱点和任务只用文字状态，不再争夺按钮。</div>
+        <div><b>降级规则</b>窄屏焦点卡按钮换行到独立一行，队列隐藏学科前缀；系统开启减少动效时关闭过渡。</div>
+      </div>
+    </main>
+  </body>
+</html>

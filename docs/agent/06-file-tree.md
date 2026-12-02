@@ -48,7 +48,8 @@ BababoiLearningMachine/
 │   │   ├── c4e8a1d62f37_vision_cache_model_and_force.py         # BE-024：缓存键加 model + 强刷列
 │   │   ├── e9b1c7f3a2d5_user_ai_settings.py                     # BE-020：BYOK 设置表
 │   │   ├── b3c7d9e1f204_users_token_version.py                  # BE-028：会话版本号（历史行回填 0）
-│   │   └── 9a4c7d2e8b1f_admin_console_foundation.py              # ADM-002/009：role/禁用/审计/密码申请/告警确认
+│   │   ├── 9a4c7d2e8b1f_admin_console_foundation.py              # ADM-002/009：role/禁用/审计/密码申请/告警确认
+│   │   └── e2f6a1c9d4b7_question_subjects.py                     # 错题本书目目录（题目学科回填成目录行）
 │   ├── static/test-console.html   # 本地测试台：登录/录错题/分析/三段生成/练习/识图上传
 │   ├── scripts/
 │   │   ├── spike_llm.py                    # 真模型连通性与输出质量（不进 CI）
@@ -60,14 +61,15 @@ BababoiLearningMachine/
 │   │   ├── main.py                # 装配路由 + 启动恢复（reset_stale_running）+ 拉起 worker
 │   │   ├── core/                  # config / security / errors / observability / rate_limit
 │   │   ├── db/                    # base / session
-│   │   ├── models/                # user / question / generation / records / draft / cache / vision / admin
-│   │   ├── schemas/               # auth / question / image / practice / drafts / stats / settings / vision / admin
-│   │   ├── api/v1/                # health / auth / deps / questions / tasks / practice / images / drafts / stats / settings / admin/
-│   │   │                          # admin/：auth（登录公开）/ read（只读列表）/ write（审批等写操作）
+│   │   ├── models/                # user / question / subject / generation / records / draft / cache / vision / admin
+│   │   ├── schemas/               # auth / question / subject / image / practice / drafts / stats / settings / vision / admin
+│   │   ├── api/v1/                # health / auth / deps / questions / subjects / tasks / practice / images / drafts / stats / settings / admin/
+│   │   │                          # admin/：auth（登录公开）/ read（内容/任务/日志只读）/ write（审批/内容治理）
 │   │   ├── services/              # auth_service / question_service / task_service / task_worker
 │   │   │                          # / vision_job_service / vision_worker
 │   │   │                          # / practice_service + image_service / extraction_service / ai_log
 │   │   │                          # / draft_service / stats_service / audit_service / admin_auth_service
+│   │   │                          # / subject_service（书目目录：新增/计数/删书归待分类）
 │   │   │                          # / admin_serializers / admin_stats_service / admin_actions
 │   │   │                          # / password_reset_service（BE-030 申请/审批/临时密码）
 │   │   ├── ai/                    # client / prompts / parser / pipeline / validator / errors
@@ -158,21 +160,21 @@ BababoiLearningMachine/
 │   ├── src/
 │   │   ├── main.ts
 │   │   ├── App.vue
-│   │   ├── api/                   # HTTP 客户端、端点、类型
+│   │   ├── api/                   # HTTP 客户端、端点、类型（含 questions/subjects 书目目录）
 │   │   ├── assets/                # 图片/字体等静态资源
 │   │   ├── components/
 │   │   │   ├── layout/            # AppShell/AppTopBar/BrandMark/navigation（Calm 顶部 appbar，无 sidebar）
-│   │   │   ├── question/          # QuestionCard/TagList
+│   │   │   ├── question/          # QuestionCard/TagList/QuestionBookShelf（3D 书架入口 + 书目管理：新增学科/删除到待分类）/QuestionBookDetail（3D 书本详情）/QuestionEntryRow（错题行，首页与错题本共用）/QuestionSourceImage（图片题原图+大图）/image/ImageIntakeStage（图片录入三阶段过场）/IntakeChoiceStage（录入方式光球选择）/MathInserter（符号插入器）/MathEditor（渲染态↔源码态混合输入）
 │   │   │   ├── ai/                # AIGenerationPanel/StreamStatus
 │   │   │   ├── upload/            # ImageInput/图片预览/拍照相册入口
-│   │   │   └── common/            # EmptyState/ErrorState/Loading
-│   │   ├── composables/           # useAuth/useSSE/useImagePicker/usePagination
+│   │   │   └── common/            # EmptyState/ErrorState/Loading/CursorOrb
+│   │   ├── composables/           # useAuth/useSSE/useImagePicker/usePagination/useCursorOrb
 │   │   ├── router/
 │   │   ├── stores/
 │   │   ├── styles/                # tokens/arco/global
 │   │   ├── types/
-│   │   ├── utils/                 # markdown/sanitize/format/error
-│   │   └── views/                 # 页面
+│   │   ├── utils/                 # markdown/sanitize/format/error/notebook（3D 本子）/questionBooks（学科书架聚合）/questionStats（近 7 天柱形与薄弱学科）
+│   │   └── views/                 # 页面（错题本页管理书目；详情页所属错题本切换）
 │   ├── tests/                     # Vitest 单测
 │   └── e2e/                       # Playwright
 ├── admin/                         # 内部运维台（独立 Vue 3 + Vite + TS + Arco；ADR-005/009）
@@ -243,14 +245,14 @@ BababoiLearningMachine/
 | `admin/` | 内部运维台（独立 Vue app，进入 11.29 演示）：总览/用户/内容/任务/AI 日志/审计/密码申请 | 学生端功能、教师端、密钥、完整 RBAC |
 | `frontend/src/api/` | Axios 实例、端点函数、请求/响应类型 | 业务组件、页面状态 |
 | `frontend/src/components/` | 可复用展示/交互组件 | 页面级数据请求（放 views/composables） |
-| `frontend/src/components/common/` | 共享 UI（PageHeader/Empty/Error/Loading/Markdown/Tag） | 业务组件、API 调用 |
+| `frontend/src/components/common/` | 共享 UI（PageHeader/Empty/Error/Loading/Markdown/Tag/CursorOrb 光标光球） | 业务组件、API 调用 |
 | `frontend/src/components/home/` | 首页工作台、7 天曲线、3D 小纸（Three.js） | 页面级数据请求（放 views/composables） |
-| `frontend/design-lab/` | 首页/按钮/题型/分块设计稿（静态，不参与构建） | 生产代码、后端接口 |
+| `frontend/design-lab/` | 首页/按钮/题型/分块/光标球设计稿（静态，不参与构建；索引见 `README.md`，光标球规则见 `cursor-orb.md`） | 生产代码、后端接口 |
 | `frontend/src/components/upload/` | 图片上传、预览、手机拍照/相册入口 | 业务 API 编排（放 views/composables） |
 | `frontend/src/components/settings/` | 设置页独立表单卡（账号安全/修改密码） | 页面级数据请求（放 views/composables） |
 | `frontend/src/views/` | 路由页面，负责编排数据与组件 | 大段可复用 UI（拆到 components） |
 | `frontend/src/stores/` | 跨页面状态（auth、ui） | 只在一个组件用的局部状态 |
-| `frontend/src/composables/` | 可复用逻辑（SSE、分页、异步状态） | 纯展示 |
+| `frontend/src/composables/` | 可复用逻辑（SSE、分页、异步状态、光标光球渲染） | 纯展示 |
 | `frontend/src/utils/` | 纯函数（markdown、sanitize、format、password 校验） | 有副作用的业务逻辑 |
 | `backend/app/api/v1/` | 路由、参数校验、鉴权、调用 service | SQL、业务规则 |
 | `backend/app/services/` | 业务规则、事务、AI 编排 | HTTP 细节 |

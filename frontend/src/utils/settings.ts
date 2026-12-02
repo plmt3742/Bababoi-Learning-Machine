@@ -36,7 +36,10 @@ function isHttpsUrl(value: string): boolean {
   }
 }
 
-export function validateAiSettingsInput(input: AiSettingsFormInput): AiSettingsFieldErrors {
+export function validateAiSettingsInput(
+  input: AiSettingsFormInput,
+  options: { apiKeyConfigured?: boolean } = {},
+): AiSettingsFieldErrors {
   const errors = emptyAiSettingsErrors()
 
   if (!isAiProvider(input.provider)) errors.provider = '请选择 API 提供方'
@@ -49,8 +52,10 @@ export function validateAiSettingsInput(input: AiSettingsFormInput): AiSettingsF
   }
 
   const apiKey = input.api_key.trim()
-  if (!apiKey) errors.api_key = '请填写 API Key'
-  else if (apiKey.length < MIN_API_KEY_LENGTH) {
+  if (!apiKey) {
+    // 已配置且没有换 provider 时留空表示保留原 Key；只有换 provider 才必须重填。
+    if (!options.apiKeyConfigured) errors.api_key = '请填写 API Key'
+  } else if (apiKey.length < MIN_API_KEY_LENGTH) {
     errors.api_key = `API Key 至少 ${MIN_API_KEY_LENGTH} 个字符`
   }
 

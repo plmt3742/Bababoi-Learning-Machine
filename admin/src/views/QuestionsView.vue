@@ -28,7 +28,11 @@ const moderationBusy = ref(false)
 
 let filterTimer: number | undefined
 
-const subjects = ['高等数学', '线性代数', '概率论与数理统计', '大学物理']
+const subjects = computed(() =>
+  Array.from(new Set(data.questions.map((question) => question.subject).filter(Boolean))).sort(
+    (left, right) => left.localeCompare(right, 'zh-Hans-CN'),
+  ),
+)
 
 const filteredQuestions = computed(() => {
   const query = keyword.value.trim().toLowerCase()
@@ -158,7 +162,7 @@ async function confirmModeration(): Promise<void> {
     <AdminPageHeader
       eyebrow="运营 · 内容"
       title="内容管理"
-      description="定位错题与生成题内容问题；支持隐藏、软删除与 bad output 标记，不做富文本编辑。"
+      description="定位错题与生成题内容问题；支持隐藏与 bad output 标记，不做富文本编辑或物理删除。"
     />
 
     <section class="adm-panel">
@@ -197,15 +201,14 @@ async function confirmModeration(): Promise<void> {
             <tr v-for="question in filteredQuestions" :key="question.id">
               <td>
                 <div class="adm-table__excerpt">{{ question.excerpt }}</div>
-                <div class="adm-table__sub">
-                  <span class="adm-mono">Q-{{ question.id }}</span>
-                  <span v-if="question.flagReason"> · {{ question.flagReason }}</span>
+                <div v-if="question.flagReason" class="adm-table__sub">
+                  {{ question.flagReason }}
                 </div>
               </td>
               <td>{{ question.username }}</td>
               <td>
                 <div>{{ question.subject }}</div>
-                <div class="adm-table__sub">{{ question.type }}<span v-if="question.chapter"> · {{ question.chapter }}</span></div>
+                <div class="adm-table__sub">{{ question.type }}</div>
               </td>
               <td>
                 <div style="display: flex; flex-wrap: wrap; gap: 4px">
@@ -237,7 +240,6 @@ async function confirmModeration(): Promise<void> {
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
           <StatusTag :tone="detail.status === 'active' ? 'success' : 'neutral'" :label="detail.status === 'active' ? '展示中' : '已隐藏'" />
           <StatusTag v-if="detail.flagged" tone="warning" label="已标记 bad output" :dot="false" />
-          <span class="adm-muted adm-mono">Q-{{ detail.id }}</span>
         </div>
 
         <div class="adm-detail-copy" style="margin-top: 14px; color: var(--adm-ink); font-size: 13px">

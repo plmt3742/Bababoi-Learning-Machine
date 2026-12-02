@@ -151,9 +151,7 @@ async function loadWorksheet(): Promise<void> {
       q: filters.q || undefined,
       subject: filters.subject || undefined,
       tag: filters.tag || undefined,
-      mastery_status: isMasteryStatus(filters.mastery_status)
-        ? filters.mastery_status
-        : undefined,
+      mastery_status: isMasteryStatus(filters.mastery_status) ? filters.mastery_status : undefined,
       sort: 'created_at_desc',
     })
 
@@ -365,31 +363,17 @@ onMounted(() => {
         </p>
 
         <ol v-else class="question-list">
-          <li
-            v-for="(entry, index) in entries"
-            :key="entry.item.id"
-            class="question-block"
-          >
+          <li v-for="(entry, index) in entries" :key="entry.item.id" class="question-block">
             <header class="question-block__head">
               <span class="question-block__no" aria-hidden="true">{{ index + 1 }}</span>
               <span class="tag">{{ questionTypeLabel(entry.item.question_type) }}</span>
               <span class="tag tag--point">{{ entry.item.subject }}</span>
-              <span v-if="entry.item.chapter" class="tag tag--point">
-                {{ entry.item.chapter }}
-              </span>
-              <span
-                v-for="tag in entry.item.tags"
-                :key="tag.id"
-                class="tag"
-              >{{ tag.name }}</span>
+              <span v-for="tag in entry.item.tags" :key="tag.id" class="tag">{{ tag.name }}</span>
             </header>
 
             <template v-if="includeOriginal">
               <div class="question-block__stem">
-                <MarkdownRenderer
-                  v-if="entry.detail"
-                  :content="entry.detail.content_md"
-                />
+                <MarkdownRenderer v-if="entry.detail" :content="entry.detail.content_md" />
                 <p v-else class="question-block__fallback">{{ entry.item.excerpt }}</p>
               </div>
 
@@ -429,9 +413,7 @@ onMounted(() => {
                     <span class="inline-label">解析</span>
                     <MarkdownRenderer :content="block.explanation" />
                   </div>
-                  <p v-if="!hasAnswerContent(block)" class="answer-card__empty">
-                    暂无答案与解析。
-                  </p>
+                  <p v-if="!hasAnswerContent(block)" class="answer-card__empty">暂无答案与解析。</p>
                 </div>
               </template>
             </template>
@@ -443,9 +425,7 @@ onMounted(() => {
                 class="generated-block"
               >
                 <header class="generated-block__head">
-                  <span class="generated-block__label">
-                    相似题 {{ generatedIndex + 1 }}
-                  </span>
+                  <span class="generated-block__label"> 相似题 {{ generatedIndex + 1 }} </span>
                   <span class="tag">{{ questionTypeLabel(generated.question_type) }}</span>
                 </header>
 
@@ -514,19 +494,11 @@ onMounted(() => {
       <section v-if="answersAtEnd" class="answer-key" aria-labelledby="answer-key-title">
         <h2 id="answer-key-title">参考答案与解析</h2>
 
-        <div
-          v-for="entry in answerIndex"
-          :key="entry.number"
-          class="answer-key__item"
-        >
+        <div v-for="entry in answerIndex" :key="entry.number" class="answer-key__item">
           <h3>第 {{ entry.number }} 题</h3>
 
           <template v-if="entry.blocks.length">
-            <div
-              v-for="block in entry.blocks"
-              :key="block.key"
-              class="answer-card"
-            >
+            <div v-for="block in entry.blocks" :key="block.key" class="answer-card">
               <header class="answer-card__head">
                 <span class="answer-card__label">{{ block.label }}</span>
               </header>
@@ -547,15 +519,11 @@ onMounted(() => {
                 <span class="inline-label">解析</span>
                 <MarkdownRenderer :content="block.explanation" />
               </div>
-              <p v-if="!hasAnswerContent(block)" class="answer-card__empty">
-                暂无答案与解析。
-              </p>
+              <p v-if="!hasAnswerContent(block)" class="answer-card__empty">暂无答案与解析。</p>
             </div>
           </template>
 
-          <p v-else class="answer-card__empty">
-            这道题暂无答案与解析。
-          </p>
+          <p v-else class="answer-card__empty">这道题暂无答案与解析。</p>
         </div>
       </section>
     </template>

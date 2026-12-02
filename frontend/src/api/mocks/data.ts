@@ -82,7 +82,6 @@ export function createMockState(): MockState {
     {
       id: 101,
       subject: '高等数学',
-      chapter: '导数与极值',
       source_type: 'text',
       content_md: '求函数 $f(x)=x^3-3x+1$ 的极值。',
       answer_md: '极大值 $f(-1)=3$，极小值 $f(1)=-1$。',
@@ -101,7 +100,6 @@ export function createMockState(): MockState {
     {
       id: 102,
       subject: '线性代数',
-      chapter: '特征值与特征向量',
       source_type: 'text',
       content_md: String.raw`设 $A=\begin{pmatrix}1&2\\2&1\end{pmatrix}$，求 $A$ 的特征值与特征向量。`,
       answer_md: '特征值为 $3$ 与 $-1$。',
@@ -120,7 +118,6 @@ export function createMockState(): MockState {
     {
       id: 103,
       subject: '概率论与数理统计',
-      chapter: '条件概率',
       source_type: 'text',
       content_md: String.raw`设 $P(A)=0.6$，$P(B\mid A)=0.5$，则 $P(AB)=$（ ）。`,
       answer_md: 'A',
@@ -144,7 +141,6 @@ export function createMockState(): MockState {
     {
       id: 104,
       subject: '大学物理',
-      chapter: '刚体定轴转动',
       source_type: 'image',
       content_md: String.raw`一飞轮以角速度 $\omega_0=10\ \mathrm{rad/s}$ 转动，经 $t=5\ \mathrm{s}$ 匀减速停止，则角加速度大小为 ___ $\mathrm{rad/s^2}$。`,
       answer_md: '$2$',

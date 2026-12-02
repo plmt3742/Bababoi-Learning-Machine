@@ -1,0 +1,1713 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>录入错题 · 页面设计稿 · Bababoi Learning Machine</title>
+    <style>
+      :root {
+        --bg: #f3f4f6;
+        --surface: #ffffff;
+        --subtle: #fbfbfc;
+        --page-deep: #e9ebef;
+        --page-rule: #dfe2e7;
+        --ink-1: #1b1f24;
+        --ink-2: #414a57;
+        --ink-3: #5f6775;
+        --border: #e4e6ea;
+        --border-strong: #cfd3da;
+        --primary: #165dff;
+        --primary-hover: #0e42d2;
+        --primary-soft: #edf3ff;
+        --primary-softer: #f6f9ff;
+        --primary-border: #cfddff;
+        --success: #1b6e43;
+        --success-soft: #eef6f0;
+        --success-border: #cfe5d7;
+        --warning: #8a5a00;
+        --warning-soft: #fbf5e6;
+        --warning-border: #ead9b4;
+        --danger: #b42318;
+        --danger-soft: #fcf2f1;
+        --danger-border: #efd1cd;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+        --radius-frame: 10px;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+          "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --font-math: "Cambria Math", Cambria, "Times New Roman", "Songti SC", "STSong", serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 40px 24px 72px;
+        background: var(--bg);
+        color: var(--ink-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 22px;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .lab {
+        width: min(1140px, 100%);
+        margin: 0 auto;
+      }
+
+      .kicker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 10px;
+        color: var(--ink-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .kicker::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        flex: none;
+        background: var(--primary);
+      }
+
+      .lab__title {
+        margin: 0 0 12px;
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+
+      .lab__lede {
+        max-width: 76ch;
+        margin: 0;
+        color: var(--ink-2);
+        font-size: 15px;
+        line-height: 26px;
+      }
+
+      .taste {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin: 26px 0 34px;
+      }
+
+      .taste__item {
+        padding-top: 12px;
+        border-top: 2px solid var(--ink-1);
+      }
+
+      .taste__num {
+        color: var(--primary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+      }
+
+      .taste__name {
+        margin: 6px 0 4px;
+        font-size: 14px;
+        font-weight: 650;
+      }
+
+      .taste__text {
+        margin: 0;
+        color: var(--ink-2);
+        font-size: 12px;
+        line-height: 19px;
+      }
+
+      /* ------------------------------------------------------------ app frame */
+
+      .app {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-frame);
+        background: var(--surface);
+        box-shadow:
+          0 1px 2px rgba(20, 28, 45, 0.05),
+          0 14px 40px rgba(20, 28, 45, 0.05);
+        overflow: clip;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        height: 56px;
+        padding: 0 24px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .brand__dots {
+        display: grid;
+        grid-template-columns: repeat(3, 4px);
+        grid-template-rows: repeat(3, 4px);
+        gap: 3px;
+        flex: none;
+      }
+
+      .brand__dots i {
+        width: 4px;
+        height: 4px;
+        border-radius: 0.6px;
+        background: var(--border-strong);
+      }
+
+      .brand__dots i:nth-child(1),
+      .brand__dots i:nth-child(5),
+      .brand__dots i:nth-child(9) {
+        background: var(--primary);
+      }
+
+      .brand b {
+        font-size: 15px;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+
+      .brand span {
+        color: var(--ink-3);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      .nav {
+        display: flex;
+        gap: 2px;
+        margin-left: 12px;
+      }
+
+      .nav a {
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: var(--radius-md);
+        color: var(--ink-2);
+        font-size: 14px;
+        text-decoration: none;
+      }
+
+      .nav a:hover {
+        background: var(--bg);
+        color: var(--ink-1);
+      }
+
+      .nav a.is-active {
+        background: var(--primary-soft);
+        color: var(--primary-hover);
+        font-weight: 600;
+      }
+
+      .topbar__user {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+        color: var(--ink-2);
+        font-size: 14px;
+      }
+
+      .avatar {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--primary-soft);
+        color: var(--primary-hover);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      /* ------------------------------------------------------- hero + sheet */
+
+      .stage-wrap {
+        position: relative;
+      }
+
+      .hero {
+        position: relative;
+        height: 300px;
+      }
+
+      .hero__mascot {
+        position: absolute;
+        left: 50%;
+        bottom: -40px;
+        width: 300px;
+        height: 300px;
+        transform: translateX(-50%);
+        -webkit-mask-image: linear-gradient(
+          to bottom,
+          #000 0%,
+          #000 calc(100% - 30px),
+          transparent 100%
+        );
+        mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 30px), transparent 100%);
+      }
+
+      .hero__mascot canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: default;
+      }
+
+      .hero__side {
+        position: absolute;
+        /* -182px = 34px - (300px 舞台 - 114px 纸面叠压 + 30px 纸面内边距)：
+           顶边落在舞台上方 34px 处，底边落在纸面头部下沿上方 24px 处，
+           与错题本页 hero 两侧指标框同高。 */
+        top: -182px;
+        bottom: 24px;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        width: 240px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border-strong);
+        pointer-events: none;
+      }
+
+      .hero__side--left {
+        left: 0;
+        align-items: flex-start;
+        text-align: left;
+      }
+
+      .hero__side--right {
+        right: 0;
+        align-items: flex-end;
+        text-align: right;
+      }
+
+      .hero__side-label {
+        margin: 0;
+        color: var(--primary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 16px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .hero__side-value {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin: 0;
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+
+      .hero__side-value span {
+        color: var(--ink-3);
+        font-size: 12px;
+        font-weight: 400;
+      }
+
+      .hero__side-note {
+        margin: 5px 0 0;
+        color: var(--ink-2);
+        font-size: 13px;
+        line-height: 20px;
+      }
+
+      .hero__stamp {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--ink-2);
+      }
+
+      .hero__side-rule {
+        height: 1px;
+        margin: 12px 0 10px;
+        background: var(--border);
+      }
+
+      .is-pending-badge {
+        padding: 0 8px;
+        border: 1px solid var(--warning-border);
+        border-radius: 999px;
+        background: var(--warning-soft);
+        color: var(--warning);
+        font-size: 12px;
+        line-height: 20px;
+      }
+
+      .hero__steps {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .hero__steps li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        color: var(--ink-2);
+        font-size: 13px;
+        line-height: 19px;
+      }
+
+      .hero__steps li span {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin-top: 0.5px;
+        border: 1px solid var(--border-strong);
+        border-radius: 50%;
+        background: var(--surface);
+        color: var(--ink-3);
+        font-family: var(--font-mono);
+        font-size: 10px;
+      }
+
+      /* ------------------------------------------------------- hero metrics */
+
+      .side-label {
+        margin: 0;
+        color: var(--primary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 16px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+      }
+
+      .side-value {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin: 4px 0 0;
+        color: var(--ink-1);
+        font-size: 12px;
+        line-height: 1.2;
+      }
+
+      .side-value b {
+        font-family: var(--font-mono);
+        font-size: 28px;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+      }
+
+      .hero__side--right .side-value b {
+        font-family: var(--font-sans);
+        font-size: 18px;
+        letter-spacing: 0;
+      }
+
+      .side-value span {
+        color: var(--ink-3);
+        font-size: 12px;
+      }
+
+      .spark {
+        display: flex;
+        align-items: flex-end;
+        gap: 7px;
+        width: 100%;
+        height: 52px;
+        margin-top: 10px;
+      }
+
+      .spark span {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        height: 100%;
+      }
+
+      .spark i {
+        display: block;
+        width: 100%;
+        max-width: 18px;
+        border-radius: 2px 2px 0 0;
+        background: var(--primary);
+      }
+
+      .spark i.is-zero {
+        background: var(--border);
+      }
+
+      .spark small {
+        color: var(--ink-3);
+        font-family: var(--font-mono);
+        font-size: 9px;
+        line-height: 12px;
+      }
+
+      .side-note {
+        margin: 8px 0 0;
+        color: var(--ink-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .side-rule {
+        width: 100%;
+        height: 1px;
+        margin-top: auto;
+        background: var(--border);
+      }
+
+      .side-caption {
+        margin: 8px 0 0;
+        color: var(--ink-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .side-rate {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        margin: 2px 0 0;
+        color: var(--ink-1);
+        font-family: var(--font-mono);
+        font-size: 24px;
+        font-weight: 650;
+        line-height: 1.1;
+      }
+
+      .side-rate small {
+        color: var(--ink-3);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 400;
+      }
+
+      .side-bar {
+        display: flex;
+        width: 100%;
+        height: 4px;
+        margin-top: 8px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: var(--page-deep);
+      }
+
+      .side-bar i {
+        display: block;
+        height: 100%;
+      }
+
+      .side-bar .mastered {
+        background: #1f9d63;
+      }
+
+      .side-bar .reviewing {
+        background: #d99a1e;
+      }
+
+      .side-bar .unmastered {
+        background: #d64545;
+      }
+
+      .side-link {
+        margin: 6px 0 0;
+        color: var(--primary);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+      }
+
+      .side-link:hover {
+        color: var(--primary-hover);
+      }
+
+
+      /* --------------------------------------------------------------- sheet */
+
+      .sheet {
+        position: relative;
+        z-index: 1;
+        margin: -114px -1px 0;
+        padding: 30px 32px 36px;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .sheet::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 100%;
+        height: 52px;
+        background: linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0) 0%,
+          rgba(255, 255, 255, 0.72) 58%,
+          #ffffff 100%
+        );
+        pointer-events: none;
+      }
+
+      .sheet__head {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+
+      .sheet__kicker {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0 0 4px;
+        color: var(--ink-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .sheet__head h1 {
+        margin: 0;
+        font-size: 30px;
+        line-height: 40px;
+        font-weight: 650;
+        letter-spacing: -0.012em;
+      }
+
+      .sheet__summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: center;
+        gap: 4px 10px;
+        margin: 6px 0 0;
+        color: var(--ink-3);
+        font-size: 13px;
+        line-height: 20px;
+      }
+
+      .sheet__summary b {
+        color: var(--ink-1);
+        font-size: 14px;
+        font-weight: 650;
+      }
+
+      .sheet__summary .num {
+        font-family: var(--font-mono);
+      }
+
+      .sheet__summary-sep {
+        width: 1px;
+        height: 12px;
+        background: var(--border-strong);
+        transform: translateY(1px);
+      }
+
+      .sheet__subline {
+        max-width: 52em;
+        margin: 6px 0 0;
+        color: var(--ink-2);
+        font-size: 14px;
+        line-height: 22px;
+        text-wrap: pretty;
+      }
+
+      .sheet__actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      /* --------------------------------------------------------------- buttons */
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 38px;
+        padding: 0 15px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-md);
+        background: transparent;
+        color: var(--ink-2);
+        font: inherit;
+        font-size: 14px;
+        line-height: 1;
+        font-weight: 500;
+        cursor: pointer;
+        transition:
+          background-color 0.15s ease,
+          border-color 0.15s ease,
+          color 0.15s ease;
+      }
+
+      .btn svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+
+      .btn--primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #fff;
+        font-weight: 600;
+      }
+
+      .btn--primary:hover {
+        background: var(--primary-hover);
+        border-color: var(--primary-hover);
+      }
+
+      .btn--outline {
+        background: var(--surface);
+        border-color: var(--border-strong);
+      }
+
+      .btn--outline:hover {
+        border-color: var(--ink-3);
+        color: var(--ink-1);
+      }
+
+      .btn--quiet {
+        border-color: transparent;
+        color: var(--ink-3);
+        padding: 0 8px;
+        min-height: 28px;
+        font-size: 13px;
+      }
+
+      .btn[disabled] {
+        cursor: default;
+        opacity: 0.55;
+      }
+
+      /* ---------------------------------------------------------------- step */
+
+      .step {
+        margin-top: 42px;
+        padding: 26px 0 4px;
+        border-top: 1px solid var(--border);
+      }
+
+      .step__head {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+      }
+
+      .step__num {
+        flex: none;
+        color: var(--primary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.1em;
+      }
+
+      .step h2 {
+        margin: 0;
+        font-size: 22px;
+        line-height: 30px;
+        font-weight: 650;
+        letter-spacing: -0.012em;
+      }
+
+      .step__lede {
+        max-width: 48em;
+        margin: 6px 0 0;
+        color: var(--ink-2);
+        font-size: 13px;
+        line-height: 21px;
+        text-wrap: pretty;
+      }
+
+      .choice-stage {
+        position: relative;
+        height: 360px;
+        margin-top: 10px;
+      }
+
+      .choice-stage__canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      .choice-row {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 112px;
+      }
+
+      .choice {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        width: 246px;
+        height: 246px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: center;
+        cursor: pointer;
+        transition: color 0.2s ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .choice:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 10px;
+      }
+
+      .choice__label {
+        font-size: 21px;
+        line-height: 30px;
+        font-weight: 650;
+        letter-spacing: -0.012em;
+        transition: color 0.2s ease;
+      }
+
+      .choice__hint {
+        color: var(--ink-3);
+        font-size: 12px;
+        line-height: 19px;
+      }
+
+      .choice.is-hover .choice__label,
+      .choice.is-selected .choice__label {
+        color: var(--primary-hover);
+      }
+
+      .choice.is-hover .choice__hint {
+        color: var(--ink-2);
+      }
+
+      /* ----------------------------------------------------------- responsive */
+
+      @media (max-width: 1060px) {
+        .taste {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 880px) {
+        .hero__side {
+          display: none;
+        }
+      }
+
+      @media (max-width: 767px) {
+        body {
+          padding: 20px 12px 40px;
+        }
+
+        .sheet {
+          padding: 20px 16px 28px;
+          margin-top: -74px;
+        }
+
+        .nav {
+          display: none;
+        }
+
+        .hero {
+          height: 250px;
+        }
+
+        .hero__mascot {
+          width: 240px;
+          height: 240px;
+          bottom: -24px;
+        }
+
+        .sheet::before {
+          height: 40px;
+        }
+
+        .sheet__head h1 {
+          font-size: 24px;
+          line-height: 32px;
+        }
+
+        .choice-stage {
+          height: 280px;
+        }
+
+        .choice-row {
+          gap: 28px;
+        }
+
+        .choice {
+          width: 170px;
+          height: 170px;
+          gap: 6px;
+        }
+
+        .choice__label {
+          font-size: 17px;
+          line-height: 24px;
+        }
+
+        .choice__hint {
+          font-size: 11px;
+          line-height: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lab">
+      <p class="kicker">页面设计 / Question entry</p>
+      <h1 class="lab__title">录入错题 · 纸面式录入</h1>
+      <p class="lab__lede">
+        沿用错题本页的结构：上方 300px 的舞台只放小纸，白色纸面从下方盖住它的下沿，
+        标题、摘要、操作都落在纸面这一侧。纸面正文按步骤推进：第一步选择录入方式，两个圆形按钮与背景光球共用一种材质，靠近时融入、离开时弹开。
+      </p>
+
+      <section class="taste" aria-label="本页设计约定">
+        <div class="taste__item">
+          <span class="taste__num">01</span>
+          <p class="taste__name">小纸在上</p>
+          <p class="taste__text">300px 舞台，纸面压住模型下沿，标题与操作在纸面一侧。</p>
+        </div>
+        <div class="taste__item">
+          <span class="taste__num">02</span>
+          <p class="taste__name">编号 + 发丝线</p>
+          <p class="taste__text">题干 / 答案 / 题型用 01–03 编号和 1px 线分区，不嵌套卡片。</p>
+        </div>
+        <div class="taste__item">
+          <span class="taste__num">03</span>
+          <p class="taste__name">单一蓝</p>
+          <p class="taste__text">白纸、浅灰、1px 线；只有当前选项和主保存是蓝。</p>
+        </div>
+        <div class="taste__item">
+          <span class="taste__num">04</span>
+          <p class="taste__name">分步引导</p>
+          <p class="taste__text">正文按步骤推进，第一步用两个圆形选择录入方式。</p>
+        </div>
+      </section>
+
+      <div class="app">
+        <header class="topbar">
+          <div class="brand">
+            <span class="brand__dots" aria-hidden="true"
+              ><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ></span>
+            <b>Bababoi</b>
+            <span>错题学习机</span>
+          </div>
+          <nav class="nav">
+            <a href="#">首页</a>
+            <a href="#">错题本</a>
+            <a href="#" class="is-active">录入错题</a>
+            <a href="#">任务中心</a>
+          </nav>
+          <div class="topbar__user">
+            <span class="avatar">S</span>
+            student01
+          </div>
+        </header>
+
+        <div class="stage-wrap">
+          <section class="hero" aria-label="小纸">
+            <div class="hero__mascot">
+              <canvas id="mascot" aria-hidden="true"></canvas>
+            </div>
+
+          </section>
+
+          <div class="sheet">
+            <div class="sheet__head">
+              <p class="sheet__kicker"><span>录入概览</span><span aria-hidden="true">·</span><span>New Question</span></p>
+              <h1>录入错题</h1>
+              <p class="sheet__summary">
+                <span><b id="sum-subject">高等数学</b> 学科</span>
+                <i class="sheet__summary-sep" aria-hidden="true"></i>
+                <span><b id="sum-type" class="is-pending-badge">待分析</b></span>
+                <i class="sheet__summary-sep" aria-hidden="true"></i>
+                <span><b class="num" id="sum-chars">21</b> 字题干</span>
+                <i class="sheet__summary-sep" aria-hidden="true"></i>
+                <span><b class="num" id="sum-tags">2</b> 个标签</span>
+              </p>
+              <p class="sheet__subline">先记录题目原文和答案，保存后 AI 会在后台补全考点分析并生成相似题。</p>
+              <div class="sheet__actions">
+                <button class="btn btn--primary" type="button" id="save-top">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+                  保存并分析
+                </button>
+                <button class="btn btn--outline" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
+                  返回错题本
+                </button>
+              </div>
+
+              <aside class="hero__side hero__side--left" aria-label="近 7 天录入">
+                <p class="side-label">近 7 天</p>
+                <p class="side-value"><b>19</b><span>道新录入</span></p>
+                <div class="spark" aria-hidden="true">
+                  <span><i class="is-zero" style="height: 4px"></i><small>26</small></span>
+                  <span><i class="is-zero" style="height: 4px"></i><small>27</small></span>
+                  <span><i style="height: 30px"></i><small>28</small></span>
+                  <span><i style="height: 10px"></i><small>29</small></span>
+                  <span><i style="height: 4px"></i><small>30</small></span>
+                  <span><i style="height: 5px"></i><small>01</small></span>
+                  <span><i class="is-zero" style="height: 4px"></i><small>02</small></span>
+                </div>
+                <p class="side-note">最近录入 12-01 10:42</p>
+                <div class="side-rule" aria-hidden="true"></div>
+              </aside>
+
+              <aside class="hero__side hero__side--right" aria-label="薄弱学科">
+                <p class="side-label">薄弱学科</p>
+                <p class="side-value"><b>概率论</b></p>
+                <p class="side-rate">0%<small>掌握率</small></p>
+                <span class="side-bar" aria-hidden="true"><i class="reviewing" style="width: 50%"></i><i class="unmastered" style="width: 50%"></i></span>
+                <p class="side-note">4 道错题 · 待复习 4</p>
+                <div class="side-rule" aria-hidden="true"></div>
+                <p class="side-link">查看这本书 →</p>
+              </aside>
+            </div>
+
+            <section class="step" aria-labelledby="step1-title">
+              <div class="step__head">
+                <span class="step__num">01</span>
+                <div>
+                  <h2 id="step1-title">选择录入方式</h2>
+                  <p class="step__lede">把题目直接写下来，或者拍一张照片交给 AI 提取。两种方式之后都能回到这一步切换。</p>
+                </div>
+              </div>
+
+              <div class="choice-stage" id="choice-stage">
+                <canvas class="choice-stage__canvas" id="choice-canvas" aria-hidden="true"></canvas>
+                <div class="choice-row">
+                  <button class="choice" type="button" data-choice="text">
+                    <span class="choice__label">文本录入</span>
+                    <span class="choice__hint">粘贴或输入题干<br />公式用 $...$ 包裹</span>
+                  </button>
+                  <button class="choice" type="button" data-choice="image">
+                    <span class="choice__label">图片录入</span>
+                    <span class="choice__hint">拍照或上传<br />AI 识别后逐条确认</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <script type="module">
+      import * as THREE from '../mascot-3d/vendor/three.module.min.js'
+
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+
+      /* ------------------------------------------------------ intake circles */
+
+      const choiceStage = document.querySelector('#choice-stage')
+      const orbCanvas = document.querySelector('#choice-canvas')
+      const orbCtx = orbCanvas.getContext('2d')
+      const choiceEls = [...document.querySelectorAll('.choice')]
+
+      const TAU = Math.PI * 2
+      const ORB_R = 92
+      const BASE_ALPHA = 0.1
+      const HOVER_ADD = 0.1
+      const RGB = [40, 68, 146]
+      const WOBBLE = [0.03, 0.019, 0.011]
+      const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1)
+        return t * t * (3 - 2 * t)
+      }
+
+      const smin = (a, b, k) => {
+        const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1)
+        return b + (a - b) * h - k * h * (1 - h)
+      }
+
+      const discs = choiceEls.map((el, i) => ({
+        el,
+        i,
+        cx: 0,
+        cy: 0,
+        r: 123,
+        hover: 0,
+        scale: 1,
+        scaleV: 0,
+        phase: i * 2.1 + 0.6,
+      }))
+      const drops = []
+      const orb = { x: 0, y: 0, vx: 0, vy: 0, alpha: 0 }
+      const pointer = { x: 0, y: 0, inside: false }
+      const stageBox = { left: 0, top: 0, width: 1, height: 1 }
+      let hoverIndex = -1
+      let selectedIndex = -1
+      let lastHover = -1
+      let clock = 0
+      let dropClock = 0
+      let lastFrame = 0
+      let visible = true
+
+      new IntersectionObserver(
+        (entries) => {
+          visible = entries.some((entry) => entry.isIntersecting)
+        },
+        { rootMargin: '120px' },
+      ).observe(choiceStage)
+
+      choiceEls.forEach((el, index) => {
+        el.setAttribute('aria-pressed', 'false')
+        el.addEventListener('click', () => {
+          selectedIndex = selectedIndex === index ? -1 : index
+          choiceEls.forEach((other, i) => {
+            other.classList.toggle('is-selected', i === selectedIndex)
+            other.setAttribute('aria-pressed', String(i === selectedIndex))
+          })
+        })
+      })
+
+      const gainOf = (d) => 1 - 0.55 * d.hover
+
+      const prepPhase = (d) => {
+        d.p1c = Math.cos(clock * 0.7 + d.phase)
+        d.p1s = Math.sin(clock * 0.7 + d.phase)
+        d.p2c = Math.cos(-clock * 0.45 + d.phase * 2.1)
+        d.p2s = Math.sin(-clock * 0.45 + d.phase * 2.1)
+        d.p3c = Math.cos(clock * 0.3 + d.phase * 3.3)
+        d.p3s = Math.sin(clock * 0.3 + d.phase * 3.3)
+      }
+
+      // 用方向余弦直接展开 sin(3θ)/sin(5θ)/sin(2θ)，省掉逐像素 atan2 和三角函数
+      const discRadiusN = (d, nx, ny) => {
+        const x2 = nx * nx
+        const y2 = ny * ny
+        const x3 = x2 * nx
+        const y3 = y2 * ny
+        const s2 = 2 * nx * ny
+        const c2 = x2 - y2
+        const s3 = 3 * ny - 4 * y3
+        const c3 = 4 * x3 - 3 * nx
+        const s5 = 16 * y3 * y2 - 20 * y3 + 5 * ny
+        const c5 = 16 * x3 * x2 - 20 * x3 + 5 * nx
+        const w =
+          WOBBLE[0] * (s3 * d.p1c + c3 * d.p1s) +
+          WOBBLE[1] * (s5 * d.p2c + c5 * d.p2s) +
+          WOBBLE[2] * (s2 * d.p3c + c2 * d.p3s)
+        return d.r * d.scale * (1 + gainOf(d) * w)
+      }
+
+      const discRadius = (d, ang) => discRadiusN(d, Math.cos(ang), Math.sin(ang))
+
+      function layout() {
+        const box = choiceStage.getBoundingClientRect()
+        if (!box.width || !box.height) return
+        orbCanvas.width = Math.round(box.width)
+        orbCanvas.height = Math.round(box.height)
+        orbCtx.setTransform(1, 0, 0, 1, 0, 0)
+        stageBox.left = box.left
+        stageBox.top = box.top
+        stageBox.width = box.width
+        stageBox.height = box.height
+        discs.forEach((d) => {
+          const r = d.el.getBoundingClientRect()
+          d.cx = r.left - box.left + r.width / 2
+          d.cy = r.top - box.top + r.height / 2
+          d.r = r.width / 2
+        })
+      }
+
+      window.addEventListener('pointermove', (event) => {
+        if (event.pointerType === 'touch') return
+        const box = choiceStage.getBoundingClientRect()
+        stageBox.left = box.left
+        stageBox.top = box.top
+        pointer.x = event.clientX - box.left
+        pointer.y = event.clientY - box.top
+        pointer.inside =
+          pointer.x >= 0 && pointer.y >= 0 && pointer.x <= stageBox.width && pointer.y <= stageBox.height
+        if (!orb.alpha && pointer.inside) {
+          orb.x = pointer.x
+          orb.y = pointer.y
+        }
+        hoverIndex = -1
+        discs.forEach((d, i) => {
+          if (Math.hypot(pointer.x - d.cx, pointer.y - d.cy) <= d.r * d.scale) hoverIndex = i
+        })
+      })
+
+      window.addEventListener('pointerout', (event) => {
+        if (event.relatedTarget) return
+        pointer.inside = false
+        hoverIndex = -1
+      })
+
+      // ---- 绘制：整场距离场 ----
+      // 所有球体都写进同一张距离场，用 smin 逐次并起来，所以任意数量的球都会
+      // 同时连成一片，也不会出现"补丁矩形"造成的缺口和遮罩边。
+
+      const RES = 0.45
+      const fieldCanvas = document.createElement('canvas')
+      const fieldCtx = fieldCanvas.getContext('2d')
+      let fieldW = 0
+      let fieldH = 0
+      let field = null
+      let fieldImg = null
+
+      const bodyRadius = (b) => (b.d ? b.r * 1.08 : b.r)
+
+      const collectBodies = () => {
+        const list = discs.map((d, i) => ({ key: `d${i}`, d, x: d.cx, y: d.cy, r: d.r * d.scale * 1.07 }))
+        drops.forEach((drop, index) => {
+          const d = discs[drop.owner]
+          const x = d.cx + Math.cos(drop.ang) * drop.dist
+          const y = d.cy + Math.sin(drop.ang) * drop.dist
+          const edgeK = Math.min(
+            clamp((x - 24) / 56, 0, 1),
+            clamp((stageBox.width - x - 24) / 56, 0, 1),
+            clamp((y - 24) / 56, 0, 1),
+            clamp((stageBox.height - y - 24) / 56, 0, 1),
+          )
+          list.push({
+            key: `p${index}`,
+            x,
+            y,
+            r: drop.r * (0.72 + 0.28 * drop.life) * clamp(drop.life / 0.1, 0, 1) * edgeK,
+          })
+        })
+        if (orb.alpha > 0.02) list.push({ key: 'orb', x: orb.x, y: orb.y, r: ORB_R })
+        return list
+      }
+
+      const distTo = (b, px, py) => {
+        const dx = px - b.x
+        const dy = py - b.y
+        const len = Math.sqrt(dx * dx + dy * dy) + 1e-6
+        if (b.d) return len - discRadiusN(b.d, dx / len, dy / len)
+        return len - b.r
+      }
+
+      function render() {
+        if (!visible) return
+        const w = stageBox.width
+        const h = stageBox.height
+        if (!w || !h) return
+        const fw = Math.max(1, Math.round(w * RES))
+        const fh = Math.max(1, Math.round(h * RES))
+        if (fw !== fieldW || fh !== fieldH) {
+          fieldW = fw
+          fieldH = fh
+          field = new Float32Array(fw * fh)
+          fieldCanvas.width = fw
+          fieldCanvas.height = fh
+          fieldImg = fieldCtx.createImageData(fw, fh)
+        }
+
+        field.fill(1e9)
+
+        discs.forEach(prepPhase)
+        const bodies = reducedQuery.matches ? discs.map((d, i) => ({ key: `d${i}`, d, x: d.cx, y: d.cy, r: d.r * d.scale * 1.07 })) : collectBodies()
+        const K = 26
+        const pad = K + 14
+        let ux0 = Infinity
+        let uy0 = Infinity
+        let ux1 = -Infinity
+        let uy1 = -Infinity
+
+        bodies.forEach((b) => {
+          const rr = bodyRadius(b) + pad
+          const bx0 = Math.max(0, Math.floor((b.x - rr) * RES))
+          const by0 = Math.max(0, Math.floor((b.y - rr) * RES))
+          const bx1 = Math.min(fw, Math.ceil((b.x + rr) * RES))
+          const by1 = Math.min(fh, Math.ceil((b.y + rr) * RES))
+          ux0 = Math.min(ux0, bx0)
+          uy0 = Math.min(uy0, by0)
+          ux1 = Math.max(ux1, bx1)
+          uy1 = Math.max(uy1, by1)
+          for (let j = by0; j < by1; j += 1) {
+            const py = (j + 0.5) / RES
+            for (let i = bx0; i < bx1; i += 1) {
+              const px = (i + 0.5) / RES
+              const idx = j * fw + i
+              field[idx] = smin(field[idx], distTo(b, px, py), K)
+            }
+          }
+        })
+
+        if (!Number.isFinite(ux0)) return
+
+        fieldImg.data.fill(0)
+        const data = fieldImg.data
+        const data32 = new Uint32Array(data.buffer)
+        const color = (255 << 24) | (RGB[2] << 16) | (RGB[1] << 8) | RGB[0]
+        const hover = discs.map((d) => HOVER_ADD * Math.max(d.hover, d.i === selectedIndex ? 1 : 0))
+
+        for (let j = uy0; j < uy1; j += 1) {
+          const py = (j + 0.5) / RES
+          for (let i = ux0; i < ux1; i += 1) {
+            const idx = j * fw + i
+            const dd = field[idx]
+            if (dd > 1.2) {
+              data32[idx] = 0
+              continue
+            }
+            const px = (i + 0.5) / RES
+            const cov = clamp(0.5 - dd, 0, 1)
+            let alpha = BASE_ALPHA * cov
+            for (let k = 0; k < discs.length; k += 1) {
+              if (hover[k] <= 0.002) continue
+              const d = discs[k]
+              const hx = px - d.cx
+              const hy = py - d.cy
+              const dist = Math.sqrt(hx * hx + hy * hy)
+              const reach = d.r * d.scale + 34
+              if (dist > reach) continue
+              alpha += hover[k] * clamp((reach - dist) / 34, 0, 1) * cov
+            }
+            const a8 = Math.min(255, Math.round(alpha * 255))
+            data32[idx] = a8 === 0 ? 0 : (a8 << 24) | (color & 0xffffff)
+          }
+        }
+
+        fieldCtx.putImageData(fieldImg, 0, 0)
+        orbCtx.clearRect(0, 0, w, h)
+        orbCtx.setTransform(1, 0, 0, 1, 0, 0)
+        orbCtx.imageSmoothingEnabled = true
+        orbCtx.drawImage(fieldCanvas, 0, 0, orbCanvas.width, orbCanvas.height)
+      }
+
+      function frame(now) {
+        requestAnimationFrame(frame)
+        if (!lastFrame) lastFrame = now
+        let dt = (now - lastFrame) / 1000
+        lastFrame = now
+        if (dt > 0.05) dt = 0.05
+        if (dt <= 0.0001) return
+        clock += dt
+
+        if (!visible) return
+
+        const reduced = reducedQuery.matches
+        const stageW = stageBox.width
+        const stageH = stageBox.height
+        if (!stageW || !stageH) return
+
+        discs.forEach((d) => {
+          const target = d.i === hoverIndex ? 1 : 0
+          d.hover += (target - d.hover) * (1 - Math.exp(-dt / 0.09))
+          const targetScale = 1 + 0.055 * Math.max(d.hover, d.i === selectedIndex ? 1 : 0)
+          if (reduced) {
+            d.scale = 1
+            d.scaleV = 0
+          } else {
+            d.scaleV += (150 * (targetScale - d.scale) - 8.5 * d.scaleV) * dt
+            d.scale += d.scaleV * dt
+          }
+          const on = d.i === hoverIndex
+          if (d.el.classList.contains('is-hover') !== on) d.el.classList.toggle('is-hover', on)
+        })
+
+        if (!reduced) {
+          // 指针靠近任何实体时把光球往它身上拉
+          let pull = null
+          const consider = (x, y, r) => {
+            const distPtr = Math.hypot(pointer.x - x, pointer.y - y)
+            const field = r + 150
+            if (distPtr > field) return
+            const wgt = 1 - smoothstep(r * 0.2, field, distPtr)
+            if (!pull || wgt > pull.w) pull = { x, y, w: wgt }
+          }
+          discs.forEach((d) => consider(d.cx, d.cy, d.r * d.scale))
+          drops.forEach((drop) => {
+            const d = discs[drop.owner]
+            consider(
+              d.cx + Math.cos(drop.ang) * drop.dist,
+              d.cy + Math.sin(drop.ang) * drop.dist,
+              drop.r * (0.72 + 0.28 * drop.life),
+            )
+          })
+
+          let tx = pointer.x
+          let ty = pointer.y
+          if (pull) {
+            tx += (pull.x - pointer.x) * pull.w * 0.28
+            ty += (pull.y - pointer.y) * pull.w * 0.28
+          }
+
+          orb.alpha += ((pointer.inside ? 1 : 0) - orb.alpha) * (1 - Math.exp(-dt / 0.12))
+          if (orb.alpha > 0.001) {
+            const k = 150
+            const c = 15
+            orb.vx += (k * (tx - orb.x) - c * orb.vx) * dt
+            orb.vy += (k * (ty - orb.y) - c * orb.vy) * dt
+            orb.x += orb.vx * dt
+            orb.y += orb.vy * dt
+            const pad = ORB_R + 2
+            if (orb.x < pad) {
+              orb.x = pad
+              orb.vx = Math.abs(orb.vx) * 0.35
+            } else if (orb.x > stageW - pad) {
+              orb.x = stageW - pad
+              orb.vx = -Math.abs(orb.vx) * 0.35
+            }
+            if (orb.y < pad) {
+              orb.y = pad
+              orb.vy = Math.abs(orb.vy) * 0.35
+            } else if (orb.y > stageH - pad) {
+              orb.y = stageH - pad
+              orb.vy = -Math.abs(orb.vy) * 0.35
+            }
+          }
+
+          if (lastHover >= 0 && hoverIndex === -1) {
+            const from = discs[lastHover]
+            const ddx = orb.x - from.cx
+            const ddy = orb.y - from.cy
+            const len = Math.hypot(ddx, ddy) || 1
+            orb.vx += (ddx / len) * 320
+            orb.vy += (ddy / len) * 320
+          }
+          lastHover = hoverIndex
+
+          dropClock += dt
+          if (dropClock > 1.05) {
+            dropClock = 0
+            discs.forEach((d) => {
+              if (d.i === hoverIndex || d.i === selectedIndex) return
+              if (drops.filter((item) => item.owner === d.i).length >= 2) return
+              drops.push({
+                owner: d.i,
+                ang: Math.random() * TAU,
+                dist: Math.random() * 8,
+                r: 20 + Math.random() * 14,
+                speed: 30 + Math.random() * 16,
+                life: 1,
+                decay: 1 / (7.5 + Math.random() * 2),
+              })
+            })
+          }
+          for (let i = drops.length - 1; i >= 0; i -= 1) {
+            const drop = drops[i]
+            drop.dist += drop.speed * dt
+            drop.life -= drop.decay * dt
+            const d = discs[drop.owner]
+            const x = d.cx + Math.cos(drop.ang) * drop.dist
+            const y = d.cy + Math.sin(drop.ang) * drop.dist
+            const outside =
+              x < 18 || y < 18 || x > stageBox.width - 18 || y > stageBox.height - 18
+            if (drop.life <= 0 || outside) drops.splice(i, 1)
+          }
+        }
+
+        render()
+      }
+
+      new ResizeObserver(() => layout()).observe(choiceStage)
+      window.addEventListener('resize', layout)
+      layout()
+      requestAnimationFrame(frame)
+
+      /* =============================================================== mascot */
+
+      const canvas = document.querySelector('#mascot')
+      const host = canvas.parentElement
+
+      const COLORS = {
+        paper: '#f7f8fa',
+        ink: '#1b1f24',
+        blue: '#165dff',
+        blush: '#e1eeff',
+        grey: '#cfd3da',
+        line: '#cfd7e0',
+      }
+
+      const CARD_W = 2.1
+      const CARD_H = 2.5
+      const CARD_D = 0.32
+      const FRONT_Z = CARD_D / 2 + 0.026
+      const EYE_Y = 0.51
+      const EYE_OFFSET_X = 0.35
+      const TW = 1024
+      const TH = 1219
+      const SX = TW / 210
+      const SY = TH / 250
+      const fx = (x) => (x - 95) * SX
+      const fy = (y) => (y - 80) * SY
+
+      function makeMascotTexture(renderer) {
+        const c = document.createElement('canvas')
+        c.width = TW
+        c.height = TH
+        const ctx = c.getContext('2d')
+
+        ctx.fillStyle = COLORS.paper
+        ctx.fillRect(0, 0, TW, TH)
+
+        ctx.beginPath()
+        ctx.moveTo(fx(251), fy(80))
+        ctx.lineTo(fx(305), fy(134))
+        ctx.lineTo(fx(251), fy(134))
+        ctx.closePath()
+        ctx.fillStyle = COLORS.blue
+        ctx.fill()
+
+        for (const y of [293, 307]) {
+          ctx.strokeStyle = COLORS.line
+          ctx.lineWidth = 2.4 * SX
+          ctx.lineCap = 'round'
+          ctx.beginPath()
+          ctx.moveTo(fx(130), fy(y))
+          ctx.lineTo(fx(270), fy(y))
+          ctx.stroke()
+        }
+
+        for (const [x, color] of [
+          [180, COLORS.grey],
+          [200, COLORS.grey],
+          [220, COLORS.blue],
+        ]) {
+          ctx.fillStyle = color
+          ctx.beginPath()
+          ctx.arc(fx(x), fy(250), 6 * SX, 0, Math.PI * 2)
+          ctx.fill()
+        }
+
+        for (const cx of [144, 256]) {
+          ctx.fillStyle = COLORS.blush
+          ctx.beginPath()
+          ctx.ellipse(fx(cx), fy(191), 21 * SX, 11 * SY, 0, 0, Math.PI * 2)
+          ctx.fill()
+        }
+
+        ctx.strokeStyle = COLORS.ink
+        ctx.lineWidth = 6.5 * SX
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.moveTo(fx(179), fy(196))
+        ctx.quadraticCurveTo(fx(200), fy(214), fx(221), fy(196))
+        ctx.stroke()
+
+        const texture = new THREE.CanvasTexture(c)
+        texture.colorSpace = THREE.SRGBColorSpace
+        texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+        return texture
+      }
+
+      function mascotShape() {
+        const s = new THREE.Shape()
+        s.moveTo(0.24, 0)
+        s.lineTo(1.86, 0)
+        s.quadraticCurveTo(2.1, 0, 2.1, 0.24)
+        s.lineTo(2.1, 1.96)
+        s.lineTo(1.56, 2.5)
+        s.lineTo(0.24, 2.5)
+        s.quadraticCurveTo(0, 2.5, 0, 2.26)
+        s.lineTo(0, 0.24)
+        s.quadraticCurveTo(0, 0, 0.24, 0)
+        s.closePath()
+        return s
+      }
+
+      function eyeGeometry() {
+        const width = 0.2
+        const height = 0.36
+        const radius = width / 2
+        const x = -width / 2
+        const y = -height / 2
+        const shape = new THREE.Shape()
+        shape.moveTo(x + radius, y)
+        shape.lineTo(x + width - radius, y)
+        shape.quadraticCurveTo(x + width, y, x + width, y + radius)
+        shape.lineTo(x + width, y + height - radius)
+        shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height)
+        shape.lineTo(x + radius, y + height)
+        shape.quadraticCurveTo(x, y + height, x, y + height - radius)
+        shape.lineTo(x, y + radius)
+        shape.quadraticCurveTo(x, y, x + radius, y)
+        shape.closePath()
+        return new THREE.ShapeGeometry(shape, 12)
+      }
+
+      const mRenderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      })
+      mRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+      mRenderer.outputColorSpace = THREE.SRGBColorSpace
+      mRenderer.setClearAlpha(0)
+
+      const mScene = new THREE.Scene()
+      const mCamera = new THREE.PerspectiveCamera(30, 1, 0.1, 100)
+      mCamera.position.set(2.6, 1.0, 7.35)
+      mCamera.lookAt(0, -0.02, 0)
+
+      const card = new THREE.Group()
+      card.position.y = 0.4
+      mScene.add(card)
+
+      const mShape = mascotShape()
+      const mBodyGeo = new THREE.ExtrudeGeometry(mShape, {
+        depth: CARD_D,
+        bevelEnabled: true,
+        bevelThickness: 0.018,
+        bevelSize: 0.018,
+        bevelSegments: 2,
+        curveSegments: 24,
+      })
+      mBodyGeo.translate(-CARD_W / 2, -CARD_H / 2, -CARD_D / 2)
+
+      const mBlueMat = new THREE.MeshBasicMaterial({ color: COLORS.blue })
+      const mInkMat = new THREE.MeshBasicMaterial({ color: COLORS.ink, side: THREE.BackSide })
+
+      card.add(new THREE.Mesh(mBodyGeo, [mBlueMat, mBlueMat]))
+
+      const mOutline = new THREE.Mesh(mBodyGeo.clone(), mInkMat)
+      mOutline.scale.setScalar(1.08)
+      card.add(mOutline)
+
+      const mFrontMat = new THREE.MeshBasicMaterial({
+        map: makeMascotTexture(mRenderer),
+        side: THREE.DoubleSide,
+      })
+      mFrontMat.toneMapped = false
+
+      const mFrontGeo = new THREE.ShapeGeometry(mShape, 24)
+      mFrontGeo.translate(-CARD_W / 2, -CARD_H / 2, 0)
+      const mPos = mFrontGeo.attributes.position
+      const mUv = mFrontGeo.attributes.uv
+      for (let i = 0; i < mUv.count; i += 1) {
+        mUv.setXY(i, (mPos.getX(i) + CARD_W / 2) / CARD_W, (mPos.getY(i) + CARD_H / 2) / CARD_H)
+      }
+      mUv.needsUpdate = true
+
+      const mFront = new THREE.Mesh(mFrontGeo, mFrontMat)
+      mFront.position.z = FRONT_Z
+      card.add(mFront)
+
+      const eyeGeo = eyeGeometry()
+      const eyeMat = new THREE.MeshBasicMaterial({ color: COLORS.ink })
+      const eyes = new THREE.Group()
+      eyes.position.set(0, EYE_Y, FRONT_Z + 0.002)
+      const leftEye = new THREE.Mesh(eyeGeo, eyeMat)
+      leftEye.position.x = -EYE_OFFSET_X
+      const rightEye = new THREE.Mesh(eyeGeo, eyeMat)
+      rightEye.position.x = EYE_OFFSET_X
+      eyes.add(leftEye, rightEye)
+      card.add(eyes)
+
+      let pointerX = 0
+      let pointerY = 0
+      let targetX = 0
+      let targetY = 0
+      let lastTurn = 0
+
+      const REST_AFTER = 7000
+
+      const face = (event) => {
+        const rect = host.getBoundingClientRect()
+        if (!rect.width || !rect.height) return
+        targetX = clamp((event.clientX - (rect.left + rect.width / 2)) / 300, -1, 1)
+        targetY = clamp((event.clientY - (rect.top + rect.height * 0.34)) / 320, -1, 1)
+        lastTurn = performance.now()
+      }
+
+      window.addEventListener('pointermove', (event) => {
+        if (event.pointerType === 'mouse' || event.pointerType === 'pen') face(event)
+      })
+
+      const mResize = () => {
+        const w = host.clientWidth
+        const h = host.clientHeight
+        if (!w || !h) return
+        mRenderer.setSize(w, h, false)
+        mCamera.aspect = w / h
+        mCamera.updateProjectionMatrix()
+        mRenderer.render(mScene, mCamera)
+      }
+      new ResizeObserver(mResize).observe(host)
+      mResize()
+
+      const mClock = new THREE.Clock()
+
+      function animateMascot() {
+        requestAnimationFrame(animateMascot)
+        const dt = Math.min(mClock.getDelta(), 0.05)
+        const t = performance.now()
+
+        if (!reduceMotion) {
+          if (t - lastTurn > REST_AFTER) {
+            targetX += (0 - targetX) * Math.min(1, dt * 4)
+            targetY += (0 - targetY) * Math.min(1, dt * 4)
+          }
+
+          pointerX += (targetX - pointerX) * Math.min(1, dt * 6)
+          pointerY += (targetY - pointerY) * Math.min(1, dt * 6)
+
+          card.rotation.y = Math.sin(t * 0.00055) * 0.1 + pointerX * 0.62
+          card.rotation.x = Math.sin(t * 0.00042) * 0.015 + pointerY * 0.2
+          card.rotation.z = -pointerX * 0.07
+          card.position.x = pointerX * 0.12
+          card.position.y = 0.4 + Math.sin(t * 0.0009) * 0.025
+        }
+
+        eyes.position.x = pointerX * 0.14
+        eyes.position.y = EYE_Y - pointerY * 0.09
+
+        mRenderer.render(mScene, mCamera)
+      }
+
+      animateMascot()
+    </script>
+  </body>
+</html>

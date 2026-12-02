@@ -5,7 +5,9 @@
 """
 from __future__ import annotations
 
-from sqlalchemy import JSON, Float, ForeignKey, Index, String, Text, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, BigIntPK, SoftDeleteMixin, TimestampMixin
@@ -21,7 +23,6 @@ class Question(Base, TimestampMixin, SoftDeleteMixin):
     )
 
     subject: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
-    chapter: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_type: Mapped[str] = mapped_column(
         String(16), nullable=False, default="text"
     )  # text | image
@@ -41,7 +42,12 @@ class Question(Base, TimestampMixin, SoftDeleteMixin):
     )  # unmastered | reviewing | mastered
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="confirmed"
-    )  # MVP 恒为 confirmed，删除靠 deleted_at
+    )  # confirmed | hidden
+
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    hidden_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    flagged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    flag_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     image_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     crop_box: Mapped[list | None] = mapped_column(JSON, nullable=True)

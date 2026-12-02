@@ -105,6 +105,53 @@ class PasswordRequest(CamelModel):
     used_at: str | None
 
 
+# --- 内容治理 ---------------------------------------------------------------
+
+
+class AdminGeneratedQuestion(CamelModel):
+    id: int
+    content_md: str
+    answer_md: str | None
+    explanation_md: str | None
+    question_type: str | None
+    difficulty: str | None
+    target_index: int | None
+    validation_status: str
+    validation_score: float | None = None
+    model: str | None
+    prompt_version: str | None
+
+
+class AdminQuestion(CamelModel):
+    id: int
+    excerpt: str
+    username: str
+    subject: str
+    type: str
+    status: str  # active | hidden
+    flagged: bool
+    flag_reason: str | None
+    created_at: str
+    generated: int
+    practice: int
+    analysis: str
+    has_image: bool
+
+
+class QuestionModerationRequest(BaseModel):
+    hidden: bool | None = None
+    flagged: bool | None = None
+    reason: str | None = None
+
+
+class QuestionModerationResult(BaseModel):
+    question: AdminQuestion
+    audit_id: int
+
+
+# --- 密码申请写操作 ---------------------------------------------------------
+
+
 class ApprovePasswordRequest(BaseModel):
     """审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。
 
@@ -225,44 +272,10 @@ class AuditLog(CamelModel):
     error_message: str | None
 
 
-# --- 内容（ADM-006 只读） ----------------------------------------------------
-
-
-class AdminQuestion(CamelModel):
-    id: int
-    excerpt: str
-    username: str
-    subject: str
-    chapter: str
-    type: str
-    status: str  # active | hidden
-    flagged: bool
-    flag_reason: str | None
-    created_at: str
-    generated: int
-    practice: int
-    analysis: str
-    has_image: bool
-
-
-class AdminGeneratedQuestion(CamelModel):
-    id: int
-    content_md: str
-    answer_md: str
-    explanation_md: str
-    question_type: str
-    difficulty: str
-    target_index: int
-    validation_status: str
-    validation_score: float | None
-    model: str
-    prompt_version: str
-
-
 class AdminQuestionDetail(AdminQuestion):
     content_md: str
-    answer_md: str
-    explanation_md: str
+    answer_md: str | None
+    explanation_md: str | None
     source_type: str
     options: Any | None
     blanks: Any | None

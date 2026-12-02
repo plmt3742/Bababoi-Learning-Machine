@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import String, cast, false, func, or_, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, ErrorCode
@@ -126,12 +126,12 @@ def get_user(
     return admin_serializers.build_user_detail(session, user, utcnow())
 
 
-# --- 内容（ADM-006 只读） ----------------------------------------------------
+# --- 内容（ADM-006 只读 + 内容治理） ---------------------------------------
 
 
 @router.get("/questions", response_model=Page[AdminQuestion])
 def list_questions(
-    q: str | None = Query(default=None, max_length=64),
+    q: str | None = Query(default=None, max_length=100),
     status: Literal["active", "hidden", "all"] = "all",
     flagged: bool | None = None,
     page: int = 1,
@@ -145,10 +145,9 @@ def list_questions(
     elif status == "hidden":
         conditions.append(Question.status == "hidden")
     if flagged is True:
-        # 标记列随 ADM-012 落库；只读阶段 flagged=true 必然为空
-        conditions.append(false())
-    # TODO(ADM-012): 标记列落库后，flagged is False 需补 flag_reason.is_(None)，
-    # 否则「未标记」筛选会把已标记的题一起返回。
+        conditions.append(Question.flagged_at.is_not(None))
+    elif flagged is False:
+        conditions.append(Question.flagged_at.is_(None))
 
     keyword = (q or "").strip()
     if keyword:
@@ -157,6 +156,7 @@ def list_questions(
                 _like(cast(Question.id, String), keyword),
                 _like(Question.content_md, keyword),
                 _like(User.username, keyword),
+                _like(Question.subject, keyword),
             )
         )
 

@@ -522,12 +522,18 @@ watch(() => props.question.id, resetAnswer)
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .option--selected .option__key {
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-on-primary);
+  transform: scale(1.06);
 }
 
 .option--correct {

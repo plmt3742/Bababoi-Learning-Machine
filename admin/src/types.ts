@@ -139,7 +139,6 @@ export interface AdminQuestion {
   excerpt: string
   username: string
   subject: string
-  chapter: string
   type: string
   status: 'active' | 'hidden'
   flagged: boolean

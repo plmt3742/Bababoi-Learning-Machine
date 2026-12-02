@@ -28,7 +28,6 @@ export interface ImageItemDraft {
   original_content_md: string
   question_type: QuestionType
   subject: string
-  chapter: string
   difficulty: Difficulty | null
   options: ChoiceOptionDraft[]
   blanks: BlankAnswerDraft[]
@@ -78,7 +77,6 @@ export function createImageItemDrafts(result: ImageExtractionResult): ImageItemD
     original_content_md: question.content_md,
     question_type: question.question_type,
     subject: question.subject?.trim() ?? '',
-    chapter: question.chapter?.trim() ?? '',
     difficulty: question.difficulty ?? null,
     options: toOptionDrafts(question),
     blanks: toBlankDrafts(question),
@@ -98,15 +96,12 @@ export function isImageItemEdited(item: ImageItemDraft): boolean {
 }
 
 export function canSelectImageItem(item: ImageItemDraft): boolean {
+  if (item.savedQuestion) return false
   if (!item.incomplete) return true
   if (isImageItemEdited(item)) return true
 
   // 用户动过结构且校验通过才算处理过；解答题没有结构可补，仍要求核对题干。
-  return (
-    item.structureEdited &&
-    item.question_type !== 'solve' &&
-    validateImageItem(item) === null
-  )
+  return item.structureEdited && item.question_type !== 'solve' && validateImageItem(item) === null
 }
 
 export function imageItemLockHint(item: ImageItemDraft): string {

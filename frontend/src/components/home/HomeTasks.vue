@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import type { Task, TaskStatus } from '../../api/types'
+import type { Task } from '../../api/types'
+import StatusChip from '../common/StatusChip.vue'
 import HomeSectionNotice from './HomeSectionNotice.vue'
 import { taskFailureMessage, taskStageLabel, taskStatusLabel } from '../../utils/task'
 import { formatStatsTime } from '../../utils/stats'
+import { statusChipSpec } from '../../utils/statusChip'
 
 withDefaults(
   defineProps<{
@@ -14,13 +16,6 @@ withDefaults(
 )
 
 const emit = defineEmits<{ retry: [] }>()
-
-function statusTagClass(status: TaskStatus): string {
-  if (status === 'failed') return 'tag tag--fail'
-  if (status === 'running') return 'tag tag--run'
-  if (status === 'done') return 'tag tag--ok'
-  return 'tag'
-}
 </script>
 
 <template>
@@ -77,10 +72,11 @@ function statusTagClass(status: TaskStatus): string {
             <span class="task-row__stage">{{ taskStageLabel(task.stage) }}</span>
           </RouterLink>
 
-          <span :class="statusTagClass(task.status)">
-            <span v-if="task.status === 'running'" class="dot" aria-hidden="true" />
-            {{ taskStatusLabel(task.status) }}
-          </span>
+          <StatusChip
+            class="task-row__flag"
+            :label="taskStatusLabel(task.status)"
+            v-bind="statusChipSpec(task.status)"
+          />
         </div>
 
         <p class="task-row__meta">
@@ -183,7 +179,7 @@ function statusTagClass(status: TaskStatus): string {
   font-weight: 400;
 }
 
-.task-row__top .tag {
+.task-row__flag {
   margin-left: auto;
 }
 
@@ -230,7 +226,7 @@ function statusTagClass(status: TaskStatus): string {
     padding: var(--space-3) var(--space-4);
   }
 
-  .task-row__top .tag {
+  .task-row__flag {
     margin-left: 0;
   }
 }

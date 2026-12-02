@@ -5,8 +5,6 @@ import HomeDashboardSkeleton from '../components/home/HomeDashboardSkeleton.vue'
 import HomeLearningWorkbench from '../components/home/HomeLearningWorkbench.vue'
 import HomeRecentQuestions from '../components/home/HomeRecentQuestions.vue'
 import HomeReviewCard from '../components/home/HomeReviewCard.vue'
-import HomeTasks from '../components/home/HomeTasks.vue'
-import HomeWeakPoints from '../components/home/HomeWeakPoints.vue'
 import { useHomeOverview } from '../composables/useHomeOverview'
 import { formatStatsTime } from '../utils/stats'
 import { draftSummary, sectionErrorText } from '../utils/home'
@@ -14,11 +12,11 @@ import { draftSummary, sectionErrorText } from '../utils/home'
 const {
   stats,
   questions,
+  recentQuestions,
   draft,
   errors,
   loading,
   refreshing,
-  attentionTasks,
   weakPoints,
   allFailed,
   refresh,
@@ -28,7 +26,6 @@ const draftText = computed(() => draftSummary(draft.value))
 
 const statsErrorText = computed(() => sectionErrorText(errors.value.stats))
 const questionErrorText = computed(() => sectionErrorText(errors.value.questions))
-const taskErrorText = computed(() => sectionErrorText(errors.value.tasks))
 const draftErrorText = computed(() => sectionErrorText(errors.value.draft))
 
 const firstError = computed(() => {
@@ -108,22 +105,12 @@ function handleRefresh(): void {
           <button class="btn btn--quiet btn--sm" type="button" @click="handleRefresh">重试</button>
         </div>
 
-        <div class="home-grid">
-          <HomeRecentQuestions
-            :questions="questions"
-            :error-text="questionErrorText"
-            @retry="handleRefresh"
-          />
-
-          <div class="home-grid__side">
-            <HomeWeakPoints
-              :points="weakPoints"
-              :error-text="statsErrorText"
-              @retry="handleRefresh"
-            />
-            <HomeTasks :tasks="attentionTasks" :error-text="taskErrorText" @retry="handleRefresh" />
-          </div>
-        </div>
+        <HomeRecentQuestions
+          :questions="recentQuestions"
+          :error-text="questionErrorText"
+          :total-count="stats?.total_questions ?? 0"
+          @retry="handleRefresh"
+        />
       </template>
 
       <nav class="quick-bar" aria-label="快捷操作">
@@ -211,6 +198,7 @@ function handleRefresh(): void {
   background: var(--color-surface);
   color: inherit;
   transition: border-color 0.15s ease;
+  animation: calm-rise-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .draft-bar:hover {
@@ -270,6 +258,11 @@ function handleRefresh(): void {
 .draft-bar__go svg {
   width: 15px;
   height: 15px;
+  transition: transform 0.16s ease;
+}
+
+.draft-bar:hover .draft-bar__go svg {
+  transform: translateX(2px);
 }
 
 .draft-warning {
@@ -287,20 +280,6 @@ function handleRefresh(): void {
   line-height: var(--text-sm-leading);
 }
 
-.home-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.home-grid__side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
 .quick-bar {
   display: flex;
   align-items: center;
@@ -309,6 +288,7 @@ function handleRefresh(): void {
   margin-top: var(--space-1);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border);
+  animation: calm-fade-in 0.36s ease 0.06s both;
 }
 
 .quick-bar__label {
@@ -324,12 +304,6 @@ function handleRefresh(): void {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-left: auto;
-}
-
-@media (max-width: 1023px) {
-  .home-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 767px) {
@@ -349,14 +323,6 @@ function handleRefresh(): void {
     width: 100%;
     justify-content: space-between;
     margin-left: 0;
-  }
-
-  .home-grid {
-    gap: var(--space-3);
-  }
-
-  .home-grid__side {
-    gap: var(--space-3);
   }
 
   .quick-bar {

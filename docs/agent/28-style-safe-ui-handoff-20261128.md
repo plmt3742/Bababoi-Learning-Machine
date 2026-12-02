@@ -26,10 +26,10 @@
 
 ### 2.2 小纸资产的正确口径
 
-- 正式资产：PR #119 已合并到 main（`docs/product/drafts/mascot-kit/`，v1.0.0）。
+- 正式资产：PR #119 已合并到 main（v1.0.0），以 `frontend/src/assets/mascot/` 为准；原资产包目录 `docs/product/drafts/mascot-kit/` 已于 2026-12-02 删除，删除前其 svg 与应用副本逐字节一致。
   - 平面：`mascot-body.svg`、`mascot-mark.svg`、`states/state-{curious,thinking,happy,error}.svg`。
   - 应用副本：`frontend/src/assets/mascot/` 下同名 6 个文件（与 kit 的 blob 哈希一致）。
-  - manifest：状态表情建议 ≥120px；≤48px 用 mark；平面透明、无投影/渐变。
+  - manifest 口径：状态表情建议 ≥120px；≤48px 用 mark；平面透明、无投影/渐变。
 - 实际 3D 样式页：`http://127.0.0.1:5182/docs/product/drafts/mascot-3d/index.html`（需静态服务器；源码在 `docs/product/drafts/mascot-3d/index.html`）。
   - 样式是 Three.js 挤出卡片：正面纯平纸面、蓝侧边/背面、粗墨线、无阴影。
   - 应用内没有引入 WebGL；用 `Mascot3D.vue`（正式前脸/状态 SVG + 蓝色硬 `drop-shadow`）模拟 3D 侧边，只出现在 `EmptyState` 和 404。

@@ -37,6 +37,8 @@ import {
   type QuestionModerationPayload,
   type UserStatusPayload,
 } from '../api/admin'
+import { ApiError } from '../api/client'
+import { isDemoMode } from '../mock/demo'
 import type {
   AdminOverview,
   AdminQuestion,
@@ -55,6 +57,15 @@ import type {
 } from '../types'
 
 const ALL_PAGE_SIZE = 100
+
+function requireBackendWrite(capability: string): void {
+  if (isDemoMode()) return
+  throw new ApiError(
+    `${capability}的后端接口尚未接入（BE-030），当前为只读管理端`,
+    0,
+    'BACKEND_WRITE_NOT_IMPLEMENTED',
+  )
+}
 
 export const useAdminData = defineStore('admin-data', {
   state: () => ({
@@ -168,10 +179,12 @@ export const useAdminData = defineStore('admin-data', {
     },
 
     async setUserStatus(id: number, payload: UserStatusPayload): Promise<void> {
+      requireBackendWrite('禁用/启用账号')
       await setUserStatus(id, payload)
       await this.refreshUserViews()
     },
     async forceLogoutUser(id: number): Promise<void> {
+      requireBackendWrite('强制下线')
       await forceLogoutUser(id)
       await this.refreshUserViews()
     },
@@ -180,15 +193,18 @@ export const useAdminData = defineStore('admin-data', {
     },
 
     async approvePasswordRequest(id: number, payload: ApprovePasswordPayload): Promise<PasswordApproveResult> {
+      requireBackendWrite('密码申请审批')
       const result = await approvePasswordRequest(id, payload)
       await this.refreshPasswordViews()
       return result
     },
     async rejectPasswordRequest(id: number, reason: string): Promise<void> {
+      requireBackendWrite('密码申请审批')
       await rejectPasswordRequest(id, { reason })
       await this.refreshPasswordViews()
     },
     async regenerateTempPassword(id: number): Promise<PasswordApproveResult> {
+      requireBackendWrite('密码申请审批')
       const result = await regenerateTempPassword(id)
       await this.refreshPasswordViews()
       return result
@@ -207,10 +223,12 @@ export const useAdminData = defineStore('admin-data', {
     },
 
     async retryTask(id: number): Promise<void> {
+      requireBackendWrite('任务重试')
       await retryTask(id)
       await this.refreshTaskViews()
     },
     async cancelTask(id: number): Promise<void> {
+      requireBackendWrite('任务取消')
       await cancelTask(id)
       await this.refreshTaskViews()
     },
@@ -219,21 +237,25 @@ export const useAdminData = defineStore('admin-data', {
     },
 
     async revealAiLogRaw(id: number, reason: string): Promise<AiLogRawResult> {
+      requireBackendWrite('AI 原始输出查看')
       const result = await revealAiLogRaw(id, reason)
       await Promise.allSettled([this.loadAuditLogs()])
       return result
     },
 
     async ackAlert(key: string, note?: string): Promise<void> {
+      requireBackendWrite('告警确认')
       await ackAlert(key, note)
       await Promise.allSettled([this.loadAlerts(), this.loadOverview()])
     },
     async unackAlert(key: string): Promise<void> {
+      requireBackendWrite('告警确认')
       await unackAlert(key)
       await Promise.allSettled([this.loadAlerts(), this.loadOverview()])
     },
 
     exportAuditCsv(params: Pick<ListAuditParams, 'q' | 'result'> = {}): Promise<Blob> {
+      requireBackendWrite('审计导出')
       return exportAuditCsv(params)
     },
   },

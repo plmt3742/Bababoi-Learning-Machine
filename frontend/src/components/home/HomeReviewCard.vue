@@ -25,8 +25,8 @@ onMounted(() => {
   <RouterLink v-if="!loading && total > 0" class="home-review" to="/practice">
     <span class="tag tag--point">今日待复习</span>
     <span class="home-review__body">
-      <strong class="home-review__title">{{ total }} 道题到期</strong>
-      <span class="home-review__text">按掌握度与上次练习时间排序，去练习页开始混刷。</span>
+      <strong class="home-review__title">{{ total }} 道题待复习</strong>
+      <span class="home-review__text">按掌握度与上次练习时间排序，未掌握优先，去练习页开始混刷。</span>
     </span>
     <span class="home-review__go">开始混刷 →</span>
   </RouterLink>
@@ -44,6 +44,7 @@ onMounted(() => {
   background: var(--color-surface);
   color: inherit;
   transition: border-color 0.15s ease;
+  animation: calm-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
 }
 
 .home-review:hover {
@@ -76,6 +77,11 @@ onMounted(() => {
   color: var(--color-primary-active);
   font-size: var(--text-sm);
   font-weight: 500;
+  transition: transform 0.16s ease;
+}
+
+.home-review:hover .home-review__go {
+  transform: translateX(2px);
 }
 
 .home-review:hover .home-review__go {

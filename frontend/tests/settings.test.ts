@@ -20,6 +20,20 @@ describe('settings helpers', () => {
     expect(hasAiSettingsErrors(errors)).toBe(true)
   })
 
+  it('allows an empty key only when an existing key is reused', () => {
+    const input = {
+      provider: 'deepseek' as const,
+      base_url: '',
+      model: 'deepseek-flash',
+      api_key: '',
+    }
+
+    expect(validateAiSettingsInput(input).api_key).toContain('请填写')
+    expect(
+      validateAiSettingsInput(input, { apiKeyConfigured: true }).api_key,
+    ).toBe('')
+  })
+
   it('drops the base URL for DeepSeek', () => {
     expect(
       toAiSettingsUpdate({

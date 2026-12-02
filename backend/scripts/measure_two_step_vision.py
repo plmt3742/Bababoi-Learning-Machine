@@ -81,7 +81,7 @@ def _one(image: Path, run: int, client: DeepSeekClient) -> dict:
             step1_attempts=t1.attempts,
         )
         transcript = t1.value
-        record.update(chapter=transcript["chapter"], step1_count=len(transcript["questions"]))
+        record.update(step1_count=len(transcript["questions"]))
         if not transcript["questions"]:
             record.update(ok=True, count=0, types={}, incomplete=0, last="", step2_ms=0)
             return record
@@ -98,8 +98,6 @@ def _one(image: Path, run: int, client: DeepSeekClient) -> dict:
             thinking=STEP2["thinking"],
         )
         questions = t2.value["questions"]
-        for item in questions:
-            item.chapter = transcript["chapter"]
         record.update(
             step2_ms=t2.usage.latency_ms,
             step2_out_tokens=t2.usage.completion_tokens,
@@ -141,7 +139,7 @@ def main() -> None:
             print(f"{head} FAIL {row['error']}")
             continue
         print(
-            f"{head} count={row['count']} chapter={row['chapter']!r} "
+            f"{head} count={row['count']} "
             f"types={row['types']} incomplete={row['incomplete']} "
             f"step1={row['step1_ms']}ms/{row['step1_out_tokens']}tok "
             f"step2={row['step2_ms']}ms/{row['step2_out_tokens']}tok "

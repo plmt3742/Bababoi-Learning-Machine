@@ -63,6 +63,28 @@ export async function listQuestions(
   return data
 }
 
+const QUESTION_PAGE_SIZE = 100
+const QUESTION_PAGE_LIMIT = 20
+
+/**
+ * 取全量错题：类目与统计必须覆盖系统里所有错题本，而不只是第一页。
+ * 失败时抛出，由调用方决定降级。
+ */
+export async function listAllQuestions(
+  params: Omit<QuestionListQuery, 'page' | 'page_size'> = {},
+): Promise<{ items: QuestionListItem[]; total: number }> {
+  const first = await listQuestions({ ...params, page: 1, page_size: QUESTION_PAGE_SIZE })
+  const items = [...first.items]
+  let page = 1
+  while (items.length < first.total && page < QUESTION_PAGE_LIMIT) {
+    page += 1
+    const next = await listQuestions({ ...params, page, page_size: QUESTION_PAGE_SIZE })
+    if (next.items.length === 0) break
+    items.push(...next.items)
+  }
+  return { items, total: first.total }
+}
+
 export async function getQuestion(
   id: number,
   options: { includeGenerated?: boolean } = {},

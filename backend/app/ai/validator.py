@@ -90,6 +90,7 @@ class AnalysisResult(BaseModel):
     """
 
     topic_type: str = Field(min_length=1)
+    subject: str | None = Field(default=None, max_length=32)
     difficulty: Difficulty
     knowledge_points: list[str] = Field(min_length=1, max_length=8)
     error_reasons: list[str] = Field(max_length=8)
@@ -101,6 +102,14 @@ class AnalysisResult(BaseModel):
     @classmethod
     def math_normalized(cls, value: str) -> str:
         return normalize_math_delimiters(value) if isinstance(value, str) else value
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def blank_subject_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return None if value is None else value
 
     @field_validator("knowledge_points", "error_reasons")
     @classmethod
@@ -194,16 +203,14 @@ class ExtractedBlank(BaseModel):
 class ExtractedQuestion(BaseModel):
     """一道从图里认出来的题目条目（前端 `ExtractedImageQuestion` 的对端）。
 
-    `subject`/`chapter`/`difficulty` 是**初判**：只有图上有依据时才填（页眉的「习题 7.1」
-    这类标题只有图片看得见，analysis 读文本永远读不到），前端拿去做预填与展示，
-    正式难度仍以 analysis 为准。三个都可空——判断不了就留空，不许编。
+    `subject`/`difficulty` 是**初判**：只有图上有依据时才填，前端拿去做预填与展示，
+    正式难度仍以 analysis 为准。两个都可空——判断不了就留空，不许编。
     """
 
     index: int = 1
     content_md: str = Field(min_length=1, max_length=EXTRACTED_CONTENT_MD_MAX)
     question_type: Literal["choice", "blank", "solve"] = "solve"
     subject: str | None = None
-    chapter: str | None = None
     difficulty: Difficulty | None = None
     options: list[ExtractedOption] | None = None
     blanks: list[ExtractedBlank] | None = None
@@ -216,7 +223,7 @@ class ExtractedQuestion(BaseModel):
     def math_normalized(cls, value: str) -> str:
         return normalize_math_delimiters(value) if isinstance(value, str) else value
 
-    @field_validator("subject", "chapter", mode="before")
+    @field_validator("subject", mode="before")
     @classmethod
     def blank_text_is_none(cls, value: object) -> object:
         """空串/纯空白统一成 None，别让前端拿到 '' 再判一次真假。"""
@@ -230,7 +237,7 @@ class ExtractedQuestion(BaseModel):
     def unknown_difficulty_becomes_none(cls, value: object) -> object:
         """初判难度写错档（比如 "中等"/"mid"）时留空，不因此丢掉整条题目。
 
-        这三个字段是锦上添花，任何一个是坏值都不该让一道认出来的题消失——
+        这两个字段是锦上添花，任何一个是坏值都不该让一道认出来的题消失——
         和"提取比入库宽"是同一条原则。
         """
         if isinstance(value, str) and value.strip() in {"easy", "medium", "hard"}:
@@ -238,14 +245,12 @@ class ExtractedQuestion(BaseModel):
         return None
 
 
-# 第 1 跳的转录输出：{chapter, questions:[{index, content_md}], warnings}。
+# 第 1 跳的转录输出：{questions:[{index, content_md}], warnings}。
 # 只判"形状对不对、题干空不空"，不分题型、不判结构——那是第 2 跳的事。
 def validate_transcript(raw: dict) -> dict:
     if not isinstance(raw, dict) or not isinstance(raw.get("questions"), list):
-        raise ValueError('转录输出必须形如 {"chapter": ..., "questions": [...]}')
+        raise ValueError('转录输出必须形如 {"questions": [...]}')
 
-    raw_chapter = raw.get("chapter")
-    chapter = raw_chapter.strip() if isinstance(raw_chapter, str) else None
     warnings = [str(w) for w in (raw.get("warnings") or []) if str(w).strip()]
 
     items: list[dict] = []
@@ -262,7 +267,7 @@ def validate_transcript(raw: dict) -> dict:
         )
     if not items and not warnings:
         warnings.append("没有从图片里辨认出题目")
-    return {"chapter": chapter or None, "questions": items, "warnings": warnings}
+    return {"questions": items, "warnings": warnings}
 
 
 _WARNING_ITEM_POINTER = re.compile(r"第\s*(\d+)\s*[题条]")

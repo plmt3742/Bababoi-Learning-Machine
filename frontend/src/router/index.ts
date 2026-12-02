@@ -5,7 +5,12 @@ import { pinia } from '../stores'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior: (to, from, savedPosition) => {
+    if (savedPosition) return savedPosition
+    // 只改 query（筛选、排序、分页）时保持当前位置，避免选书/输入搜索时跳回页首。
+    if (to.path === from.path) return false
+    return { top: 0 }
+  },
   routes: [
     {
       path: '/login',

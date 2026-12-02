@@ -17,11 +17,7 @@ const FIELD_IDS: Record<ChangePasswordField, string> = {
   confirm_password: 'change-password-confirm',
 }
 
-const FIELD_ORDER: ChangePasswordField[] = [
-  'current_password',
-  'new_password',
-  'confirm_password',
-]
+const FIELD_ORDER: ChangePasswordField[] = ['current_password', 'new_password', 'confirm_password']
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -92,9 +88,7 @@ async function handleSubmit(): Promise<void> {
       auth.logout()
       await router.replace({ name: 'login', query: { redirect: '/settings' } })
     } else {
-      errorText.value = apiError.code
-        ? `${apiError.message}（${apiError.code}）`
-        : apiError.message
+      errorText.value = apiError.code ? `${apiError.message}（${apiError.code}）` : apiError.message
     }
   } finally {
     saving.value = false
@@ -103,54 +97,48 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="change-password-title">
-    <header class="panel__head">
-      <h2 id="change-password-title">修改密码</h2>
-    </header>
+  <div class="change-password">
+    <p class="change-password__intro">
+      输入当前密码即可修改为新密码。修改成功后当前登录会退出，请用新密码重新登录。忘记当前密码请联系项目管理员授权重置。
+    </p>
 
-    <div class="panel__body change-password">
-      <p class="hint change-password__intro">
-        输入当前密码即可修改为新密码。修改成功后当前登录会退出，请用新密码重新登录。忘记当前密码请联系项目管理员授权重置。
-      </p>
+    <div v-if="unavailable" class="change-password__alert" role="status">
+      <span class="change-password__alert-mark" aria-hidden="true"></span>
+      <span>{{ errorText }}</span>
+    </div>
+    <div
+      v-else-if="errorText"
+      class="change-password__alert change-password__alert--danger"
+      role="alert"
+    >
+      <span class="change-password__alert-mark" aria-hidden="true"></span>
+      <span>{{ errorText }}</span>
+    </div>
 
-      <div v-if="unavailable" class="change-password__alert" role="status">
-        <span class="change-password__alert-mark" aria-hidden="true"></span>
-        <span>{{ errorText }}</span>
+    <form class="change-password__form" novalidate @submit.prevent="handleSubmit">
+      <div class="field">
+        <label class="field-label" for="change-password-current">
+          当前密码
+          <span class="req-text" aria-hidden="true">*</span>
+        </label>
+        <input
+          id="change-password-current"
+          v-model="form.currentPassword"
+          class="input"
+          type="password"
+          required
+          maxlength="128"
+          autocomplete="current-password"
+          :aria-invalid="errors.current_password ? 'true' : 'false'"
+          :aria-describedby="errors.current_password ? 'change-password-current-error' : undefined"
+          @input="clearFieldError('current_password')"
+        />
+        <p v-if="errors.current_password" id="change-password-current-error" class="field-error">
+          {{ errors.current_password }}
+        </p>
       </div>
-      <div v-else-if="errorText" class="change-password__alert change-password__alert--danger" role="alert">
-        <span class="change-password__alert-mark" aria-hidden="true"></span>
-        <span>{{ errorText }}</span>
-      </div>
 
-      <form class="change-password__form" novalidate @submit.prevent="handleSubmit">
-        <div class="field">
-          <label class="field-label" for="change-password-current">
-            当前密码
-            <span class="req-text" aria-hidden="true">*</span>
-          </label>
-          <input
-            id="change-password-current"
-            v-model="form.currentPassword"
-            class="input"
-            type="password"
-            required
-            maxlength="128"
-            autocomplete="current-password"
-            :aria-invalid="errors.current_password ? 'true' : 'false'"
-            :aria-describedby="
-              errors.current_password ? 'change-password-current-error' : undefined
-            "
-            @input="clearFieldError('current_password')"
-          />
-          <p
-            v-if="errors.current_password"
-            id="change-password-current-error"
-            class="field-error"
-          >
-            {{ errors.current_password }}
-          </p>
-        </div>
-
+      <div class="change-password__row">
         <div class="field">
           <label class="field-label" for="change-password-new">
             新密码
@@ -195,37 +183,37 @@ async function handleSubmit(): Promise<void> {
             "
             @input="clearFieldError('confirm_password')"
           />
-          <p
-            v-if="errors.confirm_password"
-            id="change-password-confirm-error"
-            class="field-error"
-          >
+          <p v-if="errors.confirm_password" id="change-password-confirm-error" class="field-error">
             {{ errors.confirm_password }}
           </p>
         </div>
+      </div>
 
-        <div class="change-password__actions">
-          <button
-            class="btn btn--primary"
-            type="submit"
-            :disabled="saving || unavailable"
-            :aria-busy="saving"
-          >
-            {{ saving ? '修改中…' : '修改密码' }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </section>
+      <div class="change-password__actions">
+        <button
+          class="btn btn--primary"
+          type="submit"
+          :disabled="saving || unavailable"
+          :aria-busy="saving"
+        >
+          {{ saving ? '修改中…' : '修改密码' }}
+        </button>
+        <span class="change-password__note">修改成功后需要重新登录</span>
+      </div>
+    </form>
+  </div>
 </template>
 
 <style scoped>
 .change-password {
-  max-width: 560px;
+  min-width: 0;
 }
 
 .change-password__intro {
   margin-bottom: var(--space-4);
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 21px;
   text-wrap: pretty;
 }
 
@@ -234,12 +222,43 @@ async function handleSubmit(): Promise<void> {
   gap: var(--space-4);
 }
 
+.change-password__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
 .change-password__hint {
   margin-top: 6px;
 }
 
 .change-password__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   padding-top: var(--space-1);
+}
+
+.change-password__note {
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media (max-width: 640px) {
+  .change-password__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .change-password__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .change-password__actions .btn {
+    width: 100%;
+  }
 }
 
 .change-password__alert {

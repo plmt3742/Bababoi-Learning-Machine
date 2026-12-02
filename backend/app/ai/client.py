@@ -259,6 +259,7 @@ def build_llm_client(config: LLMConfig | None = None) -> LLMClient:
 
 _MOCK_ANALYSIS = {
     "topic_type": "导数与极值",
+    "subject": "数学分析",
     "difficulty": "medium",
     "knowledge_points": ["导数", "极值", "单调性"],
     "error_reasons": ["求导后未判断符号变化"],
@@ -363,7 +364,6 @@ _MOCK_QUIZ_SEGMENTS: dict[tuple[str, str], dict] = {
 # 结构自洽的填空（保留 blank）、结构不自洽的填空（降级成文本）、依赖图形的题、
 # 初判坏值（非法档位 → None）。这些分支只有 mock 能钉死，实拍图每次不一样。
 _MOCK_VISION_TEXT: dict = {
-    "chapter": "复习题六",
     "questions": [
         {"index": 1, "content_md": "求函数 $f(x)=x^3-3x^2+2$ 的极值。"},
         {
@@ -392,7 +392,6 @@ _MOCK_VISION_STRUCTURE: dict = {
             "content_md": "求函数 $f(x)=x^3-3x^2+2$ 的极值。",
             "question_type": "solve",
             "subject": "高等数学",
-            "chapter": "习题 7.1",
             "difficulty": "medium",
             "has_figure": False,
             "warnings": [],
@@ -403,7 +402,6 @@ _MOCK_VISION_STRUCTURE: dict = {
             "question_type": "blank",
             # 学科由请求参数写死覆盖（17 号对齐清单 §三 规则 1），这里给一个"错"的值好验它
             "subject": "线性代数",
-            "chapter": "复习题六",
             # 故意给一个非法档位：初判坏值不该让整条题目消失（validator 会降级成 None）
             "difficulty": "中等",
             "blanks": [{"index": 1, "answer_md": "$3$"}, {"index": 2, "answer_md": "$1$"}],
@@ -424,9 +422,8 @@ _MOCK_VISION_STRUCTURE: dict = {
             "index": 4,
             "content_md": "如图，在三角形 $ABC$ 中，$CD$ 是 $AB$ 边上的高，$AC=4$，$BC=3$，求 $CD$。",
             "question_type": "solve",
-            # 三项都拿不准时给 null，前端要能接受"没有初判"这条路径
+            # 两项都拿不准时给 null，前端要能接受"没有初判"这条路径
             "subject": None,
-            "chapter": None,
             "difficulty": None,
             "has_figure": True,
             "warnings": ["含图，暂只提取文字"],

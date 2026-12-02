@@ -50,6 +50,20 @@ export interface PaginatedResponse<T> {
   page_size: number
 }
 
+export interface SubjectSummary {
+  name: string
+  question_count: number
+  system: boolean
+}
+
+export interface SubjectList {
+  items: SubjectSummary[]
+}
+
+export interface SubjectDeleteResult {
+  moved: number
+}
+
 export interface QuestionTag {
   id: number
   name: string
@@ -79,7 +93,6 @@ export interface Analysis {
 export interface Question {
   id: number
   subject: string
-  chapter: string | null
   source_type: SourceType
   content_md: string
   answer_md: string | null
@@ -100,7 +113,6 @@ export interface Question {
 export interface QuestionListItem {
   id: number
   subject: string
-  chapter: string | null
   question_type: QuestionType
   excerpt: string
   mastery_status: MasteryStatus
@@ -111,7 +123,6 @@ export interface QuestionListItem {
 
 export interface QuestionCreate {
   subject: string
-  chapter?: string | null
   source_type?: SourceType
   question_type: QuestionType
   content_md: string
@@ -125,7 +136,6 @@ export interface QuestionCreate {
 
 export interface QuestionUpdate {
   subject?: string
-  chapter?: string | null
   content_md?: string
   answer_md?: string | null
   explanation_md?: string | null
@@ -258,7 +268,9 @@ export interface QuestionListQuery {
   tag?: string
   mastery_status?: MasteryStatus
   q?: string
-  sort?: string
+  created_from?: string
+  created_to?: string
+  sort?: 'created_at_desc' | 'created_at_asc'
 }
 
 export interface TaskListQuery {
@@ -333,7 +345,6 @@ export interface ExtractedImageQuestion {
   question_type: QuestionType
   /** AI 初判学科；前端用于预填保存表单，用户可修改。 */
   subject?: string | null
-  chapter?: string | null
   difficulty?: Difficulty | null
   options: QuestionOption[] | null
   blanks: QuestionBlank[] | null

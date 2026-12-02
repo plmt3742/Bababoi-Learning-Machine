@@ -3,6 +3,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type * as ThreeNamespace from 'three'
 import Mascot3D from '../common/Mascot3D.vue'
 
+const props = withDefaults(defineProps<{ outlineScale?: number }>(), { outlineScale: 1.08 })
+
 let THREE: typeof ThreeNamespace
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const fallback = ref(false)
@@ -214,7 +216,7 @@ function createScene(canvas: HTMLCanvasElement): () => void {
   card.add(body)
 
   const outline = new THREE.Mesh(bodyGeometry.clone(), inkMaterial)
-  outline.scale.setScalar(1.08)
+  outline.scale.setScalar(props.outlineScale)
   card.add(outline)
 
   const frontTexture = createFrontTexture(renderer)

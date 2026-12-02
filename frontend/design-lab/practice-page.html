@@ -1,0 +1,1595 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>练习页 · 3 版设计稿 · Bababoi</title>
+    <style>
+      /* 全部取值对齐 src/styles/tokens.css 与 global.css，不引入新变量 */
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-page-deep: #e9ebef;
+        --color-page-rule: #dfe2e7;
+        --color-surface-subtle: #fbfbfc;
+        --color-surface-hover: #fdfdfe;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-hover: #0e42d2;
+        --color-primary-active: #0e42d2;
+        --color-primary-soft: #edf3ff;
+        --color-primary-softer: #f6f9ff;
+        --color-primary-border: #cfddff;
+        --color-on-primary: #ffffff;
+        --color-success: #1b6e43;
+        --color-success-soft: #eef6f0;
+        --color-success-border: #cfe5d7;
+        --color-success-text: #1b6e43;
+        --color-warning: #8a5a00;
+        --color-warning-soft: #fbf5e6;
+        --color-warning-border: #ead9b4;
+        --color-warning-text: #8a5a00;
+        --color-danger: #b42318;
+        --color-danger-soft: #fcf2f1;
+        --color-danger-border: #efd1cd;
+        --color-danger-text: #b42318;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+        --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        --font-math: 'Cambria Math', Cambria, 'Times New Roman', 'Songti SC', 'STSong', serif;
+        --text-sm: 14px;
+        --text-sm-leading: 22px;
+        --text-base: 16px;
+        --text-base-leading: 28px;
+        --text-lg: 18px;
+        --text-lg-leading: 28px;
+        --text-2xl: 28px;
+        --text-2xl-leading: 36px;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-7: 32px;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 20px;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      button {
+        font-family: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+      }
+
+      /* ------------------------------------------------------------- lab chrome */
+
+      .lab {
+        width: min(1180px, calc(100% - 48px));
+        margin: 0 auto;
+        padding: 56px 0 104px;
+      }
+
+      .lab__kicker {
+        display: inline-block;
+        color: var(--color-primary-active);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+      }
+
+      .lab__title {
+        margin: 10px 0 0;
+        font-size: 30px;
+        line-height: 40px;
+        font-weight: 650;
+        letter-spacing: -0.012em;
+      }
+
+      .lab__lede {
+        max-width: 76ch;
+        margin: 12px 0 0;
+        color: var(--color-text-2);
+        font-size: 15px;
+        line-height: 25px;
+        text-wrap: pretty;
+      }
+
+      .lab__nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 20px;
+      }
+
+      .lab__nav a {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+        padding: 0 11px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .lab__nav a:hover {
+        border-color: var(--color-border-strong);
+        color: var(--color-text-1);
+      }
+
+      .lab__nav b {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      /* ------------------------------------------------------------- sections */
+
+      .draft {
+        margin-top: 48px;
+        scroll-margin-top: 24px;
+      }
+
+      .draft__head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 2px 8px;
+      }
+
+      .draft__id {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+      }
+
+      .draft__name {
+        font-size: 15px;
+        line-height: 22px;
+        font-weight: 600;
+      }
+
+      .draft__badge {
+        padding: 1px 8px;
+        border: 1px solid var(--color-primary-border);
+        border-radius: 999px;
+        background: var(--color-primary-softer);
+        color: var(--color-primary-active);
+        font-size: 11px;
+        line-height: 17px;
+        font-weight: 600;
+      }
+
+      .draft__note {
+        max-width: 92ch;
+        margin: 0 2px 14px;
+        color: var(--color-text-3);
+        font-size: 13px;
+        line-height: 21px;
+        text-wrap: pretty;
+      }
+
+      .draft__note b {
+        color: var(--color-text-2);
+        font-weight: 600;
+      }
+
+      /* --------------------------------------------- 应用内真实的页面容器 */
+
+      .frame {
+        padding: 26px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+
+      .page-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: var(--space-6);
+        margin-bottom: var(--space-5);
+      }
+
+      .page-head h1 {
+        margin: 6px 0 0;
+        font-size: var(--text-2xl);
+        line-height: var(--text-2xl-leading);
+        font-weight: 650;
+        letter-spacing: -0.012em;
+      }
+
+      .page-head__desc {
+        max-width: 680px;
+        margin: 4px 0 0;
+        color: var(--color-text-2);
+        font-size: 15px;
+        line-height: 24px;
+        text-wrap: pretty;
+      }
+
+      .page-head__actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+
+      .meta-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+        padding: 0 10px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: var(--text-sm);
+        line-height: 1;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .meta-pill--timer {
+        background: var(--color-surface-subtle);
+        font-family: var(--font-mono);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .meta-pill svg {
+        width: 15px;
+        height: 15px;
+        flex: none;
+      }
+
+      .shell {
+        width: 100%;
+        max-width: 820px;
+        margin: 0 auto;
+      }
+
+      .shell--wide {
+        max-width: 1140px;
+      }
+
+      /* ---------------------------------------------------------- progress */
+
+      .rail {
+        display: flex;
+        gap: 4px;
+        margin-bottom: var(--space-2);
+      }
+
+      .rail__seg {
+        flex: 1 1 0;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--color-page-deep);
+      }
+
+      .rail__seg.is-current {
+        background: var(--color-primary-border);
+      }
+
+      .rail__seg.is-correct {
+        background: var(--color-success);
+      }
+
+      .rail__seg.is-wrong {
+        background: var(--color-danger);
+      }
+
+      .rail-labels {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+        margin-bottom: var(--space-3);
+      }
+
+      .rail-label {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .rail-label b {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .rail-label.is-correct {
+        color: var(--color-success-text);
+      }
+
+      .rail-label.is-current {
+        color: var(--color-primary-active);
+      }
+
+      .rail-label.is-wrong {
+        color: var(--color-danger-text);
+      }
+
+      .caption {
+        margin: 0 0 var(--space-3);
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      /* ------------------------------------------------------------- paper */
+
+      .paper {
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+        overflow: hidden;
+      }
+
+      .paper + .paper {
+        margin-top: var(--space-4);
+      }
+
+      .paper__head {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-3);
+        padding: 14px var(--space-6);
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .paper__head h2 {
+        margin: 0;
+        font-size: var(--text-base);
+        line-height: 24px;
+        font-weight: 650;
+      }
+
+      .paper__meta {
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      .paper__body {
+        padding: var(--space-5) var(--space-6) var(--space-6);
+      }
+
+      .paper--card .paper__head {
+        padding: 12px var(--space-6);
+        background: var(--color-surface-subtle);
+      }
+
+      .paper--sub {
+        background: var(--color-surface-subtle);
+      }
+
+      /* ---------------------------------------------------------- controls */
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 40px;
+        padding: 0 var(--space-4);
+        border: 1px solid transparent;
+        border-radius: var(--radius-md);
+        background: transparent;
+        color: var(--color-text-2);
+        font-size: 15px;
+        line-height: 1;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .btn--primary {
+        background: var(--color-primary);
+        border-color: var(--color-primary);
+        color: var(--color-on-primary);
+        font-weight: 600;
+      }
+
+      .btn--primary:hover {
+        background: var(--color-primary-active);
+        border-color: var(--color-primary-active);
+      }
+
+      .btn--outline {
+        background: var(--color-surface);
+        border-color: var(--color-border-strong);
+      }
+
+      .btn--outline:hover {
+        border-color: var(--color-text-3);
+        color: var(--color-text-1);
+      }
+
+      .btn--quiet {
+        padding: 0 10px;
+        color: var(--color-primary-active);
+      }
+
+      .btn--quiet:hover {
+        background: var(--color-primary-soft);
+      }
+
+      .btn--sm {
+        min-height: 34px;
+        padding: 0 11px;
+        font-size: var(--text-sm);
+      }
+
+      .btn--block {
+        width: 100%;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 8px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        background: var(--color-surface);
+        color: var(--color-text-2);
+        font-size: var(--text-sm);
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .tag--point {
+        background: var(--color-bg);
+        border-color: var(--color-page-rule);
+      }
+
+      .tag--ok {
+        color: var(--color-success-text);
+        border-color: var(--color-success-border);
+        background: var(--color-success-soft);
+      }
+
+      .tag--fail {
+        color: var(--color-danger-text);
+        border-color: var(--color-danger-border);
+        background: var(--color-danger-soft);
+      }
+
+      /* ------------------------------------------------------- question card */
+
+      .qhead {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-2);
+        padding: 12px var(--space-6);
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface-subtle);
+      }
+
+      .qhead__tags {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .qhead__meta {
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      .qbody {
+        padding: var(--space-5) var(--space-6) var(--space-6);
+      }
+
+      .stem {
+        max-width: 50em;
+        font-size: var(--text-base);
+        line-height: var(--text-base-leading);
+        font-weight: 500;
+        text-wrap: pretty;
+      }
+
+      .stem em {
+        font-family: var(--font-math);
+        font-style: italic;
+      }
+
+      .answer-area {
+        margin-top: var(--space-6);
+        padding-top: var(--space-4);
+        border-top: 1px dashed var(--color-border);
+      }
+
+      .answer-area__label {
+        margin: 0 0 var(--space-2);
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+
+      .write {
+        min-height: 148px;
+        padding: 10px var(--space-3);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        color: var(--color-text-1);
+        font-size: var(--text-sm);
+        line-height: 24px;
+      }
+
+      .write--short {
+        min-height: 96px;
+      }
+
+      .write span {
+        display: block;
+      }
+
+      .qfoot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-6);
+        border-top: 1px solid var(--color-border);
+        background: var(--color-surface-subtle);
+      }
+
+      .reveal-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+
+      .grade-group {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+      }
+
+      .grade-hint {
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      .grade-actions {
+        display: flex;
+        gap: var(--space-2);
+      }
+
+      .grade-btn {
+        min-width: 74px;
+      }
+
+      .kbd-hint {
+        flex-basis: 100%;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      kbd {
+        padding: 1px 5px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--color-surface);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 16px;
+      }
+
+      /* -------------------------------------------------------- answer panel */
+
+      .answer-block + .answer-block {
+        margin-top: var(--space-4);
+        padding-top: var(--space-4);
+        border-top: 1px solid var(--color-border);
+      }
+
+      .answer-block__label {
+        margin: 0 0 var(--space-2);
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+
+      .answer-text {
+        margin: 0;
+        color: var(--color-text-1);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+        text-wrap: pretty;
+      }
+
+      .hint-points {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0 0 var(--space-2);
+        padding: 0;
+        list-style: none;
+      }
+
+      .collapsed-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-height: 46px;
+        color: var(--color-text-3);
+        font-size: 15px;
+        line-height: 22px;
+      }
+
+      .collapsed-row .btn {
+        margin-left: auto;
+      }
+
+      /* ------------------------------------------------------------- sidebar */
+
+      .two-col {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: var(--space-4);
+        align-items: start;
+      }
+
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+        min-width: 0;
+      }
+
+      .side .paper + .paper {
+        margin-top: 0;
+      }
+
+      .step-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: 9px var(--space-6);
+        border-bottom: 1px solid var(--color-border);
+        color: var(--color-text-2);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      .step-row:last-child {
+        border-bottom: 0;
+      }
+
+      .step-row b {
+        flex: none;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .step-row em {
+        margin-left: auto;
+        color: var(--color-text-3);
+        font-style: normal;
+        font-size: 12px;
+      }
+
+      .step-row.is-done {
+        color: var(--color-text-1);
+      }
+
+      .step-row.is-done b {
+        color: var(--color-success-text);
+      }
+
+      .step-row.is-current {
+        background: var(--color-primary-softer);
+      }
+
+      .step-row.is-current b {
+        color: var(--color-primary-active);
+      }
+
+      .note {
+        margin: var(--space-4) var(--space-6) var(--space-6);
+        padding: 10px var(--space-3);
+        border-radius: var(--radius-md);
+        background: var(--color-bg);
+        color: var(--color-text-2);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+        text-wrap: pretty;
+      }
+
+      .ladder {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .ladder li {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: 9px var(--space-6);
+        border-bottom: 1px solid var(--color-border);
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      .ladder li:last-child {
+        border-bottom: 0;
+      }
+
+      .ladder li b {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .ladder li em {
+        margin-left: auto;
+        font-style: normal;
+        font-size: 12px;
+      }
+
+      .ladder li.is-open {
+        color: var(--color-text-1);
+      }
+
+      .ladder li.is-open b {
+        color: var(--color-primary-active);
+      }
+
+      .side__foot {
+        padding: var(--space-3) var(--space-6) var(--space-5);
+      }
+
+      .side__foot .btn {
+        width: 100%;
+      }
+
+      /* ------------------------------------------------------------- entry */
+
+      .due-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .due-item:last-child {
+        border-bottom: 0;
+      }
+
+      .due-item__title {
+        color: var(--color-text-1);
+        font-size: var(--text-base);
+        line-height: var(--text-base-leading);
+        font-weight: 600;
+      }
+
+      .due-item__meta {
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      .due-start {
+        margin-top: var(--space-4);
+      }
+
+      /* ------------------------------------------------------------ result */
+
+      .result-rows {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .result-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: 10px var(--space-6);
+        border-bottom: 1px solid var(--color-border);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      .result-row:last-child {
+        border-bottom: 0;
+      }
+
+      .result-row b {
+        flex: none;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .result-row .tag {
+        margin-left: auto;
+      }
+
+      .result-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-6);
+        padding: var(--space-5) var(--space-6);
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .result-stat {
+        color: var(--color-text-3);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm-leading);
+      }
+
+      .result-stat b {
+        display: block;
+        color: var(--color-text-1);
+        font-family: var(--font-mono);
+        font-size: var(--text-lg);
+        line-height: var(--text-lg-leading);
+        font-weight: 650;
+      }
+
+      .result-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        padding: var(--space-4) var(--space-6) var(--space-5);
+      }
+
+      /* -------------------------------------------------------------- misc */
+
+      .matrix-wrap {
+        margin-top: 18px;
+        overflow-x: auto;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+
+      .matrix {
+        width: 100%;
+        min-width: 720px;
+        border-collapse: collapse;
+      }
+
+      .matrix th,
+      .matrix td {
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--color-border);
+        text-align: left;
+        vertical-align: top;
+        font-size: 13px;
+        line-height: 21px;
+      }
+
+      .matrix thead th {
+        background: var(--color-surface-subtle);
+        color: var(--color-text-3);
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .matrix tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .matrix__state {
+        width: 110px;
+        color: var(--color-text-2);
+        font-weight: 600;
+      }
+
+      .matrix td {
+        color: var(--color-text-2);
+      }
+
+      .advice {
+        margin-top: 34px;
+        padding: 20px 22px;
+        border: 1px solid var(--color-border);
+        border-left: 2px solid var(--color-primary);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+
+      .advice h2 {
+        margin: 0 0 10px;
+        font-size: 17px;
+        line-height: 26px;
+        font-weight: 600;
+      }
+
+      .advice p {
+        max-width: 86ch;
+        margin: 0 0 10px;
+        color: var(--color-text-2);
+        font-size: 14px;
+        line-height: 24px;
+        text-wrap: pretty;
+      }
+
+      .advice p:last-child {
+        margin-bottom: 0;
+      }
+
+      .advice b {
+        color: var(--color-text-1);
+      }
+
+      @media (max-width: 1040px) {
+        .two-col {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 760px) {
+        .lab {
+          width: calc(100% - 32px);
+          padding-top: 36px;
+        }
+
+        .lab__title {
+          font-size: 24px;
+          line-height: 32px;
+        }
+
+        .frame {
+          padding: 16px;
+        }
+
+        .page-head h1 {
+          font-size: 24px;
+          line-height: 32px;
+        }
+
+        .qbody,
+        .paper__body {
+          padding: var(--space-4);
+        }
+
+        .qfoot,
+        .qhead,
+        .paper__head {
+          padding-left: var(--space-4);
+          padding-right: var(--space-4);
+        }
+
+        .step-row,
+        .ladder li,
+        .result-row {
+          padding-left: var(--space-4);
+          padding-right: var(--space-4);
+        }
+
+        /* 与线上一致：窄屏不显示键盘提示 */
+        .kbd-hint {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="lab">
+      <span class="lab__kicker">PRACTICE · 练习页</span>
+      <h1 class="lab__title">练习页 · 3 版（沿用现有样式）</h1>
+      <p class="lab__lede">
+        这一版只用页面里已经在用的东西：<code>PageHeader</code> 的标题与描述、820px 居中栏、4px
+        进度条、 <code>.paper</code> 卡片（16px 标题 + 24px 内边距）、26px 标签、40 / 34px 按钮。
+        没有新组件、没有新色板、没有侧边大号数字，三版的区别只在<b>这些既有零件怎么排</b>。
+      </p>
+
+      <nav class="lab__nav" aria-label="设计稿索引">
+        <a href="#v1"><b>V1</b> 单栏延伸</a>
+        <a href="#v2"><b>V2</b> 双栏</a>
+        <a href="#v3"><b>V3</b> 单纸折叠</a>
+        <a href="#states"><b>—</b> 状态</a>
+      </nav>
+
+      <!-- ===================================================== V1 -->
+      <section class="draft" id="v1">
+        <div class="draft__head">
+          <span class="draft__id">V1</span>
+          <span class="draft__name">单栏延伸 · 给进度条加题号</span>
+          <span class="draft__badge">改动最小</span>
+        </div>
+        <p class="draft__note">
+          保持现在的 820px 单栏和两张纸的节奏，只做两件事：把 4px
+          进度条下面的说明换成<b>带题号的三列标签</b>， 并把「已答 / 答对 /
+          待复习」计数留在同一行；答案仍是题卡下方那张纸。DOM 改动只在进度区和页头。
+        </p>
+
+        <div class="frame">
+          <header class="page-head">
+            <div>
+              <h1>练习</h1>
+              <p class="page-head__desc">
+                逐题作答、查看答案后自评；每题用时自动记录，提交后进入下一题。
+              </p>
+            </div>
+            <div class="page-head__actions">
+              <span class="meta-pill">第 2 / 3 题</span>
+              <span class="meta-pill meta-pill--timer">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 7.5V12l3 1.8" />
+                </svg>
+                02:14
+              </span>
+            </div>
+          </header>
+
+          <div class="shell">
+            <div class="rail" aria-hidden="true">
+              <span class="rail__seg is-correct"></span>
+              <span class="rail__seg is-current"></span>
+              <span class="rail__seg"></span>
+            </div>
+            <div class="rail-labels">
+              <span class="rail-label is-correct"><b>01</b> 答对</span>
+              <span class="rail-label is-current"><b>02</b> 作答中</span>
+              <span class="rail-label"><b>03</b> 未开始</span>
+            </div>
+            <p class="caption">已答 1 题 · 答对 1 · 待复习 0</p>
+
+            <article class="paper paper--card">
+              <header class="qhead">
+                <div class="qhead__tags">
+                  <span class="tag">解答题</span>
+                  <span class="tag tag--point">中等</span>
+                </div>
+                <span class="qhead__meta">导数与极值</span>
+              </header>
+
+              <div class="qbody">
+                <p class="stem">求函数 <em>f(x) = x³ − 3x + 1</em> 的极值。</p>
+
+                <div class="answer-area">
+                  <p class="answer-area__label">你的作答</p>
+                  <div class="write">
+                    <span>f′(x) = 3x² − 3 = 3(x − 1)(x + 1)</span>
+                    <span>令 f′(x) = 0，得 x = 1 或 x = −1 …</span>
+                  </div>
+                </div>
+              </div>
+
+              <footer class="qfoot">
+                <div class="reveal-actions">
+                  <button class="btn btn--outline" type="button">看思路提示</button>
+                  <button class="btn btn--quiet btn--sm" type="button">直接看完整解析</button>
+                </div>
+                <div class="grade-group">
+                  <span class="grade-hint">自评</span>
+                  <div class="grade-actions">
+                    <button class="btn btn--outline grade-btn" type="button">不会</button>
+                    <button class="btn btn--primary grade-btn" type="button">会</button>
+                  </div>
+                </div>
+                <p class="kbd-hint" aria-hidden="true">
+                  <kbd>Space</kbd> 逐步展开 · <kbd>1</kbd> 不会 · <kbd>2</kbd> 会
+                </p>
+              </footer>
+            </article>
+
+            <article class="paper paper--sub">
+              <header class="paper__head">
+                <h2>答案与解析</h2>
+                <span class="paper__meta">已展开 2 / 3 阶</span>
+              </header>
+              <div class="paper__body">
+                <div class="answer-block">
+                  <p class="answer-block__label">思路提示</p>
+                  <ul class="hint-points">
+                    <li class="tag tag--point">导数</li>
+                    <li class="tag tag--point">极值</li>
+                  </ul>
+                  <p class="answer-text">先求导，再找驻点，用二阶导数或符号变化判断极大 / 极小。</p>
+                </div>
+                <div class="answer-block">
+                  <p class="answer-block__label">答案</p>
+                  <p class="answer-text">极大值 f(−1) = 3，极小值 f(1) = −1。</p>
+                </div>
+                <div class="answer-block">
+                  <div class="collapsed-row">
+                    完整解析未展开
+                    <button class="btn btn--quiet btn--sm" type="button">看完整解析</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== V2 -->
+      <section class="draft" id="v2">
+        <div class="draft__head">
+          <span class="draft__id">V2</span>
+          <span class="draft__name">双栏 · 复用详情页的 300px 侧栏</span>
+          <span class="draft__badge">推荐</span>
+        </div>
+        <p class="draft__note">
+          详情页已经是「主栏 + 300px 处理进度栏」的双栏，这里直接沿用同一套：主栏放题卡与答案纸，
+          右栏把<b>本轮进度</b>和<b>提示阶梯</b>做成两张纸。进度用行 + 单色数字，不引入新组件；
+          本题的章节与难度仍在题卡顶部，不重复占侧栏。
+        </p>
+
+        <div class="frame">
+          <header class="page-head">
+            <div>
+              <h1>练习</h1>
+              <p class="page-head__desc">
+                逐题作答、查看答案后自评；每题用时自动记录，提交后进入下一题。
+              </p>
+            </div>
+            <div class="page-head__actions">
+              <span class="meta-pill">第 2 / 3 题</span>
+              <span class="meta-pill meta-pill--timer">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 7.5V12l3 1.8" />
+                </svg>
+                02:14
+              </span>
+            </div>
+          </header>
+
+          <div class="two-col">
+            <div>
+              <article class="paper paper--card">
+                <header class="qhead">
+                  <div class="qhead__tags">
+                    <span class="tag">解答题</span>
+                    <span class="tag tag--point">中等</span>
+                  </div>
+                  <span class="qhead__meta">第 2 题 · 导数与极值</span>
+                </header>
+
+                <div class="qbody">
+                  <p class="stem">求函数 <em>f(x) = x³ − 3x + 1</em> 的极值。</p>
+
+                  <div class="answer-area">
+                    <p class="answer-area__label">你的作答</p>
+                    <div class="write">
+                      <span>f′(x) = 3x² − 3 = 3(x − 1)(x + 1)</span>
+                      <span>令 f′(x) = 0，得 x = 1 或 x = −1 …</span>
+                    </div>
+                  </div>
+                </div>
+
+                <footer class="qfoot">
+                  <div class="reveal-actions">
+                    <button class="btn btn--outline" type="button">看思路提示</button>
+                    <button class="btn btn--quiet btn--sm" type="button">直接看完整解析</button>
+                  </div>
+                  <div class="grade-group">
+                    <span class="grade-hint">自评</span>
+                    <div class="grade-actions">
+                      <button class="btn btn--outline grade-btn" type="button">不会</button>
+                      <button class="btn btn--primary grade-btn" type="button">会</button>
+                    </div>
+                  </div>
+                  <p class="kbd-hint" aria-hidden="true">
+                    <kbd>Space</kbd> 逐步展开 · <kbd>1</kbd> 不会 · <kbd>2</kbd> 会
+                  </p>
+                </footer>
+              </article>
+
+              <article class="paper paper--sub">
+                <header class="paper__head">
+                  <h2>答案与解析</h2>
+                  <span class="paper__meta">已展开 2 / 3 阶</span>
+                </header>
+                <div class="paper__body">
+                  <div class="answer-block">
+                    <p class="answer-block__label">思路提示</p>
+                    <ul class="hint-points">
+                      <li class="tag tag--point">导数</li>
+                      <li class="tag tag--point">极值</li>
+                    </ul>
+                    <p class="answer-text">
+                      先求导，再找驻点，用二阶导数或符号变化判断极大 / 极小。
+                    </p>
+                  </div>
+                  <div class="answer-block">
+                    <p class="answer-block__label">答案</p>
+                    <p class="answer-text">极大值 f(−1) = 3，极小值 f(1) = −1。</p>
+                  </div>
+                  <div class="answer-block">
+                    <div class="collapsed-row">
+                      完整解析未展开
+                      <button class="btn btn--quiet btn--sm" type="button">看完整解析</button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <aside class="side">
+              <section class="paper">
+                <header class="paper__head">
+                  <h2>本轮进度</h2>
+                  <span class="paper__meta">2 / 3</span>
+                </header>
+                <div class="step-row is-done">
+                  <b>01</b>
+                  <span>求函数极值</span>
+                  <em>答对 01:52</em>
+                </div>
+                <div class="step-row is-current">
+                  <b>02</b>
+                  <span>判断单调区间</span>
+                  <em>作答中</em>
+                </div>
+                <div class="step-row">
+                  <b>03</b>
+                  <span>求二阶导数</span>
+                  <em>未开始</em>
+                </div>
+                <p class="note">已答 1 题 · 答对 1 · 待复习 0。提交后自动进入下一题。</p>
+              </section>
+
+              <section class="paper">
+                <header class="paper__head">
+                  <h2>提示阶梯</h2>
+                  <span class="paper__meta">2 / 3</span>
+                </header>
+                <ol class="ladder">
+                  <li class="is-open"><b>1</b> 思路提示 <em>已看</em></li>
+                  <li class="is-open"><b>2</b> 参考答案 <em>已看</em></li>
+                  <li><b>3</b> 完整解析 <em>未看</em></li>
+                </ol>
+                <div class="side__foot">
+                  <button class="btn btn--outline btn--sm" type="button">看完整解析</button>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== V3 -->
+      <section class="draft" id="v3">
+        <div class="draft__head">
+          <span class="draft__id">V3</span>
+          <span class="draft__name">单纸折叠 · 答案收进题卡</span>
+        </div>
+        <p class="draft__note">
+          整页只有一张纸：题干、作答、答案、自评都在同一个容器里，答案用页面里已有的
+          <b>折叠行</b>样式（46px 行高 + 蓝色「看完整解析」）就地展开，学生不用在两张纸之间来回看。
+          页面高度最低，长题干时滚动也最少。
+        </p>
+
+        <div class="frame">
+          <header class="page-head">
+            <div>
+              <h1>练习</h1>
+              <p class="page-head__desc">
+                逐题作答、查看答案后自评；每题用时自动记录，提交后进入下一题。
+              </p>
+            </div>
+            <div class="page-head__actions">
+              <span class="meta-pill">第 2 / 3 题</span>
+              <span class="meta-pill meta-pill--timer">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="8.5" />
+                  <path d="M12 7.5V12l3 1.8" />
+                </svg>
+                02:14
+              </span>
+            </div>
+          </header>
+
+          <div class="shell">
+            <div class="rail" aria-hidden="true">
+              <span class="rail__seg is-correct"></span>
+              <span class="rail__seg is-current"></span>
+              <span class="rail__seg"></span>
+            </div>
+            <p class="caption">第 2 题 · 已答 1 · 答对 1</p>
+
+            <article class="paper paper--card">
+              <header class="qhead">
+                <div class="qhead__tags">
+                  <span class="tag">解答题</span>
+                  <span class="tag tag--point">中等</span>
+                </div>
+                <span class="qhead__meta">导数与极值</span>
+              </header>
+
+              <div class="qbody">
+                <p class="stem">求函数 <em>f(x) = x³ − 3x + 1</em> 的极值。</p>
+
+                <div class="answer-area">
+                  <p class="answer-area__label">你的作答</p>
+                  <div class="write write--short">
+                    <span>f′(x) = 3x² − 3 = 3(x − 1)(x + 1)</span>
+                    <span>令 f′(x) = 0，得 x = 1 或 x = −1 …</span>
+                  </div>
+                </div>
+
+                <div class="answer-area">
+                  <p class="answer-area__label">答案与解析 · 已展开 2 / 3 阶</p>
+                  <div class="answer-block" style="margin-top: 0; padding-top: 0; border-top: 0">
+                    <p class="answer-block__label">思路提示</p>
+                    <ul class="hint-points">
+                      <li class="tag tag--point">导数</li>
+                      <li class="tag tag--point">极值</li>
+                    </ul>
+                    <p class="answer-text">
+                      先求导，再找驻点，用二阶导数或符号变化判断极大 / 极小。
+                    </p>
+                  </div>
+                  <div class="answer-block">
+                    <p class="answer-block__label">答案</p>
+                    <p class="answer-text">极大值 f(−1) = 3，极小值 f(1) = −1。</p>
+                  </div>
+                  <div class="collapsed-row">
+                    完整解析未展开
+                    <button class="btn btn--quiet btn--sm" type="button">看完整解析</button>
+                  </div>
+                </div>
+              </div>
+
+              <footer class="qfoot">
+                <div class="reveal-actions">
+                  <button class="btn btn--outline" type="button">看思路提示</button>
+                </div>
+                <div class="grade-group">
+                  <span class="grade-hint">自评</span>
+                  <div class="grade-actions">
+                    <button class="btn btn--outline grade-btn" type="button">不会</button>
+                    <button class="btn btn--primary grade-btn" type="button">会</button>
+                  </div>
+                </div>
+                <p class="kbd-hint" aria-hidden="true">
+                  <kbd>Space</kbd> 逐步展开 · <kbd>1</kbd> 不会 · <kbd>2</kbd> 会
+                </p>
+              </footer>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== states -->
+      <section class="draft" id="states">
+        <div class="draft__head">
+          <span class="draft__id">STATES</span>
+          <span class="draft__name">状态覆盖、进入态与结果态</span>
+        </div>
+        <p class="draft__note">
+          三版共用同一套状态外形，区别只在容器数量。进入态与结果态也按现有 <code>.paper</code> 与
+          <code>.due-list</code> 的样子画，不新造面板。
+        </p>
+
+        <div class="matrix-wrap">
+          <table class="matrix">
+            <thead>
+              <tr>
+                <th scope="col">状态</th>
+                <th scope="col">V1 单栏延伸</th>
+                <th scope="col">V2 双栏</th>
+                <th scope="col">V3 单纸折叠</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="matrix__state">进入态</td>
+                <td>今日待复习纸 + 开始按钮（现状不变）</td>
+                <td>同左，右栏隐藏</td>
+                <td>同左，单栏</td>
+              </tr>
+              <tr>
+                <td class="matrix__state">答题中</td>
+                <td>进度条 + 题号标签 + 题卡 + 答案纸</td>
+                <td>左题右栏，右栏常驻进度与提示</td>
+                <td>一张纸，答案就地展开</td>
+              </tr>
+              <tr>
+                <td class="matrix__state">提示阶梯</td>
+                <td>答案纸内逐段展开，已展开段保留</td>
+                <td>侧栏阶梯高亮，正文同步展开</td>
+                <td>题卡内逐段展开</td>
+              </tr>
+              <tr>
+                <td class="matrix__state">结果态</td>
+                <td>本轮结果纸 + 对错清单（现状不变）</td>
+                <td>左结果，右栏换成掌握度与下一步</td>
+                <td>同左，单栏</td>
+              </tr>
+              <tr>
+                <td class="matrix__state">空 / 失败态</td>
+                <td colspan="3">三版都用现有 EmptyState / ErrorState，不改</td>
+              </tr>
+              <tr>
+                <td class="matrix__state">移动端</td>
+                <td>直接可用</td>
+                <td>侧栏折到题下</td>
+                <td>直接可用</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="two-col" style="margin-top: 20px">
+          <div>
+            <article class="paper">
+              <header class="paper__head">
+                <h2>进入态 · 今日待复习</h2>
+                <span class="paper__meta">3 道到期</span>
+              </header>
+              <div class="paper__body">
+                <div class="due-item">
+                  <span class="due-item__title">高等数学 · 求函数 f(x) = x³ − 3x + 1 的极值</span>
+                  <span class="due-item__meta">未掌握 · 今天到期</span>
+                </div>
+                <div class="due-item">
+                  <span class="due-item__title">线性代数 · 求 A 的特征值与特征向量</span>
+                  <span class="due-item__meta">复习中 · 逾期 1 天</span>
+                </div>
+                <div class="due-item">
+                  <span class="due-item__title">大学物理 · 刚体转动的角加速度</span>
+                  <span class="due-item__meta">未掌握 · 今天到期</span>
+                </div>
+                <button class="btn btn--primary due-start" type="button">开始混刷 · 3 题</button>
+              </div>
+            </article>
+          </div>
+
+          <aside class="side">
+            <section class="paper">
+              <header class="paper__head">
+                <h2>本轮结果</h2>
+                <span class="paper__meta">高等数学 · 3 题</span>
+              </header>
+              <div class="result-stats">
+                <span class="result-stat"><b>2 / 3</b>答对</span>
+                <span class="result-stat"><b>06:12</b>总用时</span>
+                <span class="result-stat"><b>02:04</b>平均</span>
+              </div>
+              <ul class="result-rows">
+                <li class="result-row"><b>01</b>求函数极值<span class="tag tag--ok">答对</span></li>
+                <li class="result-row">
+                  <b>02</b>判断单调区间<span class="tag tag--ok">答对</span>
+                </li>
+                <li class="result-row">
+                  <b>03</b>求二阶导数<span class="tag tag--fail">待复习</span>
+                </li>
+              </ul>
+              <div class="result-actions">
+                <button class="btn btn--primary" type="button">再练一轮</button>
+                <button class="btn btn--outline" type="button">返回错题详情</button>
+              </div>
+            </section>
+            <section class="paper">
+              <header class="paper__head">
+                <h2>掌握度</h2>
+                <span class="paper__meta">已同步</span>
+              </header>
+              <div class="step-row is-done">
+                <b>复习中</b><span>→ 已掌握</span><em>3 题答对 2</em>
+              </div>
+              <p class="note">本题组掌握度已更新；答错的题仍保留在待复习队列。</p>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <section class="advice">
+        <h2>怎么选</h2>
+        <p>
+          <b>V2 推荐。</b>它没有引入任何新样式：双栏和 300px
+          侧栏在详情页已经存在，进度行、折叠行、标签都是现成的。
+          收益是把「第几题、看到第几层提示」从页头挪到视线内，代价是主栏从 820 缩到约 800。
+        </p>
+        <p><b>V1 风险最低。</b>只动进度区与页头，几乎不碰题卡；如果演示前只剩半天，选它。</p>
+        <p>
+          <b>V3 最安静。</b
+          >页面只有一张纸，适合长题干；但答案和作答挤在一起，长题时滚动距离反而更长。
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

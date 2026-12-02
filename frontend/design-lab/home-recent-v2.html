@@ -1,0 +1,1928 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>最近错题 · 全宽 3 版 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f3f4f6;
+        --surface: #ffffff;
+        --surface-subtle: #fbfbfc;
+        --surface-hover: #fdfdfe;
+        --t1: #1b1f24;
+        --t2: #414a57;
+        --t3: #5f6775;
+        --line: #e4e6ea;
+        --line-strong: #cfd3da;
+        --page-rule: #dfe2e7;
+        --blue: #165dff;
+        --blue-hover: #0e42d2;
+        --blue-active: #0e42d2;
+        --blue-soft: #edf3ff;
+        --blue-softer: #f6f9ff;
+        --blue-border: #cfddff;
+        --red: #b42318;
+        --red-soft: #fcf2f1;
+        --red-border: #efd1cd;
+        --success: #1b6e43;
+        --warning: #8a5a00;
+        --sans:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+        --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        --math: 'Cambria Math', Cambria, 'Times New Roman', 'Songti SC', 'STSong', serif;
+        --shadow-frame: 0 1px 2px rgba(20, 28, 45, 0.05), 0 14px 40px rgba(20, 28, 45, 0.05);
+        --ink: #23272e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-width: 320px;
+        background: var(--bg);
+        color: var(--t1);
+        font-family: var(--sans);
+        font-size: 14px;
+        line-height: 22px;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button {
+        font: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+
+      .lab {
+        max-width: 1204px;
+        margin: 0 auto;
+        padding: 48px 32px 96px;
+      }
+      .lab__kicker {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 6px;
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+      }
+      .lab__kicker i {
+        width: 1px;
+        height: 11px;
+        align-self: center;
+        background: var(--line-strong);
+      }
+      .lab__kicker span:last-child {
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .lab__title {
+        margin: 8px 0 0;
+        font-size: 34px;
+        line-height: 42px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .lab__lede {
+        max-width: 880px;
+        margin: 10px 0 0;
+        color: var(--t2);
+        font-size: 15px;
+        line-height: 24px;
+      }
+      .lab__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 22px;
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 20px;
+      }
+      .lab__meta b {
+        color: var(--t2);
+        font-weight: 600;
+      }
+      .lab__meta code {
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+
+      .board {
+        margin-top: 56px;
+      }
+      .board__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 10px 12px;
+        margin-bottom: 16px;
+      }
+      .board__tag {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 10px;
+        border: 1px solid var(--blue-border);
+        border-radius: 4px;
+        background: var(--blue-softer);
+        color: var(--blue);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+      }
+      .board__head h2 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .board__head p {
+        flex: 1 1 460px;
+        margin: 0;
+        color: var(--t3);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      .board__uses {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        flex-basis: 100%;
+        margin-top: 2px;
+      }
+      .board__uses span {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 9px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface);
+        color: var(--t3);
+        font-size: 11.5px;
+        line-height: 1;
+      }
+
+      .frame {
+        overflow: hidden;
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        background: var(--surface);
+        box-shadow: var(--shadow-frame);
+      }
+      .appbar {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 56px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .appbar__brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        flex: none;
+        font-size: 15px;
+        line-height: 22px;
+      }
+      .appbar__word {
+        font-weight: 650;
+      }
+      .appbar__sep {
+        width: 1px;
+        height: 15px;
+        background: var(--line-strong);
+      }
+      .appbar__brand small {
+        color: var(--t3);
+        font-size: 14px;
+      }
+      .appbar__nav {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-left: 8px;
+      }
+      .appbar__current {
+        display: none;
+        color: var(--t3);
+        font-size: 14px;
+      }
+      .appbar__nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 34px;
+        white-space: nowrap;
+        padding: 0 10px;
+        border-radius: 4px;
+        color: var(--t2);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      .appbar__nav a[aria-current='page'] {
+        background: var(--blue-soft);
+        color: var(--blue-active);
+        font-weight: 600;
+      }
+      .appbar__right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+        color: var(--t2);
+        font-size: 14px;
+      }
+      .avatar {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--blue-soft);
+        color: var(--blue-active);
+        font-size: 14px;
+        font-weight: 650;
+        line-height: 1;
+      }
+      .chev-down {
+        width: 14px;
+        height: 14px;
+        color: var(--t3);
+      }
+
+      .viewport {
+        padding: 32px;
+      }
+
+      .sec-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .sec-no {
+        color: var(--blue);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+      }
+      .sec-title {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .sec-meta {
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 18px;
+      }
+      .sec-meta i {
+        display: inline-block;
+        width: 1px;
+        height: 11px;
+        margin: 0 9px;
+        vertical-align: -1px;
+        background: var(--line-strong);
+      }
+      .sec-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        margin-left: auto;
+        color: var(--blue-active);
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 500;
+      }
+      .sec-link:hover {
+        color: var(--blue);
+      }
+      .sec-link svg {
+        width: 13px;
+        height: 13px;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 8px;
+        border: 1px solid var(--page-rule);
+        border-radius: 4px;
+        background: var(--bg);
+        color: var(--t2);
+        font-size: 14px;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 24px;
+        padding: 0 7px;
+        border: 1px solid var(--red-border);
+        border-radius: 3px;
+        background: var(--surface);
+        color: var(--red);
+        font-size: 14px;
+        line-height: 1;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .chip__ring {
+        width: 9px;
+        height: 9px;
+        flex: none;
+        border: 1.5px solid currentColor;
+        border-radius: 50%;
+      }
+      .time {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .time svg {
+        width: 12px;
+        height: 12px;
+        opacity: 0.8;
+      }
+      .go {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        background: var(--surface);
+        color: var(--t3);
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease,
+          color 0.15s ease,
+          transform 0.15s ease;
+      }
+      .go svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .quickbar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+      }
+      .quickbar__label {
+        color: var(--t3);
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 500;
+      }
+      .quickbar__actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-left: auto;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 40px;
+        padding: 0 16px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--t2);
+        font-size: 15px;
+        line-height: 1;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .btn svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+      }
+      .btn--primary {
+        border-color: var(--blue);
+        background: var(--blue);
+        color: #fff;
+      }
+      .btn--outline {
+        border-color: var(--line-strong);
+        background: var(--surface);
+        color: var(--t2);
+      }
+
+      .qlist {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .qcard {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease;
+      }
+      .qcard:hover {
+        border-color: var(--line-strong);
+        background: var(--surface-subtle);
+      }
+      .qcard__main {
+        flex: 1;
+        min-width: 0;
+      }
+      .qcard__top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .subject {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--t2);
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .subject::before {
+        content: '';
+        width: 2px;
+        height: 12px;
+        border-radius: 1px;
+        background: var(--blue);
+      }
+      .qcard__stem {
+        display: -webkit-box;
+        margin: 3px 0 0;
+        overflow: hidden;
+        color: var(--t1);
+        font-size: 15px;
+        line-height: 24px;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+      .qcard__stem.is-bare {
+        font-family: var(--math);
+        font-size: 16px;
+        line-height: 24px;
+      }
+      .qcard__foot {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .qcard__foot .time {
+        margin-left: auto;
+      }
+      .qcard__side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        flex: none;
+        padding-top: 2px;
+      }
+      .qcard:hover .go {
+        border-color: var(--blue-border);
+        background: var(--blue-softer);
+        color: var(--blue-active);
+        transform: translateX(2px);
+      }
+
+      .shelf {
+        position: relative;
+        padding: 4px 0 2px;
+      }
+      .shelf__row {
+        display: flex;
+        align-items: flex-end;
+        gap: 20px;
+        padding: 26px 6px 6px;
+      }
+      .bookcard {
+        display: flex;
+        flex: 0 0 196px;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        color: inherit;
+      }
+      .book {
+        position: relative;
+        width: 100%;
+        max-width: 196px;
+        aspect-ratio: 196 / 236;
+        transform: rotate(var(--tilt, 0deg));
+        transition: transform 0.34s cubic-bezier(0.34, 1.4, 0.64, 1);
+      }
+      .bookcard:hover .book {
+        transform: translateY(-7px) rotate(0deg);
+      }
+      .book::after {
+        content: '';
+        position: absolute;
+        right: 8%;
+        bottom: -12px;
+        left: 8%;
+        height: 14px;
+        z-index: -1;
+        border-radius: 50%;
+        background: radial-gradient(
+          50% 60% at 50% 50%,
+          rgba(27, 31, 36, 0.18),
+          rgba(27, 31, 36, 0)
+        );
+      }
+      .book__pages {
+        position: absolute;
+        inset: 6px 2px 0 0;
+        border: 2.5px solid var(--ink);
+        border-radius: 4px 10px 10px 4px;
+        background: #fff;
+        filter: url(#ink-rough);
+      }
+      .book__pages::after {
+        content: '';
+        position: absolute;
+        inset: 14px 10px 14px 8px;
+        border-radius: 2px;
+        background: repeating-linear-gradient(
+          to bottom,
+          transparent 0 12px,
+          rgba(27, 31, 36, 0.055) 12px 13px
+        );
+      }
+      .book__cover {
+        position: absolute;
+        inset: 2px 8px 6px 10px;
+        border: 3px solid var(--ink);
+        border-radius: 3px 9px 9px 3px;
+        background: var(--cover);
+        filter: url(#ink-rough);
+      }
+      .book__ribbon {
+        position: absolute;
+        top: -10px;
+        left: 27%;
+        width: 11px;
+        height: 30px;
+        border: 2px solid var(--ink);
+        border-bottom: 0;
+        border-radius: 2px 2px 0 0;
+        background: var(--accent);
+        filter: url(#ink-rough);
+      }
+      .book__face {
+        position: absolute;
+        inset: 16px 18px 14px 24px;
+        display: flex;
+        flex-direction: column;
+      }
+      .book__kicker {
+        color: rgba(27, 31, 36, 0.45);
+        font-size: 9px;
+        line-height: 12px;
+        font-weight: 600;
+        letter-spacing: 0.2em;
+      }
+      .book__name {
+        margin-top: 2px;
+        color: var(--t1);
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .book__stem {
+        display: -webkit-box;
+        margin: 10px 0 0;
+        overflow: hidden;
+        color: var(--t1);
+        font-size: 15px;
+        line-height: 23px;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+      }
+      .book__stem.is-bare {
+        font-family: var(--math);
+        font-size: 17px;
+      }
+      .book__tags {
+        margin-top: auto;
+        overflow: hidden;
+        color: var(--t3);
+        font-size: 11px;
+        line-height: 16px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .book__cap {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-height: 24px;
+        width: 100%;
+        padding-left: 8px;
+      }
+      .book__cap .chip {
+        height: 22px;
+        padding: 0 6px;
+        font-size: 12px;
+      }
+      .book__cap .chip__ring {
+        width: 8px;
+        height: 8px;
+      }
+      .shelf__foot {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 2px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 20px;
+      }
+      .shelf__foot b {
+        color: var(--t2);
+        font-family: var(--mono);
+        font-weight: 600;
+      }
+      .shelf__foot a {
+        margin-left: auto;
+        color: var(--blue-active);
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .timeline {
+        position: relative;
+        padding-left: 26px;
+      }
+      .timeline::before {
+        content: '';
+        position: absolute;
+        top: 6px;
+        bottom: 10px;
+        left: 3px;
+        width: 1px;
+        background: var(--page-rule);
+      }
+      .day {
+        position: relative;
+        padding-bottom: 18px;
+      }
+      .day:last-of-type {
+        padding-bottom: 0;
+      }
+      .day__pin {
+        position: absolute;
+        top: 5px;
+        left: -26px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--line-strong);
+      }
+      .day--today .day__pin {
+        background: var(--blue);
+        box-shadow: 0 0 0 3px var(--blue-soft);
+      }
+      .day__head {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .day__date {
+        color: var(--t2);
+        font-family: var(--mono);
+        font-size: 12.5px;
+        line-height: 18px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .day--today .day__date {
+        color: var(--t1);
+      }
+      .day__dow {
+        color: var(--t3);
+        font-size: 11px;
+        line-height: 16px;
+      }
+      .day--today .day__dow {
+        color: var(--blue-active);
+        font-weight: 600;
+      }
+      .day__count {
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 11px;
+        line-height: 16px;
+      }
+      .day__count::before {
+        content: '·';
+        margin-right: 6px;
+        color: var(--line-strong);
+      }
+      .day__rows {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .entry {
+        display: block;
+        padding: 14px 20px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        color: inherit;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease;
+      }
+      .entry:hover {
+        border-color: var(--line-strong);
+        background: var(--surface-subtle);
+      }
+      .entry__top {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .entry__type {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 7px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--t3);
+        font-size: 11px;
+        line-height: 18px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .entry__type svg {
+        width: 12px;
+        height: 12px;
+      }
+      .entry__flag {
+        margin-left: auto;
+      }
+      .entry__time {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 11px;
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+      }
+      .entry__time svg {
+        width: 12px;
+        height: 12px;
+        opacity: 0.8;
+      }
+      .entry__body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(190px, 250px) 44px;
+        align-items: center;
+        gap: 20px;
+        margin-top: 8px;
+      }
+      .entry__main {
+        min-width: 0;
+      }
+      .entry__stem {
+        display: -webkit-box;
+        margin: 0;
+        overflow: hidden;
+        color: var(--t1);
+        font-size: 14px;
+        line-height: 22px;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+      .entry__stem.is-bare {
+        font-family: var(--math);
+        font-size: 16px;
+        line-height: 22px;
+      }
+      .entry__hint {
+        margin: 3px 0 0;
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .entry__meta {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+        padding-left: 20px;
+        border-left: 1px solid var(--line);
+      }
+      .entry__meta-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+      }
+      .entry__meta-label {
+        flex: none;
+        color: var(--t3);
+        font-size: 11px;
+        line-height: 18px;
+        letter-spacing: 0.04em;
+      }
+      .entry__meta-value {
+        overflow: hidden;
+        color: var(--t2);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 500;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .entry__meta-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        min-width: 0;
+      }
+      .entry__meta-tag {
+        padding: 0 6px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--t3);
+        font-size: 11px;
+        line-height: 17px;
+        white-space: nowrap;
+      }
+      .entry__go {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: var(--blue-soft);
+        color: var(--blue-active);
+        transition:
+          background-color 0.16s ease,
+          color 0.16s ease,
+          transform 0.16s ease;
+      }
+      .entry__go svg {
+        width: 28px;
+        height: 28px;
+      }
+      .entry:hover .entry__go,
+      .entry:focus-visible .entry__go {
+        background: var(--blue);
+        color: #fff;
+        transform: translateX(2px);
+      }
+      .timeline__foot {
+        margin-top: 12px;
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .timeline__foot b {
+        color: var(--t2);
+        font-family: var(--mono);
+        font-weight: 600;
+      }
+
+      .day__more {
+        margin-top: 8px;
+      }
+      .more {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--t2);
+        font-size: 12.5px;
+        line-height: 1;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease,
+          color 0.15s ease;
+      }
+      .more:hover {
+        border-color: var(--line-strong);
+        background: var(--surface-subtle);
+        color: var(--t1);
+      }
+      .more__dots {
+        display: inline-flex;
+        gap: 3px;
+      }
+      .more__dots i {
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: var(--t3);
+      }
+      .more:hover .more__dots i {
+        background: var(--blue);
+      }
+      .more__chev {
+        width: 12px;
+        height: 12px;
+        color: var(--t3);
+      }
+      .more:hover .more__chev {
+        color: var(--blue-active);
+      }
+      .is-collapsed {
+        display: none;
+      }
+      .is-revealed {
+        animation: entry-in 0.22s ease both;
+      }
+      @keyframes entry-in {
+        from {
+          opacity: 0;
+          transform: translateY(-4px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .notes {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px 24px;
+        margin-top: 14px;
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 19px;
+      }
+      .notes b {
+        display: block;
+        color: var(--t2);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+      }
+
+      @media (max-width: 1023px) {
+        .viewport {
+          padding: 24px;
+        }
+        .book__stem {
+          font-size: 14px;
+          line-height: 21px;
+          -webkit-line-clamp: 2;
+        }
+        .book__tags {
+          display: none;
+        }
+        .notes {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .entry__body {
+          grid-template-columns: minmax(0, 1fr) minmax(170px, 210px) 44px;
+          gap: 16px;
+        }
+      }
+      @media (max-width: 767px) {
+        .lab {
+          padding: 28px 16px 64px;
+        }
+        .lab__title {
+          font-size: 26px;
+          line-height: 34px;
+        }
+        .appbar__sep,
+        .appbar__brand small {
+          display: none;
+        }
+        .appbar__nav {
+          display: none;
+        }
+        .appbar__current {
+          display: inline;
+          margin-left: 2px;
+        }
+        .viewport {
+          padding: 16px;
+        }
+        .sec-head {
+          flex-wrap: wrap;
+          row-gap: 2px;
+        }
+        .sec-meta {
+          order: 3;
+          width: 100%;
+        }
+        .qcard__side .go {
+          display: none;
+        }
+        .shelf__row {
+          gap: 10px;
+          padding: 20px 0 4px;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+          mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+        }
+        .shelf__row::-webkit-scrollbar {
+          display: none;
+        }
+        .bookcard {
+          flex: 0 0 152px;
+        }
+        .timeline {
+          padding-left: 22px;
+        }
+        .day__pin {
+          left: -22px;
+        }
+        .entry {
+          padding: 12px 14px;
+        }
+        .entry__flag {
+          margin-left: 0;
+        }
+        .entry__body {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+        }
+        .entry__meta {
+          padding: 10px 0 0;
+          border-top: 1px solid var(--line);
+          border-left: 0;
+        }
+        .entry__go {
+          align-self: flex-end;
+          width: 40px;
+          height: 40px;
+        }
+        .entry__go svg {
+          width: 24px;
+          height: 24px;
+        }
+        .quickbar {
+          align-items: stretch;
+          flex-direction: column;
+        }
+        .quickbar__actions {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          width: 100%;
+          margin-left: 0;
+        }
+        .quickbar__actions .btn {
+          width: 100%;
+        }
+        .notes {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition: none !important;
+          animation: none !important;
+        }
+        .bookcard:hover .book {
+          transform: rotate(var(--tilt, 0deg));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <filter id="ink-rough" x="-6%" y="-6%" width="112%" height="112%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="9" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
+
+    <main class="lab">
+      <p class="lab__kicker"><span>首页</span><i></i><span>Recent questions</span></p>
+      <h1 class="lab__title">最近错题 · 全宽 3 版</h1>
+      <p class="lab__lede">
+        沿用页面现有的语言：纸面与发丝线、蓝色编号、等宽时间、圆环状态、错题本的墨线书脊与学科封面色。三版都取消原来的左右分栏，独占整行；数据、空态与跳转不变。
+      </p>
+      <div class="lab__meta">
+        <span><b>改哪一块</b> 只有「05 最近错题」，上半区与错题本页不动</span>
+        <span><b>数据</b> 演示账号真实五条 · 共 19 道</span>
+        <span><b>对照</b> <code>/</code> 首页 · <code>/questions</code> 错题本</span>
+        <span><b>本轮</b> 在 C 上继续优化：日期做组头、行宽回到整宽、时间与状态收进右上角</span>
+      </div>
+
+      <section class="board" id="a">
+        <div class="board__head">
+          <span class="board__tag">A</span>
+          <h2>清单</h2>
+          <p>五条错题是一列卡片，学科竖线、题干、知识点、状态、时间各归各位。改动最小，扫视最快。</p>
+          <div class="board__uses">
+            <span>错题本：卡片行 / 圆环状态 / 圆形箭头</span>
+            <span>首页：学科竖线 / 等宽时间</span>
+          </div>
+        </div>
+
+        <div class="frame">
+          <header class="appbar">
+            <span class="appbar__brand">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="1" y="1" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="8" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="8" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="15" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="15" width="4" height="4" rx="0.6" fill="#165dff" />
+              </svg>
+              <span class="appbar__word">Bababoi</span>
+              <span class="appbar__sep"></span>
+              <small>错题学习机</small>
+            </span>
+            <span class="appbar__current">首页</span>
+            <nav class="appbar__nav">
+              <a href="#" aria-current="page">首页</a>
+              <a href="#">错题本</a>
+              <a href="#">录入错题</a>
+              <a href="#">任务中心</a>
+            </nav>
+            <span class="appbar__right">
+              <span class="avatar">S</span>
+              <span>student01</span>
+              <svg class="chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </span>
+          </header>
+
+          <div class="viewport">
+            <section aria-labelledby="a-title">
+              <div class="sec-head">
+                <span class="sec-no">05</span>
+                <h2 class="sec-title" id="a-title">最近错题</h2>
+                <span class="sec-meta">19 道<i></i>最近录入 12-01 10:42</span>
+                <a class="sec-link" href="#">查看全部
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </a>
+              </div>
+
+              <ul class="qlist">
+                <li>
+                  <a class="qcard" href="#">
+                    <span class="qcard__main">
+                      <span class="qcard__top">
+                        <span class="subject">线性代数</span>
+                      </span>
+                      <p class="qcard__stem is-bare">1</p>
+                      <span class="qcard__foot">
+                        <span class="tag">导数</span>
+                        <span class="tag">极值</span>
+                        <span class="tag">单调性</span>
+                        <span class="time">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                          12-01 10:42
+                        </span>
+                      </span>
+                    </span>
+                    <span class="qcard__side">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="go">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                      </span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a class="qcard" href="#">
+                    <span class="qcard__main">
+                      <span class="qcard__top">
+                        <span class="subject">高等数学</span>
+                      </span>
+                      <p class="qcard__stem is-bare">1</p>
+                      <span class="qcard__foot">
+                        <span class="tag">导数</span>
+                        <span class="tag">极值</span>
+                        <span class="tag">单调性</span>
+                        <span class="time">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                          11-30 22:27
+                        </span>
+                      </span>
+                    </span>
+                    <span class="qcard__side">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="go">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                      </span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a class="qcard" href="#">
+                    <span class="qcard__main">
+                      <span class="qcard__top">
+                        <span class="subject">高等数学</span>
+                      </span>
+                      <p class="qcard__stem">任务面验证二：求导。</p>
+                      <span class="qcard__foot">
+                        <span class="tag">导数</span>
+                        <span class="tag">极值</span>
+                        <span class="tag">单调性</span>
+                        <span class="time">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                          11-29 04:11
+                        </span>
+                      </span>
+                    </span>
+                    <span class="qcard__side">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="go">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                      </span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a class="qcard" href="#">
+                    <span class="qcard__main">
+                      <span class="qcard__top">
+                        <span class="subject">概率论</span>
+                      </span>
+                      <p class="qcard__stem">任务面验证一：求期望。</p>
+                      <span class="qcard__foot">
+                        <span class="tag">导数</span>
+                        <span class="tag">极值</span>
+                        <span class="tag">单调性</span>
+                        <span class="time">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                          11-29 04:11
+                        </span>
+                      </span>
+                    </span>
+                    <span class="qcard__side">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="go">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                      </span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a class="qcard" href="#">
+                    <span class="qcard__main">
+                      <span class="qcard__top">
+                        <span class="subject">线性代数</span>
+                      </span>
+                      <p class="qcard__stem">验证任务面：求矩阵 A 的秩。</p>
+                      <span class="qcard__foot">
+                        <span class="tag">导数</span>
+                        <span class="tag">极值</span>
+                        <span class="tag">单调性</span>
+                        <span class="time">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                          11-29 04:10
+                        </span>
+                      </span>
+                    </span>
+                    <span class="qcard__side">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="go">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                      </span>
+                    </span>
+                  </a>
+                </li>
+              </ul>
+            </section>
+
+            <div class="quickbar">
+              <p class="quickbar__label">快速开始</p>
+              <div class="quickbar__actions">
+                <a class="btn btn--primary" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>录入错题</a>
+                <a class="btn btn--outline" href="#">错题本</a>
+                <a class="btn btn--outline" href="#">练习</a>
+                <a class="btn btn--outline" href="#">统计</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="notes">
+          <div><b>交互</b>整卡可点；hover 边框加深、箭头右移 2px。</div>
+          <div><b>窄屏 ≤719</b>收起圆形箭头，保留状态胶囊；题干两行，时间在标签右端。</div>
+          <div><b>减少动效</b>取消箭头位移与底色过渡。</div>
+        </div>
+      </section>
+
+      <section class="board" id="b">
+        <div class="board__head">
+          <span class="board__tag">B</span>
+          <h2>书脊</h2>
+          <p>每条错题是一本小册子的封面，立在书架上：墨线描边、学科封面底色、书签带。点封面进题，视觉上直接连到错题本。</p>
+          <div class="board__uses">
+            <span>错题本：墨线书本 / 封面色 / 书签带 / 笔记字</span>
+            <span>首页：05 编号 / 等宽时间</span>
+          </div>
+        </div>
+
+        <div class="frame">
+          <header class="appbar">
+            <span class="appbar__brand">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="1" y="1" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="8" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="8" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="15" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="15" width="4" height="4" rx="0.6" fill="#165dff" />
+              </svg>
+              <span class="appbar__word">Bababoi</span>
+              <span class="appbar__sep"></span>
+              <small>错题学习机</small>
+            </span>
+            <span class="appbar__current">首页</span>
+            <nav class="appbar__nav">
+              <a href="#" aria-current="page">首页</a>
+              <a href="#">错题本</a>
+              <a href="#">录入错题</a>
+              <a href="#">任务中心</a>
+            </nav>
+            <span class="appbar__right">
+              <span class="avatar">S</span>
+              <span>student01</span>
+              <svg class="chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </span>
+          </header>
+
+          <div class="viewport">
+            <section aria-labelledby="b-title">
+              <div class="sec-head">
+                <span class="sec-no">05</span>
+                <h2 class="sec-title" id="b-title">最近错题</h2>
+                <span class="sec-meta">19 道<i></i>最近录入 12-01 10:42</span>
+                <a class="sec-link" href="#">查看全部
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </a>
+              </div>
+
+              <div class="shelf">
+                <div class="shelf__row">
+                  <a class="bookcard" href="#" style="--cover: #e4e9ef; --accent: #414a57; --tilt: -0.9deg">
+                    <span class="book">
+                      <span class="book__pages"></span>
+                      <span class="book__cover"></span>
+                      <span class="book__ribbon"></span>
+                      <span class="book__face">
+                        <span class="book__kicker">错题</span>
+                        <span class="book__name">线性代数</span>
+                        <span class="book__stem is-bare">1</span>
+                        <span class="book__tags">导数 · 极值 · 单调性</span>
+                      </span>
+                    </span>
+                    <span class="book__cap">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="time">12-01 10:42</span>
+                    </span>
+                  </a>
+
+                  <a class="bookcard" href="#" style="--cover: #dce8ff; --accent: #165dff; --tilt: 0.6deg">
+                    <span class="book">
+                      <span class="book__pages"></span>
+                      <span class="book__cover"></span>
+                      <span class="book__ribbon"></span>
+                      <span class="book__face">
+                        <span class="book__kicker">错题</span>
+                        <span class="book__name">高等数学</span>
+                        <span class="book__stem is-bare">1</span>
+                        <span class="book__tags">导数 · 极值 · 单调性</span>
+                      </span>
+                    </span>
+                    <span class="book__cap">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="time">11-30 22:27</span>
+                    </span>
+                  </a>
+
+                  <a class="bookcard" href="#" style="--cover: #dce8ff; --accent: #165dff; --tilt: -0.5deg">
+                    <span class="book">
+                      <span class="book__pages"></span>
+                      <span class="book__cover"></span>
+                      <span class="book__ribbon"></span>
+                      <span class="book__face">
+                        <span class="book__kicker">错题</span>
+                        <span class="book__name">高等数学</span>
+                        <span class="book__stem">任务面验证二：求导。</span>
+                        <span class="book__tags">导数 · 极值 · 单调性</span>
+                      </span>
+                    </span>
+                    <span class="book__cap">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="time">11-29 04:11</span>
+                    </span>
+                  </a>
+
+                  <a class="bookcard" href="#" style="--cover: #f7ead0; --accent: #8a5a00; --tilt: 0.7deg">
+                    <span class="book">
+                      <span class="book__pages"></span>
+                      <span class="book__cover"></span>
+                      <span class="book__ribbon"></span>
+                      <span class="book__face">
+                        <span class="book__kicker">错题</span>
+                        <span class="book__name">概率论</span>
+                        <span class="book__stem">任务面验证一：求期望。</span>
+                        <span class="book__tags">导数 · 极值 · 单调性</span>
+                      </span>
+                    </span>
+                    <span class="book__cap">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="time">11-29 04:11</span>
+                    </span>
+                  </a>
+
+                  <a class="bookcard" href="#" style="--cover: #e4e9ef; --accent: #414a57; --tilt: -0.6deg">
+                    <span class="book">
+                      <span class="book__pages"></span>
+                      <span class="book__cover"></span>
+                      <span class="book__ribbon"></span>
+                      <span class="book__face">
+                        <span class="book__kicker">错题</span>
+                        <span class="book__name">线性代数</span>
+                        <span class="book__stem">验证任务面：求矩阵 A 的秩。</span>
+                        <span class="book__tags">导数 · 极值 · 单调性</span>
+                      </span>
+                    </span>
+                    <span class="book__cap">
+                      <span class="chip"><i class="chip__ring"></i>未掌握</span>
+                      <span class="time">11-29 04:10</span>
+                    </span>
+                  </a>
+                </div>
+
+                <div class="shelf__foot">
+                  <span>最近 <b>5</b> 道 · 共 <b>19</b> 道</span>
+                  <a href="#">去错题本 →</a>
+                </div>
+              </div>
+            </section>
+
+            <div class="quickbar">
+              <p class="quickbar__label">快速开始</p>
+              <div class="quickbar__actions">
+                <a class="btn btn--primary" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>录入错题</a>
+                <a class="btn btn--outline" href="#">错题本</a>
+                <a class="btn btn--outline" href="#">练习</a>
+                <a class="btn btn--outline" href="#">统计</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="notes">
+          <div><b>交互</b>悬停整本抬起 7px 并回正；封面整张可点。</div>
+          <div><b>为什么没有拉条</b>最近错题固定取前 5 条，一排放得下就不加空转的滑杆；以后超过 5 条再加横向滚动与拉条。</div>
+          <div><b>减少动效</b>取消抬起与回正，只保留静态的轻微倾斜。</div>
+        </div>
+      </section>
+
+      <section class="board" id="c">
+        <div class="board__head">
+          <span class="board__tag">C</span>
+          <h2>按天</h2>
+          <p>按录入日分组，日期做组头；每条错题沿用上方「04 最近聚焦题目」的卡片结构——学科与题型、状态与时间、题干与提示、章节与知识点、右侧圆形箭头。</p>
+          <div class="board__uses">
+            <span>错题本：卡片行 / 描边胶囊</span>
+            <span>04 聚焦卡：学科竖线 / 状态 / 元信息列 / 箭头</span>
+          </div>
+        </div>
+
+        <div class="frame">
+          <header class="appbar">
+            <span class="appbar__brand">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="1" y="1" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="8" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="8" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="15" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="15" width="4" height="4" rx="0.6" fill="#165dff" />
+              </svg>
+              <span class="appbar__word">Bababoi</span>
+              <span class="appbar__sep"></span>
+              <small>错题学习机</small>
+            </span>
+            <span class="appbar__current">首页</span>
+            <nav class="appbar__nav">
+              <a href="#" aria-current="page">首页</a>
+              <a href="#">错题本</a>
+              <a href="#">录入错题</a>
+              <a href="#">任务中心</a>
+            </nav>
+            <span class="appbar__right">
+              <span class="avatar">S</span>
+              <span>student01</span>
+              <svg class="chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </span>
+          </header>
+
+          <div class="viewport">
+            <section aria-labelledby="c-title">
+              <div class="sec-head">
+                <span class="sec-no">05</span>
+                <h2 class="sec-title" id="c-title">最近错题</h2>
+                <span class="sec-meta">19 道<i></i>最近录入 12-01 10:42</span>
+                <a class="sec-link" href="#">查看全部
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </a>
+              </div>
+
+              <div class="timeline">
+                <section class="day day--today">
+                  <span class="day__pin" aria-hidden="true"></span>
+                  <header class="day__head">
+                    <time class="day__date" datetime="2026-12-01">12-01</time>
+                    <span class="day__dow">今天</span>
+                    <span class="day__count">1 道</span>
+                  </header>
+                  <ul class="day__rows">
+                  <li>
+                    <a class="entry" href="#">
+                      <div class="entry__top">
+                        <span class="subject">线性代数</span>
+                        <span class="entry__type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h9l5 5v11H5z" /><path d="M14 4v5h5" /><path d="M8 13h8M8 16h6" /></svg>解答题</span>
+                        <span class="chip entry__flag"><i class="chip__ring"></i>未掌握</span>
+                        <time class="entry__time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>10:42</time>
+                      </div>
+                      <div class="entry__body">
+                        <div class="entry__main">
+                          <p class="entry__stem is-bare">1</p>
+                          <p class="entry__hint">写出完整解答过程</p>
+                        </div>
+                        <div class="entry__meta">
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">章节</span>
+                            <span class="entry__meta-value">未归类</span>
+                          </div>
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">知识点</span>
+                            <span class="entry__meta-tags">
+                              <span class="entry__meta-tag">导数</span>
+                              <span class="entry__meta-tag">极值</span>
+                              <span class="entry__meta-tag">单调性</span>
+                            </span>
+                          </div>
+                        </div>
+                        <span class="entry__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></span>
+                      </div>
+                    </a>
+                  </li>
+                  </ul>
+                </section>
+                <section class="day ">
+                  <span class="day__pin" aria-hidden="true"></span>
+                  <header class="day__head">
+                    <time class="day__date" datetime="2026-11-30">11-30</time>
+                    <span class="day__dow">昨天</span>
+                    <span class="day__count">1 道</span>
+                  </header>
+                  <ul class="day__rows">
+                  <li>
+                    <a class="entry" href="#">
+                      <div class="entry__top">
+                        <span class="subject">高等数学</span>
+                        <span class="entry__type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h9l5 5v11H5z" /><path d="M14 4v5h5" /><path d="M8 13h8M8 16h6" /></svg>解答题</span>
+                        <span class="chip entry__flag"><i class="chip__ring"></i>未掌握</span>
+                        <time class="entry__time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>22:27</time>
+                      </div>
+                      <div class="entry__body">
+                        <div class="entry__main">
+                          <p class="entry__stem is-bare">1</p>
+                          <p class="entry__hint">写出完整解答过程</p>
+                        </div>
+                        <div class="entry__meta">
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">章节</span>
+                            <span class="entry__meta-value">未归类</span>
+                          </div>
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">知识点</span>
+                            <span class="entry__meta-tags">
+                              <span class="entry__meta-tag">导数</span>
+                              <span class="entry__meta-tag">极值</span>
+                              <span class="entry__meta-tag">单调性</span>
+                            </span>
+                          </div>
+                        </div>
+                        <span class="entry__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></span>
+                      </div>
+                    </a>
+                  </li>
+                  </ul>
+                </section>
+                <section class="day ">
+                  <span class="day__pin" aria-hidden="true"></span>
+                  <header class="day__head">
+                    <time class="day__date" datetime="2026-11-29">11-29</time>
+                    <span class="day__dow">周日</span>
+                    <span class="day__count">5 道</span>
+                  </header>
+                  <ul class="day__rows" id="day-1129">
+                  <li>
+                    <a class="entry" href="#">
+                      <div class="entry__top">
+                        <span class="subject">高等数学</span>
+                        <span class="entry__type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h9l5 5v11H5z" /><path d="M14 4v5h5" /><path d="M8 13h8M8 16h6" /></svg>解答题</span>
+                        <span class="chip entry__flag"><i class="chip__ring"></i>未掌握</span>
+                        <time class="entry__time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>04:11</time>
+                      </div>
+                      <div class="entry__body">
+                        <div class="entry__main">
+                          <p class="entry__stem">任务面验证二：求导。</p>
+                          <p class="entry__hint">写出完整解答过程</p>
+                        </div>
+                        <div class="entry__meta">
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">章节</span>
+                            <span class="entry__meta-value">未归类</span>
+                          </div>
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">知识点</span>
+                            <span class="entry__meta-tags">
+                              <span class="entry__meta-tag">导数</span>
+                              <span class="entry__meta-tag">极值</span>
+                              <span class="entry__meta-tag">单调性</span>
+                            </span>
+                          </div>
+                        </div>
+                        <span class="entry__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></span>
+                      </div>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="entry" href="#">
+                      <div class="entry__top">
+                        <span class="subject">概率论</span>
+                        <span class="entry__type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="7" r="1.2" /><circle cx="6" cy="12" r="1.2" /><circle cx="6" cy="17" r="1.2" /><path d="M10 7h9M10 12h9M10 17h9" /></svg>选择题</span>
+                        <span class="chip entry__flag"><i class="chip__ring"></i>未掌握</span>
+                        <time class="entry__time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>04:11</time>
+                      </div>
+                      <div class="entry__body">
+                        <div class="entry__main">
+                          <p class="entry__stem">设随机变量 X、Y 都服从标准正态分布，则（ ）。</p>
+                          <p class="entry__hint">从选项中选择正确答案</p>
+                        </div>
+                        <div class="entry__meta">
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">章节</span>
+                            <span class="entry__meta-value">未归类</span>
+                          </div>
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">知识点</span>
+                            <span class="entry__meta-tags">
+                              <span class="entry__meta-tag">导数</span>
+                              <span class="entry__meta-tag">极值</span>
+                              <span class="entry__meta-tag">单调性</span>
+                            </span>
+                          </div>
+                        </div>
+                        <span class="entry__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></span>
+                      </div>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="entry" href="#">
+                      <div class="entry__top">
+                        <span class="subject">高等数学</span>
+                        <span class="entry__type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 15h16" stroke-dasharray="2.5 3" /><path d="M8 9h8" /></svg>填空题</span>
+                        <span class="chip entry__flag"><i class="chip__ring"></i>未掌握</span>
+                        <time class="entry__time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>04:10</time>
+                      </div>
+                      <div class="entry__body">
+                        <div class="entry__main">
+                          <p class="entry__stem">计算极限 lim(x→0) sin 3x / x = ___。</p>
+                          <p class="entry__hint">补全题目中的 1 处空格</p>
+                        </div>
+                        <div class="entry__meta">
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">章节</span>
+                            <span class="entry__meta-value">未归类</span>
+                          </div>
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">知识点</span>
+                            <span class="entry__meta-tags">
+                              <span class="entry__meta-tag">导数</span>
+                              <span class="entry__meta-tag">极值</span>
+                              <span class="entry__meta-tag">单调性</span>
+                            </span>
+                          </div>
+                        </div>
+                        <span class="entry__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="is-collapsed">
+                    <a class="entry" href="#">
+                      <div class="entry__top">
+                        <span class="subject">线性代数</span>
+                        <span class="entry__type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h9l5 5v11H5z" /><path d="M14 4v5h5" /><path d="M8 13h8M8 16h6" /></svg>解答题</span>
+                        <span class="chip entry__flag"><i class="chip__ring"></i>未掌握</span>
+                        <time class="entry__time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>04:09</time>
+                      </div>
+                      <div class="entry__body">
+                        <div class="entry__main">
+                          <p class="entry__stem">验证任务面：求矩阵 A 的秩。</p>
+                          <p class="entry__hint">写出完整解答过程</p>
+                        </div>
+                        <div class="entry__meta">
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">章节</span>
+                            <span class="entry__meta-value">未归类</span>
+                          </div>
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">知识点</span>
+                            <span class="entry__meta-tags">
+                              <span class="entry__meta-tag">导数</span>
+                              <span class="entry__meta-tag">极值</span>
+                              <span class="entry__meta-tag">单调性</span>
+                            </span>
+                          </div>
+                        </div>
+                        <span class="entry__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="is-collapsed">
+                    <a class="entry" href="#">
+                      <div class="entry__top">
+                        <span class="subject">高等数学</span>
+                        <span class="entry__type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h9l5 5v11H5z" /><path d="M14 4v5h5" /><path d="M8 13h8M8 16h6" /></svg>解答题</span>
+                        <span class="chip entry__flag"><i class="chip__ring"></i>未掌握</span>
+                        <time class="entry__time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>04:09</time>
+                      </div>
+                      <div class="entry__body">
+                        <div class="entry__main">
+                          <p class="entry__stem">验证进行中状态：求 x² 的导数。</p>
+                          <p class="entry__hint">写出完整解答过程</p>
+                        </div>
+                        <div class="entry__meta">
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">章节</span>
+                            <span class="entry__meta-value">未归类</span>
+                          </div>
+                          <div class="entry__meta-row">
+                            <span class="entry__meta-label">知识点</span>
+                            <span class="entry__meta-tags">
+                              <span class="entry__meta-tag">导数</span>
+                              <span class="entry__meta-tag">极值</span>
+                              <span class="entry__meta-tag">单调性</span>
+                            </span>
+                          </div>
+                        </div>
+                        <span class="entry__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></span>
+                      </div>
+                    </a>
+                  </li>
+                  </ul>
+                  <div class="day__more">
+                    <button class="more" type="button" aria-expanded="false" aria-controls="day-1129" data-more="day-1129">
+                      <span class="more__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                      <span class="more__text">展开剩余 2 道</span>
+                      <svg class="more__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                  </div>
+                </section>
+                <p class="timeline__foot">近 <b>3</b> 天 · <b>7</b> 道 · 单日最多 <b>5</b> 道</p>
+              </div>
+            </section>
+
+            <div class="quickbar">
+              <p class="quickbar__label">快速开始</p>
+              <div class="quickbar__actions">
+                <a class="btn btn--primary" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>录入错题</a>
+                <a class="btn btn--outline" href="#">错题本</a>
+                <a class="btn btn--outline" href="#">练习</a>
+                <a class="btn btn--outline" href="#">统计</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="notes">
+          <div><b>折叠</b>单日先显示 3 条；多出时出现「···」胶囊，每次再展开 5 条，全部展开后按钮消失。</div>
+          <div><b>分组</b>日期做组头并带当天条数；今天用蓝点和蓝色「今天」标出。</div>
+          <div><b>题型</b>选择题 / 填空题 / 解答题各换图标与提示：从选项中选择、补全空格、写出过程。</div>
+          <div><b>窄屏 ≤719</b>卡片竖排：元信息落到题干下方，箭头靠右；状态回到题头。</div>
+          <div><b>减少动效</b>关闭卡片底色过渡与箭头位移。</div>
+        </div>
+      </section>
+    </main>
+      <script>
+      (() => {
+        document.querySelectorAll('[data-more]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const list = document.getElementById(btn.dataset.more);
+            if (!list) return;
+            const hidden = [...list.querySelectorAll('.is-collapsed')];
+            const batch = hidden.slice(0, 5);
+            batch.forEach((item) => {
+              item.classList.remove('is-collapsed');
+              item.classList.add('is-revealed');
+            });
+            const remain = hidden.length - batch.length;
+            if (remain <= 0) {
+              const wrap = btn.closest('.day__more');
+              if (wrap) wrap.hidden = true;
+              btn.setAttribute('aria-expanded', 'true');
+              return;
+            }
+            const label = btn.querySelector('.more__text');
+            if (label) label.textContent = `展开剩余 ${remain} 道`;
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -25,7 +25,7 @@ from app.ai.pipeline import run as pipeline_run
 from app.core.config import settings
 from app.db.base import utcnow
 from app.models import GeneratedQuestion, GenerationTask, Question, User
-from app.services import ai_log
+from app.services import ai_log, subject_service
 from app.services.question_service import sync_tags, to_storage
 from app.services.task_service import segment_difficulty
 
@@ -83,7 +83,6 @@ def _question_payload(session: Session, question_id: int) -> dict:
     analysis = question.analysis or {}
     return {
         "subject": question.subject,
-        "chapter": question.chapter,
         "question_type": question.question_type,
         "content_md": question.content_md,
         "answer_md": question.answer_md,
@@ -239,6 +238,14 @@ def _apply_analysis(session_factory: sessionmaker, task_id: int, result) -> None
         # answer_md/explanation_md 属于题目本体，不塞进 analysis JSON（确认单 14 号 §3）：
         # 两处都存就会各说各话，前端详情页读的是 question.answer_md。
         question.analysis = analysis.model_dump(exclude={"answer_md", "explanation_md"})
+        ai_subject = (analysis.subject or "").strip()[:32]
+        if (
+            ai_subject
+            and ai_subject not in subject_service.RESERVED_NAMES
+            and question.subject in {subject_service.PENDING_SUBJECT, ""}
+        ):
+            question.subject = ai_subject
+            subject_service.ensure(session, question.user_id, ai_subject)
         # 原题已经填过的不覆盖——学生手写的答案优先于 AI 猜的
         if not (question.answer_md or "").strip():
             question.answer_md = analysis.answer_md

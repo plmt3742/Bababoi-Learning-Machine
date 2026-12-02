@@ -51,6 +51,7 @@ const emit = defineEmits<{ action: [] }>()
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  animation: calm-rise-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .state-card--compact {
@@ -60,6 +61,7 @@ const emit = defineEmits<{ action: [] }>()
 
 .state-illustration {
   display: grid;
+  animation: calm-pop-in 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s both;
   place-items: center;
   width: 40px;
   height: 40px;

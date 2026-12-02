@@ -24,7 +24,6 @@ export interface DraftBlankAnswer {
 /** Full editor snapshot needed to restore `/questions/new` in text mode. */
 export interface QuestionDraftContent {
   subject: string
-  chapter: string
   question_type: QuestionType
   content_md: string
   answer_md: string
@@ -70,7 +69,6 @@ export function normalizeDraftContent(raw: Record<string, unknown>): QuestionDra
 
   return {
     subject: readString(raw.subject),
-    chapter: readString(raw.chapter),
     question_type: readQuestionType(raw.question_type),
     content_md: readString(raw.content_md),
     answer_md: readString(raw.answer_md),
@@ -115,7 +113,6 @@ export function hasMeaningfulDraftContent(content: QuestionDraftContent): boolea
 export function draftContentKey(content: QuestionDraftContent): string {
   return JSON.stringify([
     content.subject,
-    content.chapter,
     content.question_type,
     content.content_md,
     content.answer_md,

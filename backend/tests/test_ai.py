@@ -640,41 +640,38 @@ def test_extraction_normalizes_backslash_math() -> None:
 
 
 def test_extraction_guess_fields_are_optional_and_tolerant() -> None:
-    """初判三项（subject/chapter/difficulty）：坏值降级成 None，绝不让一道认出来的题消失。
+    """初判两项（subject/difficulty）：坏值降级成 None，绝不让一道认出来的题消失。
 
     前端 FE-026 拿它们做预填，`''` 和 `None` 在它那边等价，但库里存 `''` 会多出
     一种"有值但没内容"的状态，所以统一成 None。
     """
     result = validator.validate_extraction(_extract_payload(
-        _item(1, "求 $f(x)=x^2$ 的极小值。", subject="  高等数学  ", chapter="", difficulty="中等"),
-        _item(2, "求 $g(x)=\\ln x$ 的导数。", subject=None, chapter="习题 7.1", difficulty="hard"),
+        _item(1, "求 $f(x)=x^2$ 的极小值。", subject="  高等数学  ", difficulty="中等"),
+        _item(2, "求 $g(x)=\\ln x$ 的导数。", subject=None, difficulty="hard"),
     ))
     first, second = result["questions"]
     assert first.subject == "高等数学"          # 两端空白抹掉
-    assert first.chapter is None                # 空串 → None
     assert first.difficulty is None             # 非法档位 → None，条目仍在
-    assert second.chapter == "习题 7.1"
     assert second.difficulty == "hard"
 
 
 def test_vision_prompts_state_the_two_hop_rules() -> None:
-    """第 1 跳只转录且 chapter 只认页眉；第 2 跳才做结构，且不返回 chapter。"""
+    """第 1 跳只转录；第 2 跳才做结构，且不再产出章节。"""
     text_system = prompts.vision_text_messages("data:image/jpeg;base64,AAA")[0]["content"]
-    assert "不要自己编章节名" in text_system
     assert "不要解题" in text_system
+    assert "chapter" not in text_system
 
     transcript = {
-        "chapter": "复习题六",
         "questions": [{"index": 1, "content_md": "题干"}],
         "warnings": [],
     }
     structure = prompts.vision_structure_messages(transcript)
     assert "___" in structure[0]["content"]
-    assert "不要返回 chapter" in structure[0]["content"]
+    assert "chapter" not in structure[0]["content"]
 
     given = prompts.vision_structure_messages(transcript, "概率论与数理统计")
     assert "学科背景：概率论与数理统计" in given[1]["content"]
-    assert "复习题六" in given[1]["content"], "转录原文要原样进第 2 跳"
+    assert "题干" in given[1]["content"], "转录原文要原样进第 2 跳"
 
 
 def test_mock_returns_different_output_for_the_two_hops() -> None:
@@ -687,13 +684,13 @@ def test_mock_returns_different_output_for_the_two_hops() -> None:
     import json
 
     first = json.loads(step1.text)
-    assert first["chapter"] == "复习题六"
     assert set(first["questions"][0]) == {"index", "content_md"}
+    assert "chapter" not in first
 
     step2 = client.complete(
         "vision",
         prompts.vision_structure_messages(
-            {"chapter": "复习题六", "questions": [], "warnings": []}
+            {"questions": [], "warnings": []}
         ),
     )
     second = json.loads(step2.text)

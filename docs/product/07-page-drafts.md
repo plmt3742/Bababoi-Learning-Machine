@@ -218,7 +218,7 @@
 - 草稿：`GET /drafts/me` + localStorage
 - 图片：`POST /uploads/images`（裁剪后）→ `POST /questions/from-image`（返回 `questions[]`，1..N 道）
 **数据流出**：
-- 保存：确认后的每道题 `POST /questions`（`content_md`、`answer_md`、`explanation_md`、`question_type`、`options`、`blanks`、`subject`、`chapter`、`tags`、`source_type`、`image_path`）→ 每道 `question + task_id`
+- 保存：确认后的每道题 `POST /questions`（`content_md`、`answer_md`、`explanation_md`、`question_type`、`options`、`blanks`、`subject`、`tags`、`source_type`、`image_path`）→ 每道 `question + task_id`
 - 草稿：`PUT /drafts/me`（防抖 5s）、`DELETE /drafts/me`
 **状态**：draft / cropping / uploading / extracting / confirming_items（逐条编辑/删除）/ editing / saving / saved / error。
 **跳转**：保存成功 → TASK-01 或 QDETAIL-01；取消 → 三选项（取消退出 / 保存草稿 / 直接退出）；图片提取失败 → 退回文本。
@@ -234,6 +234,8 @@
 ---
 
 ## 5. TASK-01 任务中心（P0）
+
+> 2026-12-02 已按 Calm Academic 重构为纸面 hero + 按天分组任务卡片流，实际布局与交互以 `03-page-specs.md` 4.7 与 `04-design-system.md` 为准；下方线框仅保留历史参考。
 
 **目的**：看录入记录、后台整理/生题状态、失败重试、草稿入口。
 **路由**：`/tasks`

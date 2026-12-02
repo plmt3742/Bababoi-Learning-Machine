@@ -4,40 +4,89 @@
       "AdminGeneratedQuestion": {
         "properties": {
           "answerMd": {
-            "title": "Answermd",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answermd"
           },
           "contentMd": {
             "title": "Contentmd",
             "type": "string"
           },
           "difficulty": {
-            "title": "Difficulty",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
           },
           "explanationMd": {
-            "title": "Explanationmd",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanationmd"
           },
           "id": {
             "title": "Id",
             "type": "integer"
           },
           "model": {
-            "title": "Model",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
           },
           "promptVersion": {
-            "title": "Promptversion",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promptversion"
           },
           "questionType": {
-            "title": "Questiontype",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questiontype"
           },
           "targetIndex": {
-            "title": "Targetindex",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetindex"
           },
           "validationScore": {
             "anyOf": [
@@ -64,7 +113,6 @@
           "difficulty",
           "targetIndex",
           "validationStatus",
-          "validationScore",
           "model",
           "promptVersion"
         ],
@@ -181,10 +229,6 @@
             "title": "Analysis",
             "type": "string"
           },
-          "chapter": {
-            "title": "Chapter",
-            "type": "string"
-          },
           "createdAt": {
             "title": "Createdat",
             "type": "string"
@@ -246,7 +290,6 @@
           "excerpt",
           "username",
           "subject",
-          "chapter",
           "type",
           "status",
           "flagged",
@@ -267,8 +310,15 @@
             "type": "string"
           },
           "answerMd": {
-            "title": "Answermd",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answermd"
           },
           "blanks": {
             "anyOf": [
@@ -278,10 +328,6 @@
               }
             ],
             "title": "Blanks"
-          },
-          "chapter": {
-            "title": "Chapter",
-            "type": "string"
           },
           "contentMd": {
             "title": "Contentmd",
@@ -296,8 +342,15 @@
             "type": "string"
           },
           "explanationMd": {
-            "title": "Explanationmd",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanationmd"
           },
           "flagReason": {
             "anyOf": [
@@ -404,7 +457,6 @@
           "excerpt",
           "username",
           "subject",
-          "chapter",
           "type",
           "status",
           "flagged",
@@ -1737,17 +1789,6 @@
               }
             ],
             "title": "Blanks"
-          },
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
           },
           "content_md": {
             "title": "Content Md",
@@ -3134,18 +3175,6 @@
             ],
             "title": "Blanks"
           },
-          "chapter": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
-          },
           "content_md": {
             "maxLength": 5000,
             "title": "Content Md",
@@ -3285,17 +3314,6 @@
             ],
             "title": "Blanks"
           },
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
-          },
           "content_md": {
             "title": "Content Md",
             "type": "string"
@@ -3403,7 +3421,6 @@
         "required": [
           "id",
           "subject",
-          "chapter",
           "source_type",
           "content_md",
           "answer_md",
@@ -3425,17 +3442,6 @@
       "QuestionListItem": {
         "description": "列表项：不给全文，只给 excerpt（05 §5.3/§6.4）。",
         "properties": {
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
-          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3483,7 +3489,6 @@
         "required": [
           "id",
           "subject",
-          "chapter",
           "question_type",
           "excerpt",
           "mastery_status",
@@ -3492,6 +3497,62 @@
           "created_at"
         ],
         "title": "QuestionListItem",
+        "type": "object"
+      },
+      "QuestionModerationRequest": {
+        "properties": {
+          "flagged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagged"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "QuestionModerationRequest",
+        "type": "object"
+      },
+      "QuestionModerationResult": {
+        "properties": {
+          "audit_id": {
+            "title": "Audit Id",
+            "type": "integer"
+          },
+          "question": {
+            "$ref": "#/components/schemas/AdminQuestion"
+          }
+        },
+        "required": [
+          "question",
+          "audit_id"
+        ],
+        "title": "QuestionModerationResult",
         "type": "object"
       },
       "QuestionOut": {
@@ -3531,17 +3592,6 @@
               }
             ],
             "title": "Blanks"
-          },
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
           },
           "content_md": {
             "title": "Content Md",
@@ -3634,7 +3684,6 @@
         "required": [
           "id",
           "subject",
-          "chapter",
           "source_type",
           "content_md",
           "answer_md",
@@ -3686,7 +3735,7 @@
         "type": "object"
       },
       "QuestionUpdate": {
-        "description": "PATCH /questions/{id}；05 §6.4 允许改：题干/答案/解析/学科/章节/标签/analysis/掌握状态\n+ **题型结构三字段 `question_type`/`options`/`blanks`**（issue #43 / BE-025）。\n\n题型结构原来明确写\"不在可改清单里——改题型等于换一道题，MVP 不支持\"。\n这条被 FE-027 的完整三题型编辑器推翻了：前端已经能编辑选项/空位并 PATCH 上来，\n后端不收就等于**用户改的结构静默丢失**（前端只能事后比对再提示\"后端尚未支持\"）。\n判据不新写一份：改完仍由 `validate_type_payload` 整题复核，规则只有一处。\n\nmastery_status 也在可改清单里：前端自评后顺手 PATCH（确认单 B-5 定的口径），\n后端不做「答对 N 次自动升 reviewing」的流转，那属于 P1。",
+        "description": "PATCH /questions/{id}；05 §6.4 允许改：题干/答案/解析/学科/标签/analysis/掌握状态\n+ **题型结构三字段 `question_type`/`options`/`blanks`**（issue #43 / BE-025）。\n\n题型结构原来明确写\"不在可改清单里——改题型等于换一道题，MVP 不支持\"。\n这条被 FE-027 的完整三题型编辑器推翻了：前端已经能编辑选项/空位并 PATCH 上来，\n后端不收就等于**用户改的结构静默丢失**（前端只能事后比对再提示\"后端尚未支持\"）。\n判据不新写一份：改完仍由 `validate_type_payload` 整题复核，规则只有一处。\n\nmastery_status 也在可改清单里：前端自评后顺手 PATCH（确认单 B-5 定的口径），\n后端不做「答对 N 次自动升 reviewing」的流转，那属于 P1。",
         "properties": {
           "analysis": {
             "anyOf": [
@@ -3724,18 +3773,6 @@
               }
             ],
             "title": "Blanks"
-          },
-          "chapter": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
           },
           "content_md": {
             "anyOf": [
@@ -3951,6 +3988,73 @@
           "updated_at"
         ],
         "title": "StatsOverview",
+        "type": "object"
+      },
+      "SubjectCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SubjectCreate",
+        "type": "object"
+      },
+      "SubjectDeleteOut": {
+        "properties": {
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moved"
+        ],
+        "title": "SubjectDeleteOut",
+        "type": "object"
+      },
+      "SubjectListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SubjectListOut",
+        "type": "object"
+      },
+      "SubjectOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "system": {
+            "title": "System",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "question_count",
+          "system"
+        ],
+        "title": "SubjectOut",
         "type": "object"
       },
       "SystemCheck": {
@@ -5405,7 +5509,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 64,
+                  "maxLength": 100,
                   "type": "string"
                 },
                 {
@@ -5542,6 +5646,63 @@
           }
         ],
         "summary": "Get Question",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/questions/{question_id}/moderation": {
+      "post": {
+        "operationId": "moderate_question_api_v1_admin_questions__question_id__moderation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionModerationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionModerationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Moderate Question",
         "tags": [
           "admin"
         ]
@@ -6449,6 +6610,58 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "description": "只看该时间点及之后创建的错题（ISO 8601，含时区）",
+            "in": "query",
+            "name": "created_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看该时间点及之后创建的错题（ISO 8601，含时区）",
+              "title": "Created From"
+            }
+          },
+          {
+            "description": "只看该时间点及之前创建的错题（ISO 8601，含时区）",
+            "in": "query",
+            "name": "created_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看该时间点及之前创建的错题（ISO 8601，含时区）",
+              "title": "Created To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at_desc",
+              "enum": [
+                "created_at_desc",
+                "created_at_asc"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7161,6 +7374,123 @@
         "summary": "Stats Overview",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/api/v1/subjects": {
+      "get": {
+        "operationId": "list_subjects_api_v1_subjects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Subjects",
+        "tags": [
+          "subjects"
+        ]
+      },
+      "post": {
+        "operationId": "create_subject_api_v1_subjects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Subject",
+        "tags": [
+          "subjects"
+        ]
+      }
+    },
+    "/api/v1/subjects/{name}": {
+      "delete": {
+        "operationId": "delete_subject_api_v1_subjects__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectDeleteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Subject",
+        "tags": [
+          "subjects"
         ]
       }
     },

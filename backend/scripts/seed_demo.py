@@ -84,42 +84,42 @@ DEMO_USERS = ("student01", "student02")
 
 # (题干, 题型, 学科, 章节, 答案, 解析, 掌握状态, [知识点])
 QUESTIONS = [
-    ("求函数 $f(x)=x^3-3x+1$ 的极值。", "solve", "高等数学", "导数与极值",
+    ("求函数 $f(x)=x^3-3x+1$ 的极值。", "solve", "高等数学",
      "极大值 $f(-1)=3$，极小值 $f(1)=-1$", "$f'(x)=3x^2-3$，令其为 0 得 $x=\\pm1$，列表判号得极值。",
      "reviewing", ["导数", "极值", "单调性"]),
-    ("设 $f(x)=x^2-2x+3$，则 $f(x)$ 的最小值为（ ）。", "choice", "高等数学", "函数与极限",
+    ("设 $f(x)=x^2-2x+3$，则 $f(x)$ 的最小值为（ ）。", "choice", "高等数学",
      "选 B", "配方 $f(x)=(x-1)^2+2$，最小值 2。", "unmastered",
      ["二次函数", "配方法"]),
-    ("计算极限 $\\lim_{x\\to 0}\\dfrac{\\sin 3x}{x}= $ ___。", "blank", "高等数学", "函数与极限",
+    ("计算极限 $\\lim_{x\\to 0}\\dfrac{\\sin 3x}{x}= $ ___。", "blank", "高等数学",
      "$3$", "等价无穷小 $\\sin 3x\\sim 3x$，故极限为 3。", "mastered",
      ["极限", "等价无穷小"]),
     ("在直角三角形 $ABC$ 中，$\\angle C=90^\\circ$，$AC=4$，$BC=3$，$CD$ 是斜边 $AB$ 上的高，求 $CD$。",
-     "solve", "高等数学", "几何应用",
+     "solve", "高等数学",
      "$AB=5$，由等面积 $CD=\\dfrac{AC\\cdot BC}{AB}=\\dfrac{12}{5}$。",
      "先用勾股定理求斜边，再用面积法求斜边上的高。", "unmastered", ["三角形", "勾股定理"]),
     ("设向量组 $a_1=(1,2,1)$，$a_2=(2,5,3)$，$a_3=(1,1,0)$，判断其线性相关性。", "solve",
-     "线性代数", "向量空间", "行列式为 0，故线性相关。", "把三个向量排成矩阵求秩，秩小于 3 即相关。",
+     "线性代数", "行列式为 0，故线性相关。", "把三个向量排成矩阵求秩，秩小于 3 即相关。",
      "reviewing", ["线性相关", "矩阵的秩"]),
     ("矩阵 $A=\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}$ 的特征值为 ___ 和 ___。", "blank",
-     "线性代数", "特征值", None, "解 $|A-\\lambda I|=0$ 得 $\\lambda_1=3$、$\\lambda_2=1$。",
+     "线性代数", None, "解 $|A-\\lambda I|=0$ 得 $\\lambda_1=3$、$\\lambda_2=1$。",
      "unmastered", ["特征值", "行列式"]),
-    ("设随机变量 $X,Y$ 都服从标准正态分布，则（ ）。", "choice", "概率论与数理统计", "多维随机变量",
+    ("设随机变量 $X,Y$ 都服从标准正态分布，则（ ）。", "choice", "概率论与数理统计",
      "选 C", "$X^2+Y^2$ 服从 $\\chi^2(2)$，选项里只有 C 成立。", "reviewing",
      ["正态分布", "$\\chi^2$ 分布"]),
     ("设总体 $X$ 的方差为 1，容量 $n=100$，样本均值为 5，求均值的 0.95 置信区间。", "solve",
-     "概率论与数理统计", "参数估计", "$[4.804, 5.196]$。",
+     "概率论与数理统计", "$[4.804, 5.196]$。",
      "$\\bar x\\pm z_{0.025}\\dfrac{\\sigma}{\\sqrt n}=5\\pm1.96\\times0.1$。", "unmastered",
      ["置信区间", "样本均值"]),
-    ("曲线 $y=\\ln x$ 在点 $(1,0)$ 处的切线方程为 ___。", "blank", "高等数学", "导数与极值",
+    ("曲线 $y=\\ln x$ 在点 $(1,0)$ 处的切线方程为 ___。", "blank", "高等数学",
      None, "$y'=1/x$，斜率 1，切线 $y=x-1$。", "mastered", ["切线方程", "导数"]),
     ("从总体 $X\\sim N(60,15^2)$ 中抽取容量为 100 的样本，求样本均值与总体均值之差的绝对值大于 3 的概率。",
-     "solve", "概率论与数理统计", "参数估计", "约 $0.046$。",
+     "solve", "概率论与数理统计", "约 $0.046$。",
      "$\\bar X\\sim N(60, 15^2/100)$，标准化后查表。", "reviewing", ["正态分布", "标准化"]),
-    ("计算定积分 $\\int_0^1 x\\,e^{x}\\,dx$。", "solve", "高等数学", "不定积分与定积分",
+    ("计算定积分 $\\int_0^1 x\\,e^{x}\\,dx$。", "solve", "高等数学",
      "$1$。", "分部积分：$\\int x e^x dx = (x-1)e^x + C$，代限得 1。", "mastered",
      ["分部积分", "定积分"]),
     ("设 $X_1,\\dots,X_n$ 是来自总体 $X\\sim N(\\mu,2^2)$ 的样本，下列变量中（ ）不是统计量。",
-     "choice", "概率论与数理统计", "基本概念", "选 B",
+     "choice", "概率论与数理统计", "选 B",
      "统计量不能含未知参数，B 里出现了 $\\mu$。", "unmastered", ["统计量", "样本"]),
 ]
 
@@ -195,7 +195,7 @@ def _seed_user(session, username: str) -> dict:
     anchor = existing_parent.created_at if existing_parent else utcnow()
     # 全部题目都是纯文本可作答：含图题在种子阶段没有配图，写「如图」等于演示时答不出来，
     # 所以那道三角形的题已经改成自包含文本（斜边上的高）
-    for position, (content, qtype, subject, chapter, answer, explanation, mastery, points) in enumerate(QUESTIONS):
+    for position, (content, qtype, subject, answer, explanation, mastery, points) in enumerate(QUESTIONS):
         if content in existing:
             continue
         options = None
@@ -213,7 +213,7 @@ def _seed_user(session, username: str) -> dict:
         # 每一行都先过一遍应用自己的判据：种子灌出非法行，等于把故障推迟到用户点开它那一刻
         validate_type_payload(qtype, content, options, blanks)
         question = Question(
-            user_id=user.id, subject=subject, chapter=chapter, source_type="text",
+            user_id=user.id, subject=subject, source_type="text",
             content_md=content, answer_md=answer, explanation_md=explanation,
             question_type=qtype, options=options, blanks=blanks,
             mastery_status=mastery, status="confirmed",

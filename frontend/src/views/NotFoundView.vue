@@ -31,6 +31,7 @@ import Mascot3D from '../components/common/Mascot3D.vue'
   width: 100%;
   max-width: 520px;
   padding: var(--space-7);
+  animation: calm-rise-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .not-found-view__code {

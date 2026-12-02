@@ -31,6 +31,7 @@ READ_PATHS = [
     "/api/v1/admin/alerts",
     "/api/v1/admin/system",
     "/api/v1/admin/password-requests",
+    "/api/v1/admin/questions",
     # 详情端点单独覆盖：以后把端点挪出受保护 router 时，这里要能红
     "/api/v1/admin/users/999999",
     "/api/v1/admin/questions/999999",
@@ -297,6 +298,148 @@ def test_user_detail_includes_recent_tasks_and_requests(client, db):
         f"/api/v1/admin/users/{alpha['id']}", headers=headers
     ).json()
     assert len(alpha_detail["recentTasks"]) == 3
+
+
+def test_questions_list_detail_and_moderation(client, db):
+    _seed(db)
+    headers = admin_headers(client, db)
+
+    body = client.get("/api/v1/admin/questions", headers=headers).json()
+    assert body["total"] == 2
+    active = next(row for row in body["items"] if row["status"] == "active")
+    hidden = next(row for row in body["items"] if row["status"] == "hidden")
+    assert active["username"] == "alpha"
+    assert active["generated"] == 1
+    assert active["practice"] == 1
+    assert active["hasImage"] is False
+    assert active["flagged"] is False
+    assert hidden["id"] != active["id"]
+
+    assert client.get(
+        "/api/v1/admin/questions", params={"status": "active"}, headers=headers
+    ).json()["total"] == 1
+    assert client.get(
+        "/api/v1/admin/questions", params={"status": "hidden"}, headers=headers
+    ).json()["total"] == 1
+    assert client.get(
+        "/api/v1/admin/questions", params={"q": "alpha"}, headers=headers
+    ).json()["total"] == 2
+    assert client.get(
+        "/api/v1/admin/questions", params={"q": active["id"]}, headers=headers
+    ).json()["total"] == 1
+
+    detail = client.get(
+        f"/api/v1/admin/questions/{active['id']}", headers=headers
+    ).json()
+    assert detail["contentMd"].startswith("求函数")
+    assert len(detail["generatedQuestions"]) == 1
+    assert len(detail["tasks"]) == 5
+    assert detail["recentAudit"] == []
+
+    moderated = client.post(
+        f"/api/v1/admin/questions/{active['id']}/moderation",
+        json={"hidden": True, "reason": "题干含误识别内容"},
+        headers=headers,
+    )
+    assert moderated.status_code == 200, moderated.text
+    assert moderated.json()["question"]["status"] == "hidden"
+    assert moderated.json()["audit_id"]
+    assert client.get(
+        "/api/v1/admin/questions", params={"status": "hidden"}, headers=headers
+    ).json()["total"] == 2
+
+    flagged = client.post(
+        f"/api/v1/admin/questions/{active['id']}/moderation",
+        json={"flagged": True, "reason": "模型输出明显跑题"},
+        headers=headers,
+    )
+    assert flagged.status_code == 200, flagged.text
+    assert flagged.json()["question"]["flagged"] is True
+    assert client.get(
+        "/api/v1/admin/questions", params={"flagged": True}, headers=headers
+    ).json()["total"] == 1
+
+    restored = client.post(
+        f"/api/v1/admin/questions/{active['id']}/moderation",
+        json={"hidden": False},
+        headers=headers,
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["question"]["status"] == "active"
+
+    assert client.post(
+        f"/api/v1/admin/questions/{active['id']}/moderation",
+        json={"hidden": True, "reason": "x"},
+        headers=headers,
+    ).status_code == 400
+    assert client.post(
+        f"/api/v1/admin/questions/{active['id']}/moderation",
+        json={},
+        headers=headers,
+    ).status_code == 400
+
+    student = register_user(client, username="student01")
+    assert client.post(
+        f"/api/v1/admin/questions/{active['id']}/moderation",
+        json={"hidden": True, "reason": "越权尝试"},
+        headers=auth_headers(student["access_token"]),
+    ).status_code == 403
+
+
+def test_hidden_question_is_invisible_to_student_surfaces(client, db):
+    _seed(db)
+    admin = admin_headers(client, db)
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "alpha", "password": "p@ssw0rd9"},
+    )
+    assert login.status_code == 200, login.text
+    student = auth_headers(login.json()["access_token"])
+
+    visible = client.get("/api/v1/questions", headers=student).json()
+    assert visible["total"] == 1
+    assert visible["items"][0]["subject"] == "高等数学"
+
+    assert client.get("/api/v1/stats/overview", headers=student).json()[
+        "total_questions"
+    ] == 1
+
+    active_id = visible["items"][0]["id"]
+    hidden = next(
+        row
+        for row in client.get("/api/v1/admin/questions", headers=admin).json()[
+            "items"
+        ]
+        if row["status"] == "hidden"
+    )
+    assert client.get(f"/api/v1/questions/{hidden['id']}", headers=student).status_code == 404
+
+    detail = client.get(
+        f"/api/v1/questions/{active_id}",
+        params={"include": "generated"},
+        headers=student,
+    ).json()
+    generated_id = detail["generated_questions"][0]["id"]
+
+    assert client.post(
+        f"/api/v1/admin/questions/{active_id}/moderation",
+        json={"hidden": True, "reason": "学生端可见性回归"},
+        headers=admin,
+    ).status_code == 200
+    assert client.get("/api/v1/questions", headers=student).json()["total"] == 0
+    assert client.get(f"/api/v1/questions/{active_id}", headers=student).status_code == 404
+    assert client.get("/api/v1/stats/overview", headers=student).json()[
+        "total_questions"
+    ] == 0
+    assert client.post(
+        "/api/v1/practice-records",
+        json={
+            "generated_question_id": generated_id,
+            "is_correct": True,
+            "duration_seconds": 10,
+        },
+        headers=student,
+    ).status_code == 404
 
 
 def test_tasks_list_and_timeline_use_real_fields(client, db):

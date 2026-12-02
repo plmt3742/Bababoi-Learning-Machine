@@ -27,11 +27,9 @@
       </div>
     </div>
 
-    <div class="sk-panels">
-      <div v-for="index in 2" :key="`panel-${index}`" class="sk-panel">
-        <span class="sk sk--panel-title" />
-        <span v-for="row in 4" :key="`row-${index}-${row}`" class="sk sk--panel-row" />
-      </div>
+    <div class="sk-feed">
+      <span class="sk sk--label" />
+      <span v-for="index in 3" :key="`feed-${index}`" class="sk sk--feed-card" />
     </div>
   </div>
 </template>
@@ -133,32 +131,16 @@
   margin-top: var(--space-2);
 }
 
-.sk-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.sk-panel {
+.sk-feed {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  gap: var(--space-2);
 }
 
-.sk--panel-title {
-  width: 34%;
-  height: 18px;
-  margin-bottom: var(--space-1);
-}
-
-.sk--panel-row {
+.sk--feed-card {
   width: 100%;
-  height: 44px;
+  height: 96px;
+  border-radius: var(--radius-lg);
 }
 
 @keyframes home-skeleton-pulse {
@@ -169,12 +151,6 @@
 
   50% {
     opacity: 0.45;
-  }
-}
-
-@media (max-width: 1023px) {
-  .sk-panels {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -205,13 +181,6 @@
     height: 56px;
   }
 
-  .sk-panels {
-    gap: var(--space-3);
-  }
-
-  .sk-panel {
-    padding: var(--space-4);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

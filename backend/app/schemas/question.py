@@ -224,7 +224,6 @@ class QuestionCreate(QuestionBase):
     """
 
     subject: str = Field(min_length=1, max_length=32)
-    chapter: str | None = Field(default=None, max_length=64)
     source_type: Literal["text", "image"] = "text"
     question_type: Literal["choice", "blank", "solve"]
     content_md: str = Field(max_length=CONTENT_MD_MAX)
@@ -247,7 +246,7 @@ class QuestionCreate(QuestionBase):
 
 
 class QuestionUpdate(BaseModel):
-    """PATCH /questions/{id}；05 §6.4 允许改：题干/答案/解析/学科/章节/标签/analysis/掌握状态
+    """PATCH /questions/{id}；05 §6.4 允许改：题干/答案/解析/学科/标签/analysis/掌握状态
     + **题型结构三字段 `question_type`/`options`/`blanks`**（issue #43 / BE-025）。
 
     题型结构原来明确写"不在可改清单里——改题型等于换一道题，MVP 不支持"。
@@ -260,7 +259,6 @@ class QuestionUpdate(BaseModel):
     """
 
     subject: str | None = Field(default=None, min_length=1, max_length=32)
-    chapter: str | None = Field(default=None, max_length=64)
     content_md: str | None = Field(default=None, max_length=CONTENT_MD_MAX)
     answer_md: str | None = None
     explanation_md: str | None = None
@@ -367,7 +365,6 @@ class QuestionOut(BaseModel):
 
     id: int
     subject: str
-    chapter: str | None
     source_type: str
     content_md: str
     answer_md: str | None
@@ -389,7 +386,6 @@ class QuestionListItem(BaseModel):
 
     id: int
     subject: str
-    chapter: str | None
     question_type: str
     excerpt: str
     mastery_status: str
@@ -404,7 +400,6 @@ class QuestionListItem(BaseModel):
         return cls(
             id=question.id,
             subject=question.subject,
-            chapter=question.chapter,
             question_type=question.question_type,
             excerpt=make_excerpt(question.content_md),
             mastery_status=question.mastery_status,

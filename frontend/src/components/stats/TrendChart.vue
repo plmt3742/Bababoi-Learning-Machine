@@ -71,7 +71,7 @@ function tooltipText(point: StatsTrendPoint): string {
     <div v-if="hasData" class="trend__plot" role="group" :aria-label="chartLabel">
       <ol class="trend__bars">
         <li
-          v-for="point in points"
+          v-for="(point, index) in points"
           :key="point.date"
           class="trend__col"
           tabindex="0"
@@ -82,7 +82,10 @@ function tooltipText(point: StatsTrendPoint): string {
             {{ point.practice_count }}
           </span>
           <div class="trend__track">
-            <div class="trend__bar" :style="{ height: barHeight(point.practice_count) }">
+            <div
+              class="trend__bar"
+              :style="{ height: barHeight(point.practice_count), '--trend-index': index }"
+            >
               <span
                 class="trend__bar-correct"
                 :style="{ height: correctSegmentHeight(point) }"
@@ -291,6 +294,20 @@ function tooltipText(point: StatsTrendPoint): string {
   overflow: hidden;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: var(--color-primary-soft);
+  transform-origin: bottom center;
+  animation: trend-grow 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--trend-index, 0) * 45ms);
+  transition: height 0.35s ease;
+}
+
+@keyframes trend-grow {
+  from {
+    transform: scaleY(0);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
 }
 
 .trend__bar-correct {

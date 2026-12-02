@@ -13,6 +13,9 @@ defineProps<{
       <h1>{{ title }}</h1>
       <p>{{ description }}</p>
     </div>
+    <div v-if="$slots.art" class="page-head__art">
+      <slot name="art" />
+    </div>
     <div v-if="$slots.actions" class="page-head__actions">
       <slot name="actions" />
     </div>
@@ -50,11 +53,22 @@ defineProps<{
   text-wrap: pretty;
 }
 
+.page-head__art {
+  flex: none;
+  align-self: flex-start;
+}
+
 .page-head__actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+@media (max-width: 1024px) {
+  .page-head__art {
+    display: none;
+  }
 }
 
 @media (max-width: 767px) {

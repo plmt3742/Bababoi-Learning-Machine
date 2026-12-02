@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>首页下半区 · B 台账 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-surface: #ffffff;
+        --color-bg: #f3f4f6;
+        --color-page-deep: #e9ebef;
+        --color-page-rule: #dfe2e7;
+        --color-surface-subtle: #fbfbfc;
+        --color-surface-hover: #fdfdfe;
+        --color-text-1: #1b1f24;
+        --color-text-2: #414a57;
+        --color-text-3: #5f6775;
+        --color-border: #e4e6ea;
+        --color-border-strong: #cfd3da;
+        --color-primary: #165dff;
+        --color-primary-hover: #0e42d2;
+        --color-primary-soft: #edf3ff;
+        --color-primary-softer: #f6f9ff;
+        --color-primary-border: #cfddff;
+        --color-success: #1b6e43;
+        --color-warning: #8a5a00;
+        --color-danger: #b42318;
+        --color-danger-soft: #fcf2f1;
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --text-sm: 14px;
+        --text-sm-leading: 22px;
+        --text-base: 16px;
+        --text-base-leading: 28px;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-7: 32px;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        min-width: 320px;
+        background: var(--color-bg);
+        color: var(--color-text-1);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 22px;
+        -webkit-font-smoothing: antialiased;
+      }
+      .lab-head {
+        max-width: 1140px;
+        margin: 0 auto;
+        padding: 28px 32px 0;
+      }
+      .lab-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--color-primary);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .lab-tag::before {
+        content: "";
+        width: 18px;
+        height: 1px;
+        background: var(--color-primary);
+      }
+      .lab-head h1 {
+        margin: 10px 0 6px;
+        font-size: 22px;
+        line-height: 32px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .lab-head p {
+        max-width: 780px;
+        margin: 0;
+        color: var(--color-text-3);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      .frame {
+        max-width: 1140px;
+        margin: 20px auto 48px;
+        padding: 32px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+
+      .context {
+        padding-bottom: 20px;
+        margin-bottom: 24px;
+        border-bottom: 1px solid var(--color-border);
+      }
+      .context__head {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        color: var(--color-text-2);
+      }
+      .context__no {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .context__head b { font-size: 15px; font-weight: 600; }
+      .context__head span { color: var(--color-text-3); font-size: 12px; }
+      .context__card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        margin-top: 12px;
+        padding: 14px 18px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        color: var(--color-text-3);
+        font-size: 13px;
+      }
+      .context__card b { color: var(--color-text-2); font-weight: 600; }
+
+      /* 台账：一张连续的表 */
+      .sheet {
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        background: var(--color-surface);
+      }
+      .block + .block { border-top: 1px solid var(--color-page-rule); }
+      .block__head {
+        display: grid;
+        grid-template-columns: 52px minmax(0, 1fr) auto;
+        gap: 16px;
+        align-items: center;
+        padding: 16px 20px 12px;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface-subtle);
+      }
+      .block__no {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+      }
+      .block__titles {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        min-width: 0;
+      }
+      .block__titles h2 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 26px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      .block__hint {
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 18px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .block__actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .link {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        color: var(--color-primary);
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .link:hover { color: var(--color-primary-hover); }
+      .link svg { width: 14px; height: 14px; }
+
+      /* 错题表 */
+      .q-table { width: 100%; border-collapse: collapse; }
+      .q-table th,
+      .q-table td {
+        text-align: left;
+        vertical-align: middle;
+        padding: 0 20px;
+      }
+      .q-table th {
+        height: 34px;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface);
+      }
+      .q-table td {
+        height: 58px;
+        border-bottom: 1px solid var(--color-border);
+        font-size: 14px;
+      }
+      .q-table tr:last-child td { border-bottom: 0; }
+      .q-table tbody tr { transition: background-color 0.15s ease; }
+      .q-table tbody tr:hover { background: var(--color-surface-hover); }
+      .q-table .col-subject { width: 148px; }
+      .q-table .col-tags { width: 196px; }
+      .q-table .col-time { width: 108px; text-align: right; }
+      .q-subject {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--color-text-1);
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .dot {
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--color-text-3);
+      }
+      .dot--danger { background: var(--color-danger); }
+      .dot--warn { background: var(--color-warning); }
+      .dot--ok { background: var(--color-success); }
+      .q-excerpt a {
+        display: block;
+        overflow: hidden;
+        color: var(--color-text-1);
+        font-size: 15px;
+        line-height: 24px;
+        text-decoration: none;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .q-excerpt a:hover { color: var(--color-primary); }
+      .q-status {
+        display: block;
+        margin-top: 1px;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .q-tags { color: var(--color-text-3); font-size: 13px; }
+      .q-tags span + span::before {
+        content: "·";
+        margin: 0 6px;
+        color: var(--color-border-strong);
+      }
+      .q-time {
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      /* 薄弱知识点 */
+      .w-table { width: 100%; border-collapse: collapse; }
+      .w-table th,
+      .w-table td {
+        padding: 0 20px;
+        text-align: left;
+        vertical-align: middle;
+      }
+      .w-table th {
+        height: 34px;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        border-bottom: 1px solid var(--color-border);
+      }
+      .w-table td { height: 54px; border-bottom: 1px solid var(--color-border); }
+      .w-table tr:last-child td { border-bottom: 0; }
+      .w-table tbody tr { transition: background-color 0.15s ease; }
+      .w-table tbody tr:hover { background: var(--color-surface-hover); }
+      .w-rank {
+        width: 56px;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .w-name {
+        width: 168px;
+        color: var(--color-text-1);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .w-count { width: 176px; color: var(--color-text-3); font-size: 13px; }
+      .w-count b { color: var(--color-danger); font-family: var(--font-mono); font-weight: 600; }
+      .w-meter-cell { width: 34%; }
+      .w-meter {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .w-meter .track {
+        flex: 1;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--color-page-deep);
+        overflow: hidden;
+      }
+      .w-meter .track i {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background: var(--color-text-3);
+      }
+      .w-meter b {
+        width: 44px;
+        color: var(--color-text-1);
+        font-family: var(--font-mono);
+        font-size: 14px;
+        font-weight: 600;
+        text-align: right;
+      }
+      .w-action { width: 76px; text-align: right; }
+
+      /* 任务表 */
+      .t-table { width: 100%; border-collapse: collapse; }
+      .t-table th,
+      .t-table td { padding: 0 20px; text-align: left; vertical-align: middle; }
+      .t-table th {
+        height: 34px;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        border-bottom: 1px solid var(--color-border);
+      }
+      .t-table td { height: 54px; border-bottom: 1px solid var(--color-border); }
+      .t-table tr:last-child td { border-bottom: 0; }
+      .t-title {
+        color: var(--color-text-1);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .t-sub {
+        margin-top: 1px;
+        color: var(--color-text-3);
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .t-sub code {
+        padding: 0 4px;
+        border-radius: 3px;
+        background: var(--color-danger-soft);
+        color: var(--color-danger);
+        font-family: var(--font-mono);
+        font-size: 11px;
+      }
+      .t-stage { width: 190px; }
+      .stages {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .stages i {
+        width: 22px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--color-page-deep);
+      }
+      .stages i.done { background: var(--color-primary); }
+      .stages i.now { background: var(--color-primary-border); }
+      .stages span {
+        margin-left: 6px;
+        color: var(--color-text-3);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .t-time {
+        width: 120px;
+        color: var(--color-text-3);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .t-state { width: 92px; text-align: right; }
+      .state {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .state::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .state--run { color: var(--color-primary); }
+      .state--bad { color: var(--color-danger); }
+
+      .note {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 24px;
+        padding-top: 18px;
+        border-top: 1px solid var(--color-border);
+        color: var(--color-text-3);
+        font-size: 13px;
+        line-height: 20px;
+      }
+      .note b { display: block; margin-bottom: 2px; color: var(--color-text-2); }
+
+      @media (max-width: 1023px) {
+        .q-table .col-tags,
+        .q-table td.q-tags,
+        .q-table th.col-tags { display: none; }
+        .w-count { display: none; }
+        .note { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      }
+      @media (max-width: 767px) {
+        .frame { margin: 12px; padding: 18px; }
+        .lab-head { padding: 20px 16px 0; }
+        .block__head { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 14px 14px 10px; }
+        .block__hint { display: none; }
+        .block__actions { grid-column: auto; justify-content: flex-end; }
+        .q-table .col-time,
+        .q-table td.q-time,
+        .t-stage, .t-time { display: none; }
+        .q-table th, .q-table td, .w-table th, .w-table td, .t-table th, .t-table td {
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+        .w-meter-cell { width: auto; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="lab-head">
+      <span class="lab-tag">B · 台账</span>
+      <h1>把下半区做成一张对齐的台账</h1>
+      <p>
+        解决“不清晰”：三块内容共用一套列网格，学科、题干、知识点、时间各占固定列，数字全部走等宽字形，
+        一眼能横向比较；解决“廉价”：去掉零散的小卡片，用连续的白纸、发丝线和统一的栏头建立秩序。
+      </p>
+    </header>
+
+    <main class="frame">
+      <div class="context">
+        <div class="context__head">
+          <span class="context__no">04</span>
+          <b>最近聚焦题目</b>
+          <span>上一区块，仅作节奏参照</span>
+        </div>
+        <div class="context__card">
+          <span><b>高等数学</b> · 解答题 · 章节未归类 · 知识点 导数 / 极值 / 单调性</span>
+          <span>未掌握 · 11-30 22:27</span>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <section class="block" aria-labelledby="b-recent">
+          <header class="block__head">
+            <span class="block__no">01</span>
+            <div class="block__titles">
+              <h2 id="b-recent">最近错题</h2>
+              <span class="block__hint">按录入时间倒序 · 5 条</span>
+            </div>
+            <div class="block__actions">
+              <a class="link" href="#">
+                查看全部
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </a>
+            </div>
+          </header>
+
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th class="col-subject">学科</th>
+                <th>题干</th>
+                <th class="col-tags">知识点</th>
+                <th class="col-time">录入时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-subject">
+                  <span class="q-subject"><i class="dot dot--danger"></i>高等数学</span>
+                </td>
+                <td class="q-excerpt">
+                  <a href="#">求函数 f(x)=x³−3x 的单调区间与极值。</a>
+                  <span class="q-status">状态 · 未掌握</span>
+                </td>
+                <td class="q-tags"><span>导数</span><span>极值</span><span>单调性</span></td>
+                <td class="q-time">11-30 22:27</td>
+              </tr>
+              <tr>
+                <td class="col-subject">
+                  <span class="q-subject"><i class="dot dot--danger"></i>高等数学</span>
+                </td>
+                <td class="q-excerpt">
+                  <a href="#">任务面板验证二：求偏导。</a>
+                  <span class="q-status">状态 · 未掌握</span>
+                </td>
+                <td class="q-tags"><span>导数</span><span>极值</span><span>单调性</span></td>
+                <td class="q-time">11-29 04:11</td>
+              </tr>
+              <tr>
+                <td class="col-subject">
+                  <span class="q-subject"><i class="dot dot--danger"></i>概率论</span>
+                </td>
+                <td class="q-excerpt">
+                  <a href="#">任务面板验证一：求期望。</a>
+                  <span class="q-status">状态 · 未掌握</span>
+                </td>
+                <td class="q-tags"><span>导数</span><span>极值</span><span>单调性</span></td>
+                <td class="q-time">11-29 04:11</td>
+              </tr>
+              <tr>
+                <td class="col-subject">
+                  <span class="q-subject"><i class="dot dot--danger"></i>线性代数</span>
+                </td>
+                <td class="q-excerpt">
+                  <a href="#">验证任务面板：求矩阵 A 的秩。</a>
+                  <span class="q-status">状态 · 未掌握</span>
+                </td>
+                <td class="q-tags"><span>导数</span><span>极值</span><span>单调性</span></td>
+                <td class="q-time">11-29 04:10</td>
+              </tr>
+              <tr>
+                <td class="col-subject">
+                  <span class="q-subject"><i class="dot dot--danger"></i>高等数学</span>
+                </td>
+                <td class="q-excerpt">
+                  <a href="#">验证进行中状态：求 y³ 的导数。</a>
+                  <span class="q-status">状态 · 未掌握</span>
+                </td>
+                <td class="q-tags"><span>导数</span><span>极值</span><span>单调性</span></td>
+                <td class="q-time">11-29 04:09</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="block" aria-labelledby="b-weak">
+          <header class="block__head">
+            <span class="block__no">02</span>
+            <div class="block__titles">
+              <h2 id="b-weak">薄弱知识点</h2>
+              <span class="block__hint">按错误次数排序 · Top 5</span>
+            </div>
+            <div class="block__actions">
+              <a class="link" href="#">查看统计</a>
+            </div>
+          </header>
+
+          <table class="w-table">
+            <thead>
+              <tr>
+                <th class="w-rank">#</th>
+                <th class="w-name">知识点</th>
+                <th class="w-count">错误 / 练习</th>
+                <th class="w-meter-cell">正确率</th>
+                <th class="w-action"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="w-rank">01</td>
+                <td class="w-name">单调性</td>
+                <td class="w-count">错 <b>8</b> · 练 24</td>
+                <td class="w-meter-cell">
+                  <div class="w-meter">
+                    <span class="track"><i style="width: 67%"></i></span>
+                    <b>67%</b>
+                  </div>
+                </td>
+                <td class="w-action"><a class="link" href="#">查看</a></td>
+              </tr>
+              <tr>
+                <td class="w-rank">02</td>
+                <td class="w-name">导数</td>
+                <td class="w-count">错 <b>8</b> · 练 24</td>
+                <td class="w-meter-cell">
+                  <div class="w-meter">
+                    <span class="track"><i style="width: 67%"></i></span>
+                    <b>67%</b>
+                  </div>
+                </td>
+                <td class="w-action"><a class="link" href="#">查看</a></td>
+              </tr>
+              <tr>
+                <td class="w-rank">03</td>
+                <td class="w-name">极值</td>
+                <td class="w-count">错 <b>8</b> · 练 24</td>
+                <td class="w-meter-cell">
+                  <div class="w-meter">
+                    <span class="track"><i style="width: 67%"></i></span>
+                    <b>67%</b>
+                  </div>
+                </td>
+                <td class="w-action"><a class="link" href="#">查看</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="block" aria-labelledby="b-tasks">
+          <header class="block__head">
+            <span class="block__no">03</span>
+            <div class="block__titles">
+              <h2 id="b-tasks">需要关注的任务</h2>
+              <span class="block__hint">AI 分析 / 生题进度</span>
+            </div>
+            <div class="block__actions">
+              <a class="link" href="#">
+                任务中心
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </a>
+            </div>
+          </header>
+
+          <table class="t-table">
+            <thead>
+              <tr>
+                <th>任务</th>
+                <th class="t-stage">阶段</th>
+                <th class="t-time">时间</th>
+                <th class="t-state">状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="t-title">为「高等数学 · 求偏导」生成相似题</div>
+                  <div class="t-sub">第 2 段 · 自动生成 3 道同类题</div>
+                </td>
+                <td class="t-stage">
+                  <div class="stages">
+                    <i class="done"></i><i class="now"></i><i></i>
+                    <span>生成中</span>
+                  </div>
+                </td>
+                <td class="t-time">12-01 10:24</td>
+                <td class="t-state"><span class="state state--run">进行中</span></td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="t-title">为「概率论 · 求期望」生成相似题</div>
+                  <div class="t-sub"><code>LLM_TIMEOUT</code> 生成超时，可重新提交</div>
+                </td>
+                <td class="t-stage">
+                  <div class="stages">
+                    <i class="done"></i><i></i><i></i>
+                    <span>已中断</span>
+                  </div>
+                </td>
+                <td class="t-time">12-01 09:58</td>
+                <td class="t-state"><span class="state state--bad">失败</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <div class="note">
+        <div><b>清晰来自列对齐</b>三块共用同一 20px 内边距与栏头高度，题干单行不换行，知识点用间隔点串起，扫一列就知道每条错题讲什么。</div>
+        <div><b>克制但有层级</b>标题 18px / 题干 15px / 元信息 12px 三级；状态只用一个圆点＋文字，不让彩色色块抢注意力。</div>
+        <div><b>降级规则</b>窄屏依次收起知识点、时间列，保留学科与题干；系统开启减少动效时关闭悬停过渡。</div>
+      </div>
+    </main>
+  </body>
+</html>

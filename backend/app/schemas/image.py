@@ -25,7 +25,7 @@ class ImageUploadOut(BaseModel):
 
 class FromImageRequest(BaseModel):
     image_path: str = Field(min_length=1, max_length=255)
-    # 学科只是给模型的背景提示，不构成出参：chapter/difficulty 由 analysis 任务负责，
+    # 学科只是给模型的背景提示；正式 difficulty 由 analysis 任务负责，
     # 两处都出就会各说各话（前端意见单 §二）
     subject: str | None = Field(default=None, max_length=64)
     # 跳过缓存重跑并覆盖写回：带 incomplete 的结果进缓存后，不刷新就再也拿不到别的结果
@@ -46,10 +46,9 @@ class ExtractedQuestionOut(BaseModel):
     index: int
     content_md: str
     question_type: QuestionType
-    # 初判三项，对齐前端 ExtractedImageQuestion：只用于预填/展示，
+    # 初判两项，对齐前端 ExtractedImageQuestion：只用于预填/展示，
     # 正式 difficulty 与知识点仍由 analysis 写；坏值在服务层已降级成 None
     subject: str | None = None
-    chapter: str | None = None
     difficulty: str | None = None
     # 可空是承重的（ADR-004 §5/§6.1）：识图只保证文字，结构不自洽的条目已整条降成文本，
     # 这里不会流出"2 个空位配 1 个答案"那种半套结构。前端按 question_type 渲染即可。

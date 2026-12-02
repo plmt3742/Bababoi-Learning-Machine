@@ -209,8 +209,9 @@ def _overview_content(session: Session) -> OverviewContentStats:
         questions=count(Question, Question.deleted_at.is_(None)),
         generated=count(GeneratedQuestion, GeneratedQuestion.deleted_at.is_(None)),
         practice=count(PracticeRecord),
-        # ADM-006 之前还没有标记载体；返回真实 0，不占位造数
-        flagged=0,
+        flagged=count(
+            Question, Question.flagged_at.is_not(None), Question.deleted_at.is_(None)
+        ),
         hidden=count(Question, Question.status == "hidden", Question.deleted_at.is_(None)),
     )
 

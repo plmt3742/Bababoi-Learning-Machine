@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { GenerationTargetIndex, Task } from '../../api/types'
+import StatusChip from '../common/StatusChip.vue'
 import { difficultyLabel } from '../../utils/question'
 import { segmentDifficulty, segmentStatusLabel, type SegmentStatus } from '../../utils/segments'
+import { statusChipSpec } from '../../utils/statusChip'
 import { taskFailureMessage } from '../../utils/task'
 
 const props = withDefaults(
@@ -38,22 +40,6 @@ const status = computed<SegmentStatus>(() => {
   return props.requested ? 'queued' : 'waiting'
 })
 const statusText = computed(() => segmentStatusLabel(status.value))
-const statusClass = computed(() => {
-  switch (status.value) {
-    case 'done':
-      return 'tag tag--ok'
-    case 'failed':
-      return 'tag tag--fail'
-    case 'running':
-      return 'tag tag--run'
-    case 'canceled':
-      return 'tag tag--draft'
-    case 'waiting':
-      return 'tag tag--point'
-    default:
-      return 'tag'
-  }
-})
 const errorText = computed(() => {
   if (!props.task || props.task.status !== 'failed') return ''
   return taskFailureMessage(props.task)
@@ -88,22 +74,10 @@ function handleRegenerate(): void {
     <div class="segment__head">
       <span class="segment__no" aria-hidden="true">{{ number }}</span>
       <span class="tag segment__difficulty">{{ difficultyText }}</span>
-      <span class="segment__status" :class="statusClass">
-        <span v-if="status === 'running'" class="dot" aria-hidden="true" />
-        {{ statusText }}
-      </span>
-    </div>
-
-    <p v-if="errorText" class="segment__error">
-      <code v-if="task?.error_code" class="segment__error-code">{{ task.error_code }}</code>
-      <span>{{ errorText }}</span>
-    </p>
-
-    <div class="segment__foot">
-      <span v-if="metaText" class="segment__meta">{{ metaText }}</span>
+      <StatusChip class="segment__status" :label="statusText" v-bind="statusChipSpec(status)" />
       <button
         v-if="status === 'failed'"
-        class="btn btn--quiet btn--sm segment__retry"
+        class="segment__action"
         type="button"
         :disabled="retrying || retryDisabled"
         :aria-busy="retrying"
@@ -113,7 +87,7 @@ function handleRegenerate(): void {
       </button>
       <button
         v-else-if="status === 'queued' && task"
-        class="btn btn--quiet btn--sm segment__retry"
+        class="segment__action"
         type="button"
         :disabled="canceling"
         :aria-busy="canceling"
@@ -123,12 +97,21 @@ function handleRegenerate(): void {
       </button>
       <button
         v-else-if="status === 'canceled'"
-        class="btn btn--quiet btn--sm segment__retry"
+        class="segment__action"
         type="button"
         @click="handleRegenerate"
       >
         重新生成该段
       </button>
+    </div>
+
+    <p v-if="errorText" class="segment__error">
+      <code v-if="task?.error_code" class="segment__error-code">{{ task.error_code }}</code>
+      <span>{{ errorText }}</span>
+    </p>
+
+    <div v-if="metaText" class="segment__foot">
+      <span class="segment__meta">{{ metaText }}</span>
     </div>
   </article>
 </template>
@@ -136,33 +119,34 @@ function handleRegenerate(): void {
 <style scoped>
 .segment {
   min-width: 0;
-  padding: 12px 14px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  padding: 9px 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.segment:last-child {
+  border-bottom: 0;
 }
 
 .segment--compact {
-  padding: 10px 12px 8px;
-}
-
-.segment--waiting {
-  border-style: dashed;
-  background: var(--color-surface-subtle);
+  padding: 8px 0 7px;
 }
 
 .segment--running {
-  border-color: var(--color-primary-border);
+  padding-left: 9px;
+  border-left: 2px solid var(--color-primary);
 }
 
 .segment--failed {
-  border-color: var(--color-danger-border);
+  padding-left: 9px;
+  border-left: 2px solid var(--color-danger);
   background: var(--color-danger-soft);
 }
 
 .segment--canceled {
-  border-style: dashed;
-  background: var(--color-surface-subtle);
+  background: transparent;
 }
 
 .segment__head {
@@ -174,22 +158,47 @@ function handleRegenerate(): void {
 }
 
 .segment__no {
-  color: var(--color-text-3);
+  color: var(--color-primary);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.08em;
-  line-height: 1;
+  line-height: 18px;
 }
 
 .segment__difficulty {
-  height: 24px;
-  padding: 0 7px;
-  color: var(--color-text-2);
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 18px;
 }
 
 .segment__status {
   margin-left: auto;
+}
+
+.segment__action {
+  flex: none;
+  min-height: 22px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-active);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.segment__action:hover {
+  color: var(--color-primary);
+}
+
+.segment__action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .segment__error {
@@ -197,14 +206,15 @@ function handleRegenerate(): void {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 2px 6px;
-  margin-top: 8px;
+  margin-top: 7px;
   padding: 7px 9px;
-  border: 1px solid var(--color-danger-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 0;
+  border-left: 2px solid var(--color-danger);
+  border-radius: 0;
+  background: var(--color-danger-soft);
   color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
+  font-size: 12px;
+  line-height: 19px;
   overflow-wrap: anywhere;
 }
 
@@ -220,23 +230,17 @@ function handleRegenerate(): void {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-top: 9px;
-  padding-top: 7px;
-  border-top: 1px solid var(--color-border);
+  gap: 2px 8px;
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .segment__meta {
   color: var(--color-text-3);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
+  font-size: 11px;
+  line-height: 18px;
   overflow-wrap: anywhere;
-}
-
-.segment__retry {
-  min-height: 30px;
-  margin-right: -8px;
-  padding: 0 8px;
 }
 </style>

@@ -14,6 +14,8 @@ const props = defineProps<{
   index: number
 }>()
 
+const emit = defineEmits<{ open: [] }>()
+
 const number = computed(() => String(props.index).padStart(2, '0'))
 const typeText = computed(() => questionTypeLabel(props.question.question_type))
 const difficultyText = computed(() => difficultyLabel(props.question.difficulty))
@@ -24,7 +26,6 @@ const validationClass = computed(() => {
   return 'tag--draft'
 })
 const hasOptions = computed(() => Boolean(props.question.options?.length))
-const blanks = computed(() => props.question.blanks ?? [])
 const practiceText = computed(() => {
   if (props.question.practice_count === undefined) return ''
   const total = props.question.practice_count
@@ -34,12 +35,6 @@ const practiceText = computed(() => {
     : ''
   return `练习 ${total} 次 · 答对 ${correct} 次${last}`
 })
-const hasQa = computed(
-  () =>
-    Boolean(props.question.answer_md?.trim()) ||
-    blanks.value.length > 0 ||
-    Boolean(props.question.explanation_md?.trim()),
-)
 </script>
 
 <template>
@@ -53,23 +48,25 @@ const hasQa = computed(
       </div>
     </div>
 
-    <div class="gen-card__stem">
-      <MarkdownRenderer :content="question.content_md" />
+    <div class="gen-card__body">
+      <div class="gen-card__stem">
+        <MarkdownRenderer :content="question.content_md" />
+      </div>
+
+      <ol v-if="hasOptions" class="gen-card__options">
+        <li v-for="option in question.options" :key="option.label" class="gen-card__option">
+          <span class="gen-card__option-label">{{ option.label }}</span>
+          <MarkdownRenderer :content="option.content_md" compact />
+        </li>
+      </ol>
+
+      <p v-if="practiceText" class="gen-card__practice">{{ practiceText }}</p>
     </div>
 
-    <ol v-if="hasOptions" class="gen-card__options">
-      <li v-for="option in question.options" :key="option.label" class="gen-card__option">
-        <span class="gen-card__option-label">{{ option.label }}</span>
-        <MarkdownRenderer :content="option.content_md" compact />
-      </li>
-    </ol>
-
-    <p v-if="practiceText" class="gen-card__practice">{{ practiceText }}</p>
-
-    <details class="collapse collapse--card">
-      <summary>
+    <footer class="gen-card__foot">
+      <button class="gen-card__open" type="button" aria-haspopup="dialog" @click="emit('open')">
+        查看详情
         <svg
-          class="chev"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -78,75 +75,78 @@ const hasQa = computed(
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="m9 6 6 6-6 6" />
+          <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
-        答案与解析
-        <span class="collapse__state" aria-hidden="true" />
-      </summary>
-      <div class="collapse__body">
-        <template v-if="hasQa">
-          <div v-if="question.answer_md?.trim()" class="gen-qa">
-            <span class="inline-label">答案</span>
-            <MarkdownRenderer :content="question.answer_md" />
-          </div>
-          <div v-if="blanks.length" class="gen-qa">
-            <span class="inline-label">填空答案</span>
-            <ul class="gen-blanks">
-              <li v-for="blank in blanks" :key="blank.index" class="gen-blanks__item">
-                <span class="gen-blanks__label">第 {{ blank.index }} 空</span>
-                <MarkdownRenderer :content="blank.answer_md" compact />
-              </li>
-            </ul>
-          </div>
-          <div v-if="question.explanation_md?.trim()" class="gen-qa">
-            <span class="inline-label">解析</span>
-            <MarkdownRenderer :content="question.explanation_md" />
-          </div>
-        </template>
-        <p v-else class="gen-qa-empty">暂无答案与解析。</p>
-      </div>
-    </details>
-
+      </button>
+    </footer>
   </article>
 </template>
 
 <style scoped>
 .gen-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: 15px var(--space-5) 10px;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  transition:
+    border-color 0.15s ease,
+    transform 0.16s ease;
+  animation: calm-rise-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--gen-index, 0) * 50ms);
+}
+
+.gen-card:hover {
+  border-color: var(--color-border-strong);
+  transform: translateY(-2px);
 }
 
 .gen-card__head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 6px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
 }
 
 .gen-card__no {
-  color: var(--color-primary-active);
-  font-family: var(--font-math);
-  font-size: 22px;
-  font-weight: 400;
-  line-height: 1;
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: 0.08em;
+}
+
+.gen-card__body {
+  flex: 1;
+  padding: 12px 14px 10px;
 }
 
 .gen-card__tags {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
   margin-left: auto;
+}
+
+.gen-card__tags .tag {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
 }
 
 .gen-card__stem {
   max-width: 50em;
-  margin-top: 7px;
-  font-size: var(--text-base);
-  line-height: var(--text-base-leading);
+  padding: 2px 0 2px 11px;
+  border-left: 2px solid var(--color-border-strong);
+  font-size: 14px;
+  line-height: 23px;
   font-weight: 500;
   text-wrap: pretty;
 }
@@ -166,9 +166,10 @@ const hasQa = computed(
 .gen-card__options {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-3) 0 0;
-  padding: 0;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed var(--color-border);
   list-style: none;
 }
 
@@ -183,98 +184,55 @@ const hasQa = computed(
 .gen-card__option {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  gap: 8px;
+  min-width: 0;
 }
 
 .gen-card__option-label {
   flex: none;
   min-width: 1.5em;
-  color: var(--color-text-2);
+  color: var(--color-primary);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: 11px;
   font-weight: 600;
-  line-height: var(--text-sm-leading);
+  line-height: 24px;
 }
 
-.collapse--card {
-  margin-top: 8px;
+.gen-card__foot {
+  margin-top: auto;
+  padding: 0 14px;
   border-top: 1px solid var(--color-border);
 }
 
-.gen-card .collapse__body {
-  padding-bottom: var(--space-4);
-}
-
-.gen-qa {
+.gen-card__open {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
-.gen-qa + .gen-qa {
-  margin-top: var(--space-2);
-}
-
-.gen-qa .inline-label {
-  flex: none;
-  margin-right: 0;
-  line-height: var(--text-base-leading);
-}
-
-.gen-qa :deep(.markdown-renderer) {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-base);
-  line-height: var(--text-base-leading);
-}
-
-.gen-qa :deep(.markdown-renderer p) {
-  margin-bottom: var(--space-1);
-}
-
-.gen-qa :deep(.markdown-renderer > :last-child) {
-  margin-bottom: 0;
-}
-
-.gen-blanks {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  margin: 0;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 42px;
   padding: 0;
-  list-style: none;
-}
-
-.gen-blanks__item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.gen-blanks__label {
-  flex: none;
+  border: 0;
+  background: transparent;
   color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-base-leading);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
 }
 
-.gen-qa-empty {
-  color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
+.gen-card__open svg {
+  width: 14px;
+  height: 14px;
+  transition:
+    transform 0.15s ease,
+    color 0.15s ease;
 }
 
-@media (max-width: 767px) {
-  .gen-card {
-    padding: 14px var(--space-4) 8px;
-  }
+.gen-card__open:hover {
+  color: var(--color-primary-active);
+}
+
+.gen-card__open:hover svg {
+  color: var(--color-primary);
+  transform: translateX(2px);
 }
 </style>
