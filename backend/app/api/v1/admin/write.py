@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.v1.deps import get_current_user
@@ -30,6 +30,7 @@ router = APIRouter()
 def approve_password_request(
     request_id: int,
     body: ApprovePasswordRequest,
+    response: Response,
     request: Request,
     admin: User = Depends(get_current_user),
     session: Session = Depends(get_session),
@@ -43,6 +44,7 @@ def approve_password_request(
         delivery_channel=body.delivery_channel,
         request=request,
     )
+    response.headers["Cache-Control"] = "no-store"
     return PasswordApproveResult(
         request=admin_serializers.build_password_request(session, row),
         temporary_password=temp_password,
@@ -78,6 +80,7 @@ def reject_password_request(
 )
 def regenerate_temp_password(
     request_id: int,
+    response: Response,
     request: Request,
     admin: User = Depends(get_current_user),
     session: Session = Depends(get_session),
@@ -85,6 +88,7 @@ def regenerate_temp_password(
     row, temp_password, expires, audit_id = password_reset_service.regenerate(
         session, admin, request_id, request=request
     )
+    response.headers["Cache-Control"] = "no-store"
     return PasswordApproveResult(
         request=admin_serializers.build_password_request(session, row),
         temporary_password=temp_password,

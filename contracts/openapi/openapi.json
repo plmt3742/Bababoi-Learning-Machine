@@ -1088,7 +1088,7 @@
           },
           "reason": {
             "maxLength": 255,
-            "minLength": 1,
+            "minLength": 4,
             "title": "Reason",
             "type": "string"
           },
@@ -3522,7 +3522,7 @@
         "properties": {
           "reason": {
             "maxLength": 255,
-            "minLength": 1,
+            "minLength": 4,
             "title": "Reason",
             "type": "string"
           }

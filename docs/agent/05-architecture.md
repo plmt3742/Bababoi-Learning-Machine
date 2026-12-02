@@ -1,13 +1,13 @@
 ---
 owner: 人机 / 霹雳马桶
-last_updated: 2026-11-28
+last_updated: 2026-12-02
 status: active
 read_when: 写前后端代码前；改 API/数据模型前；联调前
 ---
 
 # 05 · 架构与契约
 
-> 状态：**v0.6.46**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.6.48**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -1332,6 +1332,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-12-02 | v0.6.48 | **#145 前端 review 整改**：approve / regenerate 响应补 `Cache-Control: no-store`；regenerate 审计 `before.expires_at` 先取旧值（条件 UPDATE 会同步会话对象，原实现 before/after 记成同一个新时间）；已有 pending 的重复提交仍不消耗用户名额度、但 IP 桶照常计数（否则已知账号可被单 IP 无限重放）；提交端 `username` 先 `strip()`；approve / reject 的 `reason` 改为 `min_length=4`（与 API_CONTRACT、管理端弹窗一致）；OpenAPI 快照已重导 | 人机 |
 | 2026-12-01 | v0.6.47 | **BE-030 线上密码重置落地**：公开 `POST /auth/password-reset-requests`（固定 202 泛化、未命中不建单、pending 幂等；限流 IP 30/h + 用户名 5/h，可配置 `PASSWORD_RESET_*_RATE_*`，不存在的用户名也计数、重复 pending 不记账）；管理端 approve / reject / regenerate（条件 UPDATE 抢状态，并发只有一个成功，其余 409 `RESET_REQUEST_STATE_INVALID`；目标为管理员/自己/禁用账号拒绝；**已兑现的单不能重发**）；临时密码 12 位去易混淆字符、24h、只返回一次，不写日志/审计/库；`delivery_channel` 枚举 `wechat/phone/email/other`；改密回写 `used_at` 与清标记同一事务；过期后登录/业务/改密 403 `TEMP_PASSWORD_EXPIRED`，`/auth/me`、`/auth/logout` 放行；迁移 `b5e2d7c9a4f1`（pending 唯一：SQLite 部分索引 / MySQL 生成列 + 唯一索引）；OpenAPI 快照已重导 | 人机 |
 | 2026-12-01 | v0.6.46 | **#134/#135 登录入口加固**：登录失败双层限流——账号桶 5/60s（主防线）+ IP 桶 300/3600s（限出口总成本），成功登录只清账号桶不清 IP 桶；账号键 `strip().casefold()` 对齐 MySQL `_ci`；管理端对称（账号 5/60s + IP 20/900s），修掉「任意用户名打满管理桶锁住管理员」；用户名不存在时跑 dummy bcrypt 对齐耗时（#135）；新增 `LOGIN_IP_RATE_*`/`ADMIN_LOGIN_IP_RATE_*` 配置并纳入启动校验；无迁移、无 OpenAPI 变化 | 人机 |
 | 2026-11-30 | v0.6.45 | **首页 3D 小纸与曲线收口（#133）**：Three.js 改为动态 `import()`（不进入首屏 chunk）；WebGL 初始化失败/减少动效时回退静态 `Mascot3D`；窄屏不挂载、IntersectionObserver 与 `visibilitychange` 暂停渲染；曲线渐变 id 用 `useId()` 避免同页冲突；无 API/数据模型变化 | 霹雳马桶 / agent |

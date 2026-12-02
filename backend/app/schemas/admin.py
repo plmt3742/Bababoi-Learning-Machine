@@ -111,13 +111,13 @@ class ApprovePasswordRequest(BaseModel):
     `delivery_channel` 与前端 `PasswordResetModal.vue` 的下拉一致（审计里不各写各的）。
     """
 
-    reason: str = Field(min_length=1, max_length=255)
+    reason: str = Field(min_length=4, max_length=255)
     verified: bool = False
     delivery_channel: Literal["wechat", "phone", "email", "other"] = "wechat"
 
 
 class RejectPasswordRequest(BaseModel):
-    reason: str = Field(min_length=1, max_length=255)
+    reason: str = Field(min_length=4, max_length=255)
 
 
 class PasswordApproveResult(BaseModel):

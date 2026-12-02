@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-11-27
+last_updated: 2026-12-02
 status: active
 read_when: 开发/联调 admin 管理端前；评审监控、审计、密码重置时
 ---
@@ -154,7 +154,7 @@ read_when: 开发/联调 admin 管理端前；评审监控、审计、密码重�
 - 临时密码由后端生成（12 位左右，去除易混淆字符），只在审批响应返回一次；`Cache-Control: no-store`。
 - 不写日志/审计/数据库明文；管理端不持久化；关闭弹窗即清空。
 - 临时密码 24h 有效；过期后登录、业务接口与改密接口返回 403 `TEMP_PASSWORD_EXPIRED`，`/auth/me`、`/auth/logout` 仍放行，学生重新申请。
-- 同一学生只允许一条 `pending` 申请：SQLite 用 partial unique index，MySQL 用生成列 + 唯一索引兜底并发；重复提交对外仍是幂等 202。
+- 同一学生只允许一条 `pending` 申请：SQLite 用 partial unique index，MySQL 用生成列 + 唯一索引兜底并发；重复提交对外仍是幂等 202，不消耗用户名额度，但**按 IP 照常计数**，避免已知账号被单 IP 无限重放。
 - 审批/拒绝/重新生成用条件 UPDATE 保证并发只有一个成功；状态非法（重复 approve/reject、对非 approved 请求 regenerate）返回 409 `RESET_REQUEST_STATE_INVALID`。
 - 管理员忘记临时密码只能重新生成；旧临时密码立即失效。重新生成端点见 §5.3；审批响应丢失时也用它恢复，不重复审批。**已兑现（学生已改密，`used_at` 非空）的申请不能再重发**：会顶掉学生刚设的密码并再踢一次所有设备，返回 409 `RESET_REQUEST_STATE_INVALID`，需要重置请让学生重新申请。
 - 审批时目标为管理员/自己/禁用账号则拒绝；提交端仍返回 202，不暴露账号状态。
@@ -181,12 +181,15 @@ POST /api/v1/admin/password-requests/{id}/regenerate-temp-password
 
 ```json
 {
+  "request": PasswordRequestDTO,
   "temporary_password": "K7m2P9q4R6s8",
   "must_change_password": true,
-  "temp_password_expires_at": "2026-11-28T12:00:00Z",
+  "expires_at": "11-28 22:48",
   "audit_id": 123
 }
 ```
+
+`expires_at` 与管理端列表一致，是 UTC+8 展示串（不是 ISO）；临时密码明文只在这里出现一次，响应带 `Cache-Control: no-store`。
 
 ### 5.4 强制改密门禁
 

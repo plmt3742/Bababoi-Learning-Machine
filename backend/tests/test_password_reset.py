@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db.base import Base, utcnow
-from app.models import PasswordResetRequest, User
+from app.models import AdminAuditLog, PasswordResetRequest, User
 from tests.conftest import admin_headers, auth_headers, register_user
 
 SUBMIT = "/api/v1/auth/password-reset-requests"
@@ -110,6 +110,28 @@ def test_duplicate_pending_does_not_consume_quota(client, db):
         session.close()
 
 
+def test_duplicate_pending_still_counts_against_ip_quota(client, db):
+    """用户名额度不记，但 IP 桶必须计数：否则已知 pending 账号可被单 IP 无限重放。"""
+    register_user(client, username="stu_dup_ip")
+    assert _submit(client, "stu_dup_ip").status_code == 202
+    for _ in range(29):
+        assert _submit(client, "stu_dup_ip").status_code == 202
+    blocked = _submit(client, "stu_dup_ip")
+    assert blocked.status_code == 429
+    assert blocked.json()["detail"]["code"] == "AUTH_RATE_LIMITED"
+
+
+def test_submit_trims_username_whitespace(client, db):
+    register_user(client, username="stu_trim")
+    assert _submit(client, "  stu_trim  ").status_code == 202
+    session = db()
+    try:
+        row = session.scalars(select(PasswordResetRequest)).one()
+        assert row.username == "stu_trim"
+    finally:
+        session.close()
+
+
 def test_pending_unique_index_blocks_concurrent_insert(tmp_path):
     """模型声明的部分唯一索引：并发重复提交由 DB 兜底，不靠先查后插。"""
     engine = create_engine(f"sqlite:///{(tmp_path / 'uq.db').as_posix()}")
@@ -141,6 +163,7 @@ def test_approve_issues_temp_password_and_forces_change(client, db):
 
     resp = _approve(client, headers, row.id)
     assert resp.status_code == 200, resp.text
+    assert resp.headers.get("cache-control") == "no-store"
     body = resp.json()
     assert body["request"]["status"] == "approved"
     assert body["must_change_password"] is True
@@ -189,6 +212,17 @@ def test_approve_issues_temp_password_and_forces_change(client, db):
     audit = client.get("/api/v1/admin/audit", headers=headers).json()
     assert any(item["action"] == "password_request.approve" for item in audit["items"])
 
+    # 红线：明文临时密码不落审计、不等于库里的 hash
+    session = db()
+    try:
+        approve_audit = session.scalars(
+            select(AdminAuditLog).where(AdminAuditLog.action == "password_request.approve")
+        ).one()
+        assert body["temporary_password"] not in str(approve_audit.after_json)
+    finally:
+        session.close()
+    assert user.password_hash != body["temporary_password"]
+
 
 def test_approve_requires_verified_flag(client, db):
     register_user(client, username="stu04")
@@ -197,6 +231,22 @@ def test_approve_requires_verified_flag(client, db):
     resp = _approve(client, admin_headers(client, db), row.id, verified=False)
     assert resp.status_code == 400
     assert resp.json()["detail"]["code"] == "VALIDATION_ERROR"
+
+
+def test_approve_and_reject_reason_min_length_is_4(client, db):
+    """契约写 reason >= 4，后端 schema 必须一起挡，不能只靠管理端弹窗。"""
+    register_user(client, username="stu_short")
+    _submit(client, "stu_short")
+    row = _only_request(db)
+    headers = admin_headers(client, db)
+
+    short_approve = _approve(client, headers, row.id, reason="ok")
+    assert short_approve.status_code == 400
+    assert short_approve.json()["detail"]["code"] == "VALIDATION_ERROR"
+    short_reject = client.post(
+        f"{ADMIN_REQUESTS}/{row.id}/reject", json={"reason": "no"}, headers=headers
+    )
+    assert short_reject.status_code == 400
 
 
 def test_approve_rejects_disabled_or_admin_target(client, db):
@@ -306,6 +356,7 @@ def test_regenerate_only_after_approve(client, db):
         f"{ADMIN_REQUESTS}/{row.id}/regenerate-temp-password", headers=headers
     )
     assert regenerated.status_code == 200, regenerated.text
+    assert regenerated.headers.get("cache-control") == "no-store"
     second_password = regenerated.json()["temporary_password"]
     assert second_password != first_password
 
@@ -319,6 +370,17 @@ def test_regenerate_only_after_approve(client, db):
     )
     assert new_login.status_code == 200
     assert _user(db, "stu09").token_version == 2
+
+    # 审计 before 必须是旧过期时间（条件 UPDATE 会同步会话对象，不能直接读 row）
+    session = db()
+    try:
+        regen_audit = session.scalars(
+            select(AdminAuditLog).where(AdminAuditLog.action == "password_request.regenerate")
+        ).one()
+        assert regen_audit.before_json["expires_at"] != regen_audit.after_json["expires_at"]
+        assert regen_audit.before_json["expires_at"] < regen_audit.after_json["expires_at"]
+    finally:
+        session.close()
 
 
 def test_regenerate_after_used_is_409(client, db):

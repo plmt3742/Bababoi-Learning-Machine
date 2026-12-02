@@ -33,7 +33,8 @@ TEMP_PASSWORD_TTL = timedelta(hours=24)
 
 # 申请按 IP + 用户名两层限速。**不存在用户名也计数**——只对存在的账号计数，
 # 限流本身就成了账号枚举器。额度在 settings（全班共用 NAT 时 10/h 会被第 11 个
-# 忘记密码的学生打满）；重复提交「已有 pending」不记账（连点不该吃额度）。
+# 忘记密码的学生打满）；重复提交「已有 pending」不记用户名额度（连点不该把自己
+# 锁死），但 IP 桶照常计数，避免已知账号被单 IP 无限重放。
 password_reset_ip_limiter = SlidingWindowLimiter(
     f"{settings.password_reset_ip_rate_limit}/{settings.password_reset_ip_rate_window_s} seconds",
     code=ErrorCode.AUTH_RATE_LIMITED,
@@ -70,11 +71,12 @@ def submit(
     session: Session, data: PasswordResetSubmitRequest, ip: str, request: Request
 ) -> None:
     """公开申请：无论账号是否存在，调用方看到的都是 202。"""
-    username_key = data.username.strip().casefold()
+    username = data.username.strip()
+    username_key = username.casefold()
     password_reset_ip_limiter.check("password-reset-ip", ip)
     password_reset_user_limiter.check("password-reset-user", username_key)
 
-    user = session.scalar(select(User).where(User.username == data.username))
+    user = session.scalar(select(User).where(User.username == username))
     if user is None:
         # 未命中不建单，但**要记账**：不记的话攻击者可以无限提交做账号枚举/刷接口
         password_reset_ip_limiter.record("password-reset-ip", ip)
@@ -87,7 +89,10 @@ def submit(
         )
     )
     if pending is not None:
-        return  # 已有 pending：幂等 202，不重复建单，也**不吃额度**（连点不该被限流）
+        # 幂等 202，不重复建单；不记用户名额度（连点不该被限流），
+        # 但 IP 桶必须计数，否则已知存在 pending 的账号可被无限重放。
+        password_reset_ip_limiter.record("password-reset-ip", ip)
+        return
 
     password_reset_ip_limiter.record("password-reset-ip", ip)
     password_reset_user_limiter.record("password-reset-user", username_key)
@@ -260,6 +265,9 @@ def regenerate(
     now = utcnow()
     expires = now + TEMP_PASSWORD_TTL
     temp_password = generate_temp_password()
+    # 条件 UPDATE 默认 synchronize_session="auto" 会把会话里的 row 改成新值，
+    # 审计的 before 必须先取旧值，否则 before/after 记成同一个新过期时间。
+    previous_expires_at = row.expires_at
     claimed = session.execute(
         update(PasswordResetRequest)
         .where(
@@ -289,7 +297,7 @@ def regenerate(
         target_id=row.id,
         target_label=row.username,
         target_owner_id=user.id,
-        before={"status": "approved", "expires_at": row.expires_at.isoformat() if row.expires_at else None},
+        before={"status": "approved", "expires_at": previous_expires_at.isoformat() if previous_expires_at else None},
         after={"status": "approved", "expires_at": expires.isoformat()},
     )
     session.commit()
