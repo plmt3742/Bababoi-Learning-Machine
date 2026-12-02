@@ -316,6 +316,7 @@ let analysisStartedAt = 0
 let analysisLastStatus = ''
 let analysisPollInFlight = false
 let analysisPollFailures = 0
+let analysisRunToken = 0
 const ANALYSIS_TIMEOUT_MS = 180_000
 const ANALYSIS_MAX_POLL_FAILURES = 5
 
@@ -644,6 +645,7 @@ function pushAnalysisLog(text: string): void {
 }
 
 function stopAnalysisTimers(): void {
+  analysisRunToken += 1
   if (analysisPollTimer !== null) {
     clearInterval(analysisPollTimer)
     analysisPollTimer = null
@@ -694,9 +696,11 @@ async function pollAnalysisOnce(): Promise<void> {
     return
   }
 
+  const runToken = analysisRunToken
   analysisPollInFlight = true
   try {
     const detail = await getQuestion(id, { includeGenerated: true })
+    if (runToken !== analysisRunToken || createStage.value !== 'analyzing') return
     analysisPollFailures = 0
     const task =
       detail.tasks.find((item) => item.id === analysisTaskId.value) ??
@@ -716,13 +720,14 @@ async function pollAnalysisOnce(): Promise<void> {
       failCreateAnalysis(task.error_message || '分析失败，请重试')
     }
   } catch {
+    if (runToken !== analysisRunToken) return
     // 单次网络抖动不立刻判死；连续失败到上限才交给用户重试。
     analysisPollFailures += 1
     if (analysisPollFailures >= ANALYSIS_MAX_POLL_FAILURES) {
       failCreateAnalysis('无法获取分析进度，请检查网络后重试')
     }
   } finally {
-    analysisPollInFlight = false
+    if (runToken === analysisRunToken) analysisPollInFlight = false
   }
 }
 
