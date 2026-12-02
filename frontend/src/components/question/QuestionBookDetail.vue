@@ -105,7 +105,7 @@ function buildScene(): void {
     alpha: true,
     powerPreference: 'low-power',
   })
-  renderer.setPixelRatio(Math.min(3, Math.max(2.5, window.devicePixelRatio || 1)))
+  renderer.setPixelRatio(Math.min(2, Math.max(1, window.devicePixelRatio || 1)))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.setClearAlpha(0)
 
@@ -167,6 +167,7 @@ function teardownScene(): void {
   camera = null
   if (renderer) {
     renderer.dispose()
+    renderer.forceContextLoss()
     renderer = null
   }
 }

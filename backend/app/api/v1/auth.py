@@ -4,18 +4,20 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.api.v1.deps import exempt_password_gate, get_current_user
+from app.api.v1.deps import exempt_password_gate, exempt_temp_expiry, get_current_user
 from app.core.security import create_access_token
 from app.db.session import get_session
 from app.models import User
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
+    PasswordResetSubmitRequest,
+    PasswordResetSubmitResponse,
     RegisterRequest,
     TokenResponse,
     UserResponse,
 )
-from app.services import auth_service
+from app.services import auth_service, password_reset_service
 from app.utils.client_ip import client_ip
 
 
@@ -45,8 +47,24 @@ def login(
     return _token_response(user)
 
 
+@router.post(
+    "/password-reset-requests",
+    status_code=202,
+    response_model=PasswordResetSubmitResponse,
+)
+def submit_password_reset_request(
+    data: PasswordResetSubmitRequest,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> PasswordResetSubmitResponse:
+    """BE-030：公开密码申请。无论账号是否存在，响应固定 202（防枚举）。"""
+    password_reset_service.submit(session, data, client_ip(request), request)
+    return PasswordResetSubmitResponse(message="如果账号存在，申请已提交")
+
+
 @router.post("/logout", status_code=204)
 @exempt_password_gate
+@exempt_temp_expiry
 def logout(user: User = Depends(get_current_user)) -> None:
     """登出只清前端 token，服务端**不吊销**（定案单 2026-11-21 §3）。
 
@@ -69,5 +87,6 @@ def change_password(
 
 @router.get("/me", response_model=UserResponse)
 @exempt_password_gate
+@exempt_temp_expiry
 def me(user: User = Depends(get_current_user)) -> UserResponse:
     return UserResponse.model_validate(user)

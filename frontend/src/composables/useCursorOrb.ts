@@ -139,6 +139,7 @@ export function useCursorOrb(
 
   let enabled = false
   let raf = 0
+  let loopActive = false
   let last = 0
   let vw = 0
   let vh = 0
@@ -176,7 +177,6 @@ export function useCursorOrb(
   const shards: Shard[] = []
   const bodyEls: HTMLElement[] = []
   const bodyStates = new Map<HTMLElement, BodyState>()
-  let bodiesKey = ''
   let bodyClock = 0
   let dropClock = 0
   let fieldCanvas: HTMLCanvasElement | null = null
@@ -191,6 +191,7 @@ export function useCursorOrb(
   let hoverEl: Element | null = null
 
   const mode = (): CursorOrbMode => options.mode?.() ?? 'idle'
+  const imageCache = new WeakMap<CanvasRenderingContext2D, { img: ImageData; w: number; h: number }>()
 
   const readCanvas = (): HTMLCanvasElement | null => canvasRef.value
 
@@ -208,28 +209,26 @@ export function useCursorOrb(
     const canvas = readCanvas()
     if (!canvas) return
     const scope = canvas.parentElement ?? document.body
-    const foundBodies = [...scope.querySelectorAll<HTMLElement>('[data-orb-body]')]
-    const foundKey = foundBodies.map((el) => el.className).join('|')
-    if (foundKey !== bodiesKey) {
-      bodiesKey = foundKey
-      bodyEls.length = 0
-      bodyEls.push(...foundBodies)
-      const keep = new Set(foundBodies)
-      for (const el of [...bodyStates.keys()]) {
-        if (!keep.has(el)) bodyStates.delete(el)
-      }
-      foundBodies.forEach((el, index) => {
-        if (bodyStates.has(el)) return
-        bodyStates.set(el, {
-          el,
-          phase: index * 2.1 + 0.6,
-          hover: 0,
-          scale: 1,
-          scaleV: 0,
-          drops: [],
-        })
-      })
+    const foundBodies = [...scope.querySelectorAll<HTMLElement>('[data-orb-body]')].filter(
+      (el) => el.isConnected,
+    )
+    const keep = new Set(foundBodies)
+    bodyEls.length = 0
+    bodyEls.push(...foundBodies)
+    for (const el of [...bodyStates.keys()]) {
+      if (!keep.has(el)) bodyStates.delete(el)
     }
+    foundBodies.forEach((el, index) => {
+      if (bodyStates.has(el)) return
+      bodyStates.set(el, {
+        el,
+        phase: index * 2.1 + 0.6,
+        hover: 0,
+        scale: 1,
+        scaleV: 0,
+        drops: [],
+      })
+    })
     const next: Element[] = []
     scope.querySelectorAll(surfaceSelector).forEach((el) => {
       if (!el.closest('.cursor-orb')) next.push(el)
@@ -333,6 +332,9 @@ export function useCursorOrb(
       st.hoverTarget = 0
       const canvas = readCanvas()
       if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
+      stopLoop()
+    } else if (!document.hidden) {
+      startLoop()
     }
   }
 
@@ -461,7 +463,26 @@ export function useCursorOrb(
     return capsules
   }
 
+  function startLoop(): void {
+    if (loopActive || !enabled || document.hidden) return
+    loopActive = true
+    last = 0
+    raf = requestAnimationFrame(draw)
+  }
+
+  function stopLoop(): void {
+    loopActive = false
+    if (raf) cancelAnimationFrame(raf)
+    raf = 0
+  }
+
+  function onVisibilityChange(): void {
+    if (document.hidden) stopLoop()
+    else if (enabled) startLoop()
+  }
+
   function draw(now: number): void {
+    if (!loopActive) return
     const canvas = readCanvas()
     const ctx = canvas?.getContext('2d')
     raf = requestAnimationFrame(draw)
@@ -651,7 +672,14 @@ export function useCursorOrb(
       cardOnly: boolean,
       mirrors: EdgeMirror[],
     ): void => {
-      const img = target.createImageData(fw, fh)
+      let cached = imageCache.get(target)
+      if (!cached || cached.w !== fw || cached.h !== fh) {
+        cached = { img: target.createImageData(fw, fh), w: fw, h: fh }
+        imageCache.set(target, cached)
+      } else {
+        cached.img.data.fill(0)
+      }
+      const img = cached.img
       const data = img.data
       for (let y = 0; y < fh; y++) {
         const py = y0 + y
@@ -1118,12 +1146,14 @@ export function useCursorOrb(
     document.addEventListener('pointerout', onPointerOut)
     hoverQuery.addEventListener('change', applyEnvironment)
     reduceQuery.addEventListener('change', applyEnvironment)
+    document.addEventListener('visibilitychange', onVisibilityChange)
 
-    raf = requestAnimationFrame(draw)
+    startLoop()
   })
 
   onBeforeUnmount(() => {
-    cancelAnimationFrame(raf)
+    stopLoop()
+    document.removeEventListener('visibilitychange', onVisibilityChange)
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerdown', onPointerDown)
     window.removeEventListener('pointerup', onPointerUp)

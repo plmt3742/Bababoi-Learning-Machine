@@ -139,129 +139,6 @@ def build_users(session: Session, users: list[User]) -> list[AdminUser]:
     return result
 
 
-def _analysis_summary(analysis: dict | None) -> str:
-    if not analysis:
-        return "暂无分析"
-    parts: list[str] = []
-    topic = analysis.get("topic_type")
-    difficulty = analysis.get("difficulty")
-    points = analysis.get("knowledge_points")
-    if topic:
-        parts.append(f"考点：{topic}")
-    if difficulty:
-        parts.append(f"难度：{difficulty}")
-    if isinstance(points, list) and points:
-        parts.append("知识点：" + "、".join(str(item) for item in points[:5]))
-    return "；".join(parts) if parts else "暂无分析"
-
-
-def build_questions(session: Session, questions: list[Question]) -> list[AdminQuestion]:
-    if not questions:
-        return []
-    ids = [question.id for question in questions]
-    user_ids = {question.user_id for question in questions}
-    usernames = dict(
-        session.execute(select(User.id, User.username).where(User.id.in_(user_ids))).all()
-    )
-    generated_counts = dict(
-        session.execute(
-            select(GeneratedQuestion.parent_question_id, func.count())
-            .where(
-                GeneratedQuestion.parent_question_id.in_(ids),
-                GeneratedQuestion.deleted_at.is_(None),
-            )
-            .group_by(GeneratedQuestion.parent_question_id)
-        ).all()
-    )
-    practice_counts = dict(
-        session.execute(
-            select(GeneratedQuestion.parent_question_id, func.count(PracticeRecord.id))
-            .join(PracticeRecord, PracticeRecord.generated_question_id == GeneratedQuestion.id)
-            .where(
-                GeneratedQuestion.parent_question_id.in_(ids),
-                GeneratedQuestion.deleted_at.is_(None),
-            )
-            .group_by(GeneratedQuestion.parent_question_id)
-        ).all()
-    )
-    return [
-        AdminQuestion(
-            id=question.id,
-            excerpt=_excerpt(question.content_md),
-            username=usernames.get(question.user_id, ""),
-            subject=question.subject,
-            type=question.question_type,
-            status="hidden" if question.status == "hidden" else "active",
-            flagged=question.flagged_at is not None,
-            flag_reason=question.flag_reason,
-            created_at=to_display(question.created_at) or "",
-            generated=generated_counts.get(question.id, 0),
-            practice=practice_counts.get(question.id, 0),
-            analysis=_analysis_summary(question.analysis),
-            has_image=bool(question.image_path),
-        )
-        for question in questions
-    ]
-
-
-def build_question_detail(
-    session: Session, question: Question, username: str, now: datetime | None = None
-) -> AdminQuestionDetail:
-    base = build_questions(session, [question])[0]
-    generated = session.scalars(
-        select(GeneratedQuestion)
-        .where(
-            GeneratedQuestion.parent_question_id == question.id,
-            GeneratedQuestion.deleted_at.is_(None),
-        )
-        .order_by(GeneratedQuestion.target_index, GeneratedQuestion.id)
-    ).all()
-    tasks = session.scalars(
-        select(GenerationTask)
-        .where(GenerationTask.question_id == question.id)
-        .order_by(GenerationTask.created_at.desc())
-        .limit(10)
-    ).all()
-    audits = session.scalars(
-        select(AdminAuditLog)
-        .where(
-            AdminAuditLog.target_type == "question",
-            AdminAuditLog.target_id == str(question.id),
-        )
-        .order_by(AdminAuditLog.created_at.desc())
-        .limit(10)
-    ).all()
-    return AdminQuestionDetail(
-        **base.model_dump(),
-        content_md=question.content_md,
-        answer_md=question.answer_md,
-        explanation_md=question.explanation_md,
-        source_type=question.source_type,
-        options=question.options,
-        blanks=question.blanks,
-        tags=[tag.name for tag in question.tags],
-        image_path=question.image_path,
-        generated_questions=[
-            AdminGeneratedQuestion(
-                id=row.id,
-                content_md=row.content_md,
-                answer_md=row.answer_md,
-                explanation_md=row.explanation_md,
-                question_type=row.question_type,
-                difficulty=row.difficulty,
-                target_index=row.target_index,
-                validation_status=row.validation_status,
-                validation_score=None,
-                model=row.model,
-                prompt_version=row.prompt_version,
-            )
-            for row in generated
-        ],
-        tasks=[build_task(task, username, question.content_md, now) for task in tasks],
-        recent_audit=[build_audit(row) for row in audits],
-    )
-
-
 def build_user_detail(session: Session, user: User, now: datetime) -> AdminUserDetail:
     base = build_users(session, [user])[0]
     tasks = session.execute(
@@ -434,4 +311,168 @@ def build_password_request(session: Session, row: PasswordResetRequest) -> Passw
         delivery_channel=row.delivery_channel,
         must_change_password=bool(user.must_change_password) if user else False,
         used_at=to_display(row.used_at, seconds=False),
+    )
+
+
+# --- 内容（ADM-006 只读） ----------------------------------------------------
+
+_DIFFICULTY_LABELS = {"easy": "简单", "medium": "中等", "hard": "困难"}
+
+
+def _analysis_summary(question: Question) -> str:
+    # 列表是批量序列化：单条 analysis 形状异常（如 AI 顶层返数组）不能拖垮整页
+    data = question.analysis if isinstance(question.analysis, dict) else {}
+    parts: list[str] = []
+    points = [
+        str(point).strip()
+        for point in (data.get("knowledge_points") or [])
+        if str(point).strip()
+    ]
+    if points:
+        parts.append("考点：" + "、".join(points))
+    if question.difficulty:
+        parts.append(
+            "难度：" + _DIFFICULTY_LABELS.get(question.difficulty, question.difficulty)
+        )
+    reasons = [
+        str(reason).strip()
+        for reason in (data.get("error_reasons") or [])
+        if str(reason).strip()
+    ]
+    if reasons:
+        parts.append("错因：" + "；".join(reasons))
+    return "；".join(parts)
+
+
+def _question_counts(session: Session, question_ids: list[int]) -> dict[int, tuple[int, int]]:
+    """(generated, practice) 按错题批量统计，避免列表 N+1。"""
+    if not question_ids:
+        return {}
+    generated = dict(
+        session.execute(
+            select(GeneratedQuestion.parent_question_id, func.count())
+            .where(
+                GeneratedQuestion.parent_question_id.in_(question_ids),
+                GeneratedQuestion.deleted_at.is_(None),
+            )
+            .group_by(GeneratedQuestion.parent_question_id)
+        ).all()
+    )
+    practice = dict(
+        session.execute(
+            select(GeneratedQuestion.parent_question_id, func.count(PracticeRecord.id))
+            .join(
+                PracticeRecord,
+                PracticeRecord.generated_question_id == GeneratedQuestion.id,
+            )
+            .where(
+                GeneratedQuestion.parent_question_id.in_(question_ids),
+                GeneratedQuestion.deleted_at.is_(None),
+            )
+            .group_by(GeneratedQuestion.parent_question_id)
+        ).all()
+    )
+    return {
+        qid: (generated.get(qid, 0), practice.get(qid, 0)) for qid in question_ids
+    }
+
+
+def _build_question(
+    question: Question, username: str, generated: int, practice: int
+) -> AdminQuestion:
+    return AdminQuestion(
+        id=question.id,
+        excerpt=_excerpt(question.content_md),
+        username=username,
+        subject=question.subject,
+        type=question.question_type,
+        status="active" if question.status == "confirmed" else "hidden",
+        flagged=question.flagged_at is not None,
+        flag_reason=question.flag_reason,
+        created_at=to_display(question.created_at, seconds=False) or "",
+        generated=generated,
+        practice=practice,
+        analysis=_analysis_summary(question),
+        has_image=bool(question.image_path),
+    )
+
+
+def build_questions(
+    session: Session, rows: list[tuple[Question, str]]
+) -> list[AdminQuestion]:
+    counts = _question_counts(session, [question.id for question, _ in rows])
+    return [
+        _build_question(question, username, *counts.get(question.id, (0, 0)))
+        for question, username in rows
+    ]
+
+
+def build_question_detail(
+    session: Session, question: Question, username: str
+) -> AdminQuestionDetail:
+    generated_count, practice_count = _question_counts(session, [question.id]).get(
+        question.id, (0, 0)
+    )
+    base = _build_question(question, username, generated_count, practice_count)
+    generated = session.scalars(
+        select(GeneratedQuestion)
+        .where(
+            GeneratedQuestion.parent_question_id == question.id,
+            GeneratedQuestion.deleted_at.is_(None),
+        )
+        .order_by(
+            GeneratedQuestion.target_index.is_(None),
+            GeneratedQuestion.target_index,
+            GeneratedQuestion.created_at,
+            GeneratedQuestion.id,
+        )
+    ).all()
+    task_rows = session.execute(
+        select(GenerationTask, User.username)
+        .join(User, GenerationTask.user_id == User.id)
+        .where(GenerationTask.question_id == question.id)
+        .order_by(GenerationTask.created_at.desc())
+        .limit(20)
+    ).all()
+    now = utcnow()
+    audits = session.scalars(
+        select(AdminAuditLog)
+        .where(
+            AdminAuditLog.target_type == "question",
+            AdminAuditLog.target_id == str(question.id),
+        )
+        .order_by(AdminAuditLog.created_at.desc())
+        .limit(10)
+    ).all()
+    return AdminQuestionDetail(
+        **base.model_dump(),
+        content_md=question.content_md,
+        answer_md=question.answer_md or "",
+        explanation_md=question.explanation_md or "",
+        source_type=question.source_type,
+        options=question.options,
+        blanks=question.blanks,
+        tags=sorted(tag.name for tag in question.tags),
+        image_path=question.image_path,
+        generated_questions=[
+            AdminGeneratedQuestion(
+                id=item.id,
+                content_md=item.content_md,
+                answer_md=item.answer_md,
+                explanation_md=item.explanation_md,
+                question_type=item.question_type or "",
+                difficulty=item.difficulty or "",
+                target_index=item.target_index or 0,
+                validation_status=item.validation_status,
+                validation_score=item.validation_score,
+                model=item.model or "",
+                prompt_version=item.prompt_version or "",
+            )
+            for item in generated
+        ],
+        tasks=[
+            build_task(task, task_username, question.content_md, now)
+            for task, task_username in task_rows
+        ],
+        recent_audit=[build_audit(row) for row in audits],
     )

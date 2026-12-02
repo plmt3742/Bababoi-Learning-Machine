@@ -7,9 +7,9 @@
 """
 from __future__ import annotations
 
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.models import User
@@ -146,6 +146,42 @@ class QuestionModerationRequest(BaseModel):
 
 class QuestionModerationResult(BaseModel):
     question: AdminQuestion
+    audit_id: int
+
+
+# --- 密码申请写操作 ---------------------------------------------------------
+
+
+class ApprovePasswordRequest(BaseModel):
+    """审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。
+
+    `delivery_channel` 与前端 `PasswordResetModal.vue` 的下拉一致（审计里不各写各的）。
+    """
+
+    reason: str = Field(min_length=4, max_length=255)
+    verified: bool = False
+    delivery_channel: Literal["wechat", "phone", "email", "other"] = "wechat"
+
+
+class RejectPasswordRequest(BaseModel):
+    reason: str = Field(min_length=4, max_length=255)
+
+
+class PasswordApproveResult(BaseModel):
+    """通过/重发响应：临时密码只在这里出现一次（前端 `admin/src/types.ts` 同名类型）。
+
+    外层字段故意用 snake_case（与前端类型一致），只有 `request` 是 camelCase DTO。
+    """
+
+    request: PasswordRequest
+    temporary_password: str
+    must_change_password: bool
+    expires_at: str
+    audit_id: int
+
+
+class PasswordRejectResult(BaseModel):
+    request: PasswordRequest
     audit_id: int
 
 

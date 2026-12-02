@@ -1,20 +1,28 @@
-"""管理端写操作（ADM-006 / ADM-010）。
+"""管理端写操作（ADM-006 内容治理 / BE-030 密码申请审批）。
 
 每个写操作都要求「业务修改 + 审计」同一事务提交；审计失败则整笔回滚。
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
-from app.api.v1.deps import require_admin
+from app.api.v1.deps import get_current_user, require_admin
 from app.core.errors import ApiError, ErrorCode
 from app.db.base import utcnow
 from app.db.session import get_session
 from app.models import Question, User
-from app.schemas.admin import QuestionModerationRequest, QuestionModerationResult
-from app.services import admin_serializers, audit_service
+from app.schemas.admin import (
+    ApprovePasswordRequest,
+    PasswordApproveResult,
+    PasswordRejectResult,
+    QuestionModerationRequest,
+    QuestionModerationResult,
+    RejectPasswordRequest,
+)
+from app.services import admin_serializers, audit_service, password_reset_service
+from app.utils.admin_time import to_display
 
 router = APIRouter()
 
@@ -90,7 +98,84 @@ def moderate_question(
     )
     session.commit()
     session.refresh(question)
+    owner = session.get(User, question.user_id)
+    owner_name = owner.username if owner is not None else ""
     return QuestionModerationResult(
-        question=admin_serializers.build_questions(session, [question])[0],
+        question=admin_serializers.build_questions(session, [(question, owner_name)])[0],
         audit_id=audit.id,
+    )
+
+
+@router.post(
+    "/password-requests/{request_id}/approve",
+    response_model=PasswordApproveResult,
+)
+def approve_password_request(
+    request_id: int,
+    body: ApprovePasswordRequest,
+    response: Response,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> PasswordApproveResult:
+    row, temp_password, expires, audit_id = password_reset_service.approve(
+        session,
+        admin,
+        request_id,
+        reason=body.reason,
+        verified=body.verified,
+        delivery_channel=body.delivery_channel,
+        request=request,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return PasswordApproveResult(
+        request=admin_serializers.build_password_request(session, row),
+        temporary_password=temp_password,
+        must_change_password=True,
+        expires_at=to_display(expires, seconds=False) or "",
+        audit_id=audit_id,
+    )
+
+
+@router.post(
+    "/password-requests/{request_id}/reject",
+    response_model=PasswordRejectResult,
+)
+def reject_password_request(
+    request_id: int,
+    body: RejectPasswordRequest,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> PasswordRejectResult:
+    row, audit_id = password_reset_service.reject(
+        session, admin, request_id, reason=body.reason, request=request
+    )
+    return PasswordRejectResult(
+        request=admin_serializers.build_password_request(session, row),
+        audit_id=audit_id,
+    )
+
+
+@router.post(
+    "/password-requests/{request_id}/regenerate-temp-password",
+    response_model=PasswordApproveResult,
+)
+def regenerate_temp_password(
+    request_id: int,
+    response: Response,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> PasswordApproveResult:
+    row, temp_password, expires, audit_id = password_reset_service.regenerate(
+        session, admin, request_id, request=request
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return PasswordApproveResult(
+        request=admin_serializers.build_password_request(session, row),
+        temporary_password=temp_password,
+        must_change_password=True,
+        expires_at=to_display(expires, seconds=False) or "",
+        audit_id=audit_id,
     )

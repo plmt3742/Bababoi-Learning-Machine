@@ -13,43 +13,66 @@ from app.core.errors import ApiError, ErrorCode
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import hash_password, verify_password
 from app.db.base import utcnow
-from app.models import User
+from app.models import PasswordResetRequest, User
 from app.schemas.auth import RegisterRequest
 
 
 class LoginRateLimiter:
-    """按 IP 记录最近的登录失败；窗口内失败达到上限后拒绝该 IP 的登录。
+    """登录失败两层限流：账号维度（主防线）+ IP 维度（限总成本）。
 
-    计数与过期清理交给 `core/rate_limit`（limits 的 MovingWindow 存储，内部自带锁），
-    这里只保留登录特有的"失败才记账"语义。
+    为什么不能只按 IP：一次成功登录就把整个 IP 的失败清零，攻击者用自己的
+    账号登录一次即可无限撞库（#134）。
+
+    为什么不能只按账号（简单双键）：换一个用户名就是全新的额度，横向撞库
+    反而比原来快几十倍。所以账号桶管"单个受害者"，IP 桶管"这个出口总共
+    错多少次"，二者缺一不可。
     """
 
-    def __init__(self, limit: int, window_s: int) -> None:
-        self._limiter = SlidingWindowLimiter(
+    def __init__(self, limit: int, window_s: int, ip_limit: int, ip_window_s: int) -> None:
+        self._per_account = SlidingWindowLimiter(
             f"{limit}/{window_s} seconds",
             code=ErrorCode.AUTH_RATE_LIMITED,
             message="登录失败次数过多，请稍后再试",
         )
+        self._per_ip = SlidingWindowLimiter(
+            f"{ip_limit}/{ip_window_s} seconds",
+            code=ErrorCode.AUTH_RATE_LIMITED,
+            message="登录失败次数过多，请稍后再试",
+        )
 
-    def check(self, ip: str) -> None:
-        # 标识符带业务命名空间：`limits` 的 key 只拼 identifiers+额度，两个限流器
-        # 配成同一额度时（如登录放松成 30/3600 或注册收紧成 5/60）没这个前缀
-        # 会在 Redis 多实例下共用同一个桶
-        self._limiter.check("login", ip)
+    @staticmethod
+    def _account_key(username: str) -> str:
+        # 归一化大小写：users.username 的唯一索引没指定 collation，MySQL 8 默认
+        # _ci —— Alice / alice / ALICE 是同一行；不归一化的话账号桶会被大小写
+        # 变体放大数倍。SQLite 区分大小写，本地测不出来。
+        return username.strip().casefold()
 
-    def record_failure(self, ip: str) -> None:
-        self._limiter.record("login", ip)
+    def check(self, ip: str, username: str) -> None:
+        self._per_account.check("login-account", self._account_key(username))
+        self._per_ip.check("login-ip", ip)
 
-    def reset(self, ip: str) -> None:
-        self._limiter.reset("login", ip)
+    def record_failure(self, ip: str, username: str) -> None:
+        self._per_account.record("login-account", self._account_key(username))
+        self._per_ip.record("login-ip", ip)
+
+    def reset(self, _ip: str, username: str) -> None:
+        """只有账号桶会被清，IP 桶不清（#134）。"""
+        # 只清自己那一格。清 IP 桶 = 又回到"用自己的账号给攻击者开路"（#134）
+        self._per_account.reset("login-account", self._account_key(username))
 
     def clear(self) -> None:
         """清空全部计数；测试复位用。"""
-        self._limiter.clear()
+        self._per_account.clear()
+        self._per_ip.clear()
 
 
 # 模块级实例：进程内共享；测试里 clear() 复位
-login_limiter = LoginRateLimiter(settings.login_rate_limit, settings.login_rate_window_s)
+login_limiter = LoginRateLimiter(
+    settings.login_rate_limit,
+    settings.login_rate_window_s,
+    settings.login_ip_rate_limit,
+    settings.login_ip_rate_window_s,
+)
 # 注册按 IP 限额（反复注册可以绕过"按用户"的 AI 额度，必须单独挡）
 register_limiter = SlidingWindowLimiter(
     f"{settings.register_rate_limit}/{settings.register_rate_window_s} seconds",
@@ -95,21 +118,39 @@ def register(session: Session, data: RegisterRequest, ip: str) -> User:
     return user
 
 
+# 模块级：用户名不存在时也要跑一次 bcrypt，否则 6ms vs 197ms 直接暴露
+# "这个用户名存在"（#135）。放函数里会让每次登录多付一次 hash 的时间。
+_DUMMY_HASH = hash_password("timing-equalizer-not-a-real-password")
+
+
 def login(session: Session, ip: str, username: str, password: str) -> User:
-    login_limiter.check(ip)
+    login_limiter.check(ip, username)
     user = session.scalar(select(User).where(User.username == username))
 
-    # 用户不存在和密码错误返回同一个错误，不给撞库者"这个用户名存在"的信号
-    if user is None or not verify_password(password, user.password_hash):
-        login_limiter.record_failure(ip)
+    # 用户不存在和密码错误返回同一个错误，耗时也要对齐（#135）
+    if user is None:
+        verify_password(password, _DUMMY_HASH)  # 只为对齐耗时，不判断结果
+        login_limiter.record_failure(ip, username)
         raise ApiError(
             ErrorCode.AUTH_INVALID_CREDENTIALS, "用户名或密码错误", 401
         )
 
-    login_limiter.reset(ip)
+    if not verify_password(password, user.password_hash):
+        login_limiter.record_failure(ip, username)
+        raise ApiError(
+            ErrorCode.AUTH_INVALID_CREDENTIALS, "用户名或密码错误", 401
+        )
+
+    login_limiter.reset(ip, user.username)  # 用库里的写法，语义更准
     if user.disabled_at is not None:
         # ADM-009：被禁用的账号密码正确也不发 token；前端按 code 提示联系管理员
         raise ApiError(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用", 403)
+    expires_at = user.temp_password_expires_at
+    if expires_at is not None and expires_at < utcnow():
+        # BE-030：24h 过期后连正确密码也不发 token，必须重新提交申请（28 §5.2）
+        raise ApiError(
+            ErrorCode.TEMP_PASSWORD_EXPIRED, "临时密码已过期，请重新提交密码申请", 403
+        )
     user.last_login_at = utcnow()
     # 登录**不动** token_version：手机拍题 + 电脑做题是学生的真实形态，
     # 登录就 +1 会让两台设备互相踢下线（定案单 2026-11-21 §3）。
@@ -153,6 +194,16 @@ def change_password(
     # 否则门禁已放开但登录还会拿旧的 24h 期限做判断。
     user.must_change_password = False
     user.temp_password_expires_at = None
+    # BE-030：回写申请已兑现（与清标记同一事务），管理端据此判断「临时密码是否被用过」
+    session.execute(
+        update(PasswordResetRequest)
+        .where(
+            PasswordResetRequest.user_id == user.id,
+            PasswordResetRequest.status == "approved",
+            PasswordResetRequest.used_at.is_(None),
+        )
+        .values(used_at=utcnow())
+    )
     user.token_version = bump_token_version(session, user.id)
     session.commit()
     change_password_limiter.reset("change-password", key)

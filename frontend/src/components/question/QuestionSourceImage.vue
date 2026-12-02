@@ -25,12 +25,17 @@ function revoke(): void {
 }
 
 async function load(): Promise<void> {
+  // 先递增再判断空路径：清空 imagePath 时，上一张图的 in-flight 响应
+  // 不能因为 requestId 没变而把旧 blob 写回来。
+  const current = ++requestId
   revoke()
   failed.value = false
   const path = props.imagePath.trim()
-  if (!path) return
+  if (!path) {
+    loading.value = false
+    return
+  }
 
-  const current = ++requestId
   loading.value = true
   try {
     const { data } = await apiClient.get<Blob>(`/${path.replace(/^\/+/, '')}`, {

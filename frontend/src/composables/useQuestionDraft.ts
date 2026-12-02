@@ -58,6 +58,7 @@ export interface QuestionDraftController {
   prepareSubmit: () => void
   cancelSubmit: () => void
   clearAfterSubmit: () => Promise<void>
+  reopen: () => void
 }
 
 function toDate(value: string): Date | null {
@@ -547,6 +548,23 @@ export function useQuestionDraft(options: UseQuestionDraftOptions): QuestionDraf
     if (canSyncServer()) scheduleServer()
   }
 
+  /** 提交成功后继续录入：解除 closed，重新接管新表单内容。 */
+  function reopen(): void {
+    if (disposed) return
+    closed = false
+    suspended = false
+    dirty = false
+    lastKey = draftContentKey(options.content())
+    status.value = 'idle'
+    errorMessage.value = ''
+    failureKind.value = null
+    candidate.value = null
+    candidateVisible.value = false
+    conflict.value = null
+    serverVersion.value = null
+    savedAt.value = null
+  }
+
   async function clearAfterSubmit(): Promise<void> {
     closed = true
     suspended = true
@@ -729,5 +747,6 @@ export function useQuestionDraft(options: UseQuestionDraftOptions): QuestionDraf
     prepareSubmit,
     cancelSubmit,
     clearAfterSubmit,
+    reopen,
   }
 }

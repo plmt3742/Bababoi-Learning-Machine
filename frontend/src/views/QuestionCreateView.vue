@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import type { FieldRule, FormInstance } from '@arco-design/web-vue'
 import { IconCheck } from '@arco-design/web-vue/es/icon'
@@ -186,6 +186,20 @@ const form = reactive({
   blanks: [] as BlankAnswerDraft[],
 })
 
+function formFingerprint(): string {
+  return JSON.stringify({
+    subject: form.subject,
+    question_type: form.question_type,
+    content_md: form.content_md,
+    answer_md: form.answer_md,
+    explanation_md: form.explanation_md,
+    tags: form.tags,
+    options: form.options,
+    blanks: form.blanks,
+    choice: choiceCorrectLabel.value,
+  })
+}
+
 const {
   status: draftStatus,
   savedAt: draftSavedAt,
@@ -208,6 +222,7 @@ const {
   prepareSubmit: prepareDraftSubmit,
   cancelSubmit: cancelDraftSubmit,
   clearAfterSubmit: clearDraftAfterSubmit,
+  reopen: reopenDraft,
 } = useQuestionDraft({
   content: () => ({
     subject: form.subject,
@@ -265,6 +280,8 @@ const createStage = ref<CreateStage>('edit')
 const producedQuestion = ref<QuestionDetail | null>(null)
 const imageBatchResults = ref<QuestionCreateResult[]>([])
 const batchSettled = ref(false)
+const imageBatchDirty = ref(false)
+const editBaseline = ref('')
 const analysisQuestionId = ref<number | null>(null)
 const analysisTaskId = ref<number | null>(null)
 const analysisPercent = ref(0)
@@ -297,6 +314,10 @@ let analysisPollTimer: ReturnType<typeof setInterval> | null = null
 let analysisTickTimer: ReturnType<typeof setInterval> | null = null
 let analysisStartedAt = 0
 let analysisLastStatus = ''
+let analysisPollInFlight = false
+let analysisPollFailures = 0
+const ANALYSIS_TIMEOUT_MS = 180_000
+const ANALYSIS_MAX_POLL_FAILURES = 5
 
 const ANALYSIS_STAGES = [
   { name: '读取题目原文，整理题面', doneAt: 12 },
@@ -465,6 +486,7 @@ async function loadEditingQuestion(): Promise<void> {
     choiceCorrectLabel.value = correctLabelFromAnswer(detail.answer_md ?? '')
     viewMode.value = 'edit'
     intakeMode.value = 'text'
+    editBaseline.value = formFingerprint()
   } catch (cause) {
     const apiError = normalizeApiError(cause)
     editLoadError.value = apiError.message
@@ -642,6 +664,8 @@ function startCreateAnalysis(questionId: number, taskId: number): void {
   analysisErrorText.value = ''
   analysisDone.value = false
   analysisLastStatus = ''
+  analysisPollInFlight = false
+  analysisPollFailures = 0
   analysisLog.value = []
   pushAnalysisLog('题目已保存，分析任务已入队')
   analysisStartedAt = Date.now()
@@ -664,10 +688,16 @@ function startCreateAnalysis(questionId: number, taskId: number): void {
 
 async function pollAnalysisOnce(): Promise<void> {
   const id = analysisQuestionId.value
-  if (!id || createStage.value !== 'analyzing') return
+  if (!id || createStage.value !== 'analyzing' || analysisPollInFlight) return
+  if (Date.now() - analysisStartedAt > ANALYSIS_TIMEOUT_MS) {
+    failCreateAnalysis('分析超时，请稍后重试')
+    return
+  }
 
+  analysisPollInFlight = true
   try {
     const detail = await getQuestion(id, { includeGenerated: true })
+    analysisPollFailures = 0
     const task =
       detail.tasks.find((item) => item.id === analysisTaskId.value) ??
       detail.tasks.find((item) => item.stage === 'analysis')
@@ -686,7 +716,13 @@ async function pollAnalysisOnce(): Promise<void> {
       failCreateAnalysis(task.error_message || '分析失败，请重试')
     }
   } catch {
-    // 轮询失败不改变任务本身，下一轮继续；只有用户主动重试或离开时才会停止。
+    // 单次网络抖动不立刻判死；连续失败到上限才交给用户重试。
+    analysisPollFailures += 1
+    if (analysisPollFailures >= ANALYSIS_MAX_POLL_FAILURES) {
+      failCreateAnalysis('无法获取分析进度，请检查网络后重试')
+    }
+  } finally {
+    analysisPollInFlight = false
   }
 }
 
@@ -921,6 +957,7 @@ function continueEntryFlow(): void {
   form.tags = []
   form.options = createDefaultChoiceOptions()
   form.blanks = []
+  reopenDraft()
   if (route.query.resume) void router.replace({ path: '/questions/new' })
   window.scrollTo({ top: 0, behavior: 'smooth' })
   void loadHeroStats()
@@ -1077,6 +1114,7 @@ async function handleSubmit(): Promise<void> {
       }
 
       Message.success('修改已保存')
+      editBaseline.value = formFingerprint()
       await router.push({
         path: `/questions/${updated.id}`,
         query: route.query.from === 'batch' ? { from: 'batch' } : {},
@@ -1204,12 +1242,43 @@ function handleInsertLatex(template: string, caretOffset: number): void {
   })
 }
 
+const hasUnsavedEdit = computed(
+  () => isEditing.value && editBaseline.value !== '' && formFingerprint() !== editBaseline.value,
+)
+const hasUnsavedCreate = computed(
+  () =>
+    !isEditing.value &&
+    createStage.value === 'edit' &&
+    intakeMode.value === 'text' &&
+    hasDraftContent.value &&
+    draftStatus.value !== 'saved',
+)
+const hasUnsavedWork = computed(
+  () =>
+    hasUnsavedEdit.value ||
+    hasUnsavedCreate.value ||
+    imageBatchDirty.value ||
+    createStage.value === 'analyzing',
+)
+
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!hasUnsavedWork.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+onBeforeRouteLeave(() => {
+  if (!hasUnsavedWork.value) return true
+  return window.confirm('当前内容尚未保存，确定离开吗？')
+})
+
 onMounted(() => {
   if (isEditing.value) void loadEditingQuestion()
   else restoreImageBatch()
   void loadHeroStats()
   void loadSubjectDirectory()
   window.addEventListener('keydown', handleSaveShortcut)
+  window.addEventListener('beforeunload', handleBeforeUnload)
 
   wideEditorQuery = window.matchMedia('(min-width: 1200px)')
   syncWideEditor(wideEditorQuery)
@@ -1227,6 +1296,7 @@ onBeforeUnmount(() => {
   stopAnalysisTimers()
   stopSimilarPolling()
   window.removeEventListener('keydown', handleSaveShortcut)
+  window.removeEventListener('beforeunload', handleBeforeUnload)
   wideEditorQuery?.removeEventListener('change', syncWideEditor)
   wideEditorQuery = null
   saveBarObserver?.disconnect()
@@ -1401,6 +1471,99 @@ onBeforeUnmount(() => {
         </div>
         <MathEditor v-model="form.content_md" />
 
+        <DraftRestoreBar
+          v-if="draftCandidate && draftCandidateVisible && intakeMode === 'text'"
+          ref="restoreBarRef"
+          :updated-at="draftCandidate.updatedAt"
+          :source="draftCandidate.source"
+          @restore="handleRestoreDraft"
+          @later="handleRestoreLater"
+          @discard="handleDiscardDraft"
+        />
+
+        <section
+          v-if="draftConflict && intakeMode === 'text'"
+          ref="conflictPanelRef"
+          class="draft-conflict"
+          role="alert"
+          tabindex="-1"
+          aria-labelledby="draft-conflict-title"
+        >
+          <div class="draft-conflict__body">
+            <p id="draft-conflict-title" class="draft-conflict__title">草稿版本冲突</p>
+            <p class="draft-conflict__meta">
+              服务端在 {{ draftConflictTime }} 有更新。当前输入仍保留在本地，请选择要保留的一份。
+            </p>
+          </div>
+          <div class="draft-conflict__actions">
+            <button
+              class="btn btn--outline btn--sm"
+              type="button"
+              :disabled="resolvingConflict"
+              :aria-busy="resolvingConflict"
+              @click="handleResolveConflict('local')"
+            >
+              保留本地
+            </button>
+            <button
+              class="btn btn--outline btn--sm"
+              type="button"
+              :disabled="resolvingConflict"
+              :aria-busy="resolvingConflict"
+              @click="handleResolveConflict('server')"
+            >
+              保留服务端
+            </button>
+          </div>
+        </section>
+
+        <div v-if="intakeMode === 'text'" class="draft-status">
+          <span
+            class="draft-status__dot"
+            :class="`draft-status__dot--${draftStatusTone}`"
+            aria-hidden="true"
+          />
+          <span
+            class="draft-status__live"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            :aria-busy="draftBusy"
+          >
+            {{ draftStatusText }}
+            <span v-if="draftStatusHint" class="draft-status__hint">（{{ draftStatusHint }}）</span>
+          </span>
+          <div v-if="showDraftActions" class="draft-status__actions">
+            <button
+              v-if="showDraftRetry"
+              class="btn btn--quiet btn--sm"
+              type="button"
+              :disabled="draftBusy"
+              :aria-busy="draftBusy"
+              @click="retryDraft"
+            >
+              重试同步
+            </button>
+            <button
+              v-if="hasHiddenDraftCandidate"
+              ref="continueDraftButton"
+              class="btn btn--quiet btn--sm"
+              type="button"
+              @click="handleShowDraft"
+            >
+              继续草稿
+            </button>
+            <button
+              v-if="hasDraftContent && !draftCandidateVisible"
+              class="btn btn--quiet btn--sm"
+              type="button"
+              @click="handleDiscardDraft"
+            >
+              丢弃草稿
+            </button>
+          </div>
+        </div>
+
         <div class="stem-submit">
           <p class="stem-submit__note">
             提交后 AI 判定题目信息并生成答案与解析；相似题在产出页按需生成。
@@ -1449,7 +1612,11 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <ImageIntakeStage :active="true" @created="handleImageCreated" />
+        <ImageIntakeStage
+          :active="true"
+          @created="handleImageCreated"
+          @update:dirty="imageBatchDirty = $event"
+        />
       </section>
 
       <section
@@ -1830,99 +1997,6 @@ onBeforeUnmount(() => {
       </section>
 
       <template v-if="isEditing">
-        <DraftRestoreBar
-          v-if="!isEditing && draftCandidate && draftCandidateVisible && intakeMode === 'text'"
-          ref="restoreBarRef"
-          :updated-at="draftCandidate.updatedAt"
-          :source="draftCandidate.source"
-          @restore="handleRestoreDraft"
-          @later="handleRestoreLater"
-          @discard="handleDiscardDraft"
-        />
-
-        <section
-          v-if="!isEditing && draftConflict && intakeMode === 'text'"
-          ref="conflictPanelRef"
-          class="draft-conflict"
-          role="alert"
-          tabindex="-1"
-          aria-labelledby="draft-conflict-title"
-        >
-          <div class="draft-conflict__body">
-            <p id="draft-conflict-title" class="draft-conflict__title">草稿版本冲突</p>
-            <p class="draft-conflict__meta">
-              服务端在 {{ draftConflictTime }} 有更新。当前输入仍保留在本地，请选择要保留的一份。
-            </p>
-          </div>
-          <div class="draft-conflict__actions">
-            <button
-              class="btn btn--outline btn--sm"
-              type="button"
-              :disabled="resolvingConflict"
-              :aria-busy="resolvingConflict"
-              @click="handleResolveConflict('local')"
-            >
-              保留本地
-            </button>
-            <button
-              class="btn btn--outline btn--sm"
-              type="button"
-              :disabled="resolvingConflict"
-              :aria-busy="resolvingConflict"
-              @click="handleResolveConflict('server')"
-            >
-              保留服务端
-            </button>
-          </div>
-        </section>
-
-        <div v-if="!isEditing && intakeMode === 'text'" class="draft-status">
-          <span
-            class="draft-status__dot"
-            :class="`draft-status__dot--${draftStatusTone}`"
-            aria-hidden="true"
-          />
-          <span
-            class="draft-status__live"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            :aria-busy="draftBusy"
-          >
-            {{ draftStatusText }}
-            <span v-if="draftStatusHint" class="draft-status__hint">（{{ draftStatusHint }}）</span>
-          </span>
-          <div v-if="showDraftActions" class="draft-status__actions">
-            <button
-              v-if="showDraftRetry"
-              class="btn btn--quiet btn--sm"
-              type="button"
-              :disabled="draftBusy"
-              :aria-busy="draftBusy"
-              @click="retryDraft"
-            >
-              重试同步
-            </button>
-            <button
-              v-if="hasHiddenDraftCandidate"
-              ref="continueDraftButton"
-              class="btn btn--quiet btn--sm"
-              type="button"
-              @click="handleShowDraft"
-            >
-              继续草稿
-            </button>
-            <button
-              v-if="hasDraftContent && !draftCandidateVisible"
-              class="btn btn--quiet btn--sm"
-              type="button"
-              @click="handleDiscardDraft"
-            >
-              丢弃草稿
-            </button>
-          </div>
-        </div>
-
         <a-alert
           v-if="errorMessage && intakeMode === 'text'"
           class="page__error"

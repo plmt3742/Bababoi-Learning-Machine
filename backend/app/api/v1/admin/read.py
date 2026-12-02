@@ -126,7 +126,7 @@ def get_user(
     return admin_serializers.build_user_detail(session, user, utcnow())
 
 
-# --- 内容治理 ---------------------------------------------------------------
+# --- 内容（ADM-006 只读 + 内容治理） ---------------------------------------
 
 
 @router.get("/questions", response_model=Page[AdminQuestion])
@@ -141,7 +141,7 @@ def list_questions(
     page, page_size = _paging(page, page_size)
     conditions = [Question.deleted_at.is_(None)]
     if status == "active":
-        conditions.append(Question.status != "hidden")
+        conditions.append(Question.status == "confirmed")
     elif status == "hidden":
         conditions.append(Question.status == "hidden")
     if flagged is True:
@@ -151,25 +151,27 @@ def list_questions(
 
     keyword = (q or "").strip()
     if keyword:
-        matches = [
-            _like(cast(Question.id, String), keyword),
-            _like(Question.content_md, keyword),
-            _like(Question.subject, keyword),
-        ]
-        if keyword.isdigit():
-            matches.append(Question.id == int(keyword))
-        user_ids = session.scalars(
-            select(User.id).where(_like(User.username, keyword))
-        ).all()
-        if user_ids:
-            matches.append(Question.user_id.in_(user_ids))
-        conditions.append(or_(*matches))
+        conditions.append(
+            or_(
+                _like(cast(Question.id, String), keyword),
+                _like(Question.content_md, keyword),
+                _like(User.username, keyword),
+                _like(Question.subject, keyword),
+            )
+        )
 
     total = int(
-        session.scalar(select(func.count()).select_from(Question).where(*conditions)) or 0
+        session.scalar(
+            select(func.count())
+            .select_from(Question)
+            .join(User, Question.user_id == User.id)
+            .where(*conditions)
+        )
+        or 0
     )
-    rows = session.scalars(
-        select(Question)
+    rows = session.execute(
+        select(Question, User.username)
+        .join(User, Question.user_id == User.id)
         .where(*conditions)
         .order_by(Question.created_at.desc())
         .offset((page - 1) * page_size)
@@ -187,13 +189,15 @@ def list_questions(
 def get_question(
     question_id: int, session: Session = Depends(get_session)
 ) -> AdminQuestionDetail:
-    question = session.get(Question, question_id)
-    if question is None or question.deleted_at is not None:
+    row = session.execute(
+        select(Question, User.username)
+        .join(User, Question.user_id == User.id)
+        .where(Question.id == question_id, Question.deleted_at.is_(None))
+    ).first()
+    if row is None:
         raise ApiError(ErrorCode.NOT_FOUND, "错题不存在", 404)
-    username = session.scalar(select(User.username).where(User.id == question.user_id)) or ""
-    return admin_serializers.build_question_detail(
-        session, question, username, utcnow()
-    )
+    question, username = row
+    return admin_serializers.build_question_detail(session, question, username)
 
 
 # --- 任务 -------------------------------------------------------------------

@@ -22,7 +22,10 @@ import { questionTypeLabel } from '../../../utils/question'
 type StageStatus = 'idle' | 'compressing' | 'uploading' | 'extracting' | 'ready' | 'empty' | 'error'
 
 const props = defineProps<{ active: boolean }>()
-const emit = defineEmits<{ created: [results: QuestionCreateResult[]] }>()
+const emit = defineEmits<{
+  created: [results: QuestionCreateResult[]]
+  'update:dirty': [dirty: boolean]
+}>()
 
 interface PickerHandle {
   requestGallery: () => void
@@ -46,7 +49,14 @@ const busy = computed(
   () =>
     status.value === 'compressing' || status.value === 'uploading' || status.value === 'extracting',
 )
-const selectedCount = computed(() => items.value.filter((item) => item.selected).length)
+const selectedCount = computed(
+  () => items.value.filter((item) => item.selected && !item.savedQuestion).length,
+)
+const hasUnsavedItems = computed(
+  () => status.value === 'ready' && items.value.some((item) => !item.savedQuestion),
+)
+
+watch(hasUnsavedItems, (dirty) => emit('update:dirty', dirty), { immediate: true })
 const BUSY_STEPS = ['压缩图片', '上传图片', '识别题干']
 const statusText = computed(() => {
   if (status.value === 'compressing') return '正在处理图片'
@@ -141,7 +151,15 @@ function handleCropConfirm(file: File): void {
   void processFile(file)
 }
 
+let processToken = 0
+
+function cancelProcess(): void {
+  processToken += 1
+  resetSession()
+}
+
 function replaceImage(): void {
+  if (busy.value) cancelProcess()
   pickerRef.value?.requestGallery()
 }
 
@@ -155,8 +173,9 @@ function reopenCrop(): void {
 }
 
 async function processFile(file: File): Promise<void> {
-  if (busy.value || saving.value) return
+  if (saving.value) return
 
+  const token = ++processToken
   resetSession()
   const startedAt = Date.now()
   previewUrl.value = URL.createObjectURL(file)
@@ -166,10 +185,12 @@ async function processFile(file: File): Promise<void> {
   try {
     compressed = await compressImageFile(file)
   } catch (cause) {
+    if (token !== processToken) return
     errorText.value = cause instanceof Error ? cause.message : '图片处理失败，请换一张重试'
     status.value = 'error'
     return
   }
+  if (token !== processToken) return
   if (compressed.file.size > MAX_UPLOAD_BYTES) {
     errorText.value = '图片仍然过大，请重新裁剪或换一张图片。'
     status.value = 'error'
@@ -180,8 +201,10 @@ async function processFile(file: File): Promise<void> {
 
   try {
     const upload = await uploadImage(compressed.file)
+    if (token !== processToken) return
     uploadedPath.value = upload.image_path
   } catch (cause) {
+    if (token !== processToken) return
     errorText.value = `图片上传失败：${normalizeApiError(cause).message}`
     status.value = 'error'
     return
@@ -191,6 +214,7 @@ async function processFile(file: File): Promise<void> {
   try {
     const result = await extractQuestions(uploadedPath.value, '待分析')
     await holdBusyTransition(startedAt)
+    if (token !== processToken) return
     if (result.questions.length === 0) {
       items.value = []
       status.value = 'empty'
@@ -199,6 +223,7 @@ async function processFile(file: File): Promise<void> {
     items.value = createImageItemDrafts(result)
     status.value = 'ready'
   } catch (cause) {
+    if (token !== processToken) return
     errorText.value = `识别失败：${normalizeApiError(cause).message}`
     status.value = 'error'
   }
@@ -210,9 +235,13 @@ function toggleEdit(item: ImageItemDraft): void {
 
 async function handleConfirm(): Promise<void> {
   if (saving.value || busy.value) return
-  const targets = items.value.filter((item) => item.selected)
+  const targets = items.value.filter((item) => item.selected && !item.savedQuestion)
   if (targets.length === 0) {
-    Message.warning('至少勾选一道题')
+    Message.warning(
+      items.value.some((item) => item.selected && item.savedQuestion)
+        ? '所选题目已经保存，不会重复提交'
+        : '至少勾选一道题',
+    )
     return
   }
   if (!uploadedPath.value) {
@@ -238,6 +267,8 @@ async function handleConfirm(): Promise<void> {
     try {
       const payload = toImageQuestionPayload(item, '待分析', uploadedPath.value)
       const result = await createQuestion(payload)
+      item.savedQuestion = result.question
+      item.selected = false
       results.push(result)
     } catch (cause) {
       failed += 1
@@ -261,6 +292,7 @@ async function handleConfirm(): Promise<void> {
 }
 
 onBeforeUnmount(() => {
+  emit('update:dirty', false)
   stopBusyClock()
   revokePreview()
 })
@@ -268,11 +300,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="image-stage">
-    <div v-if="status === 'idle' || status === 'error' || status === 'empty'" class="image-entry">
+    <div
+      v-show="status === 'idle' || status === 'error' || status === 'empty'"
+      class="image-entry"
+    >
       <ImagePicker
         ref="pickerRef"
         :active="props.active"
-        :disabled="busy"
+        :disabled="saving"
         :error="pickerError"
         @select="handleSelect"
       />
@@ -282,7 +317,7 @@ onBeforeUnmount(() => {
       </p>
     </div>
 
-    <div v-else-if="busy" class="image-busy" role="status" aria-live="polite">
+    <div v-if="busy" class="image-busy" role="status" aria-live="polite">
       <div class="image-busy__side">
         <p class="image-busy__state"><i aria-hidden="true"></i>RECOGNIZING</p>
         <p class="image-busy__percent">{{ busyProgress }}<small>%</small></p>
@@ -359,7 +394,8 @@ onBeforeUnmount(() => {
               {{ String(index + 1).padStart(2, '0') }}
             </span>
             <span class="image-item__type">{{ questionTypeLabel(item.question_type) }}</span>
-            <span v-if="item.incomplete" class="image-item__state is-warning">需检查</span>
+            <span v-if="item.savedQuestion" class="image-item__state">已保存</span>
+            <span v-else-if="item.incomplete" class="image-item__state is-warning">需检查</span>
             <span v-else class="image-item__state">可保存</span>
             <label class="image-item__select">
               <input

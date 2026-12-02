@@ -58,6 +58,7 @@ const shelfItems = ref<QuestionListItem[]>([])
 const shelfTotal = ref(0)
 const shelfSubjects = ref<SubjectSummary[]>([])
 const shelfReady = ref(false)
+const shelfError = ref('')
 const shelfBooks = computed(() =>
   buildShelfBooks(shelfItems.value, shelfTotal.value, shelfSubjects.value),
 )
@@ -288,6 +289,7 @@ function scheduleSearch(): void {
 }
 
 async function fetchShelf(): Promise<void> {
+  shelfError.value = ''
   try {
     // 书架类目取自系统里真实存在的学科，需拿全量而不是第一页。
     const [result, subjectResult] = await Promise.all([
@@ -298,7 +300,8 @@ async function fetchShelf(): Promise<void> {
     shelfTotal.value = result.total
     shelfSubjects.value = subjectResult?.items ?? []
     shelfReady.value = true
-  } catch {
+  } catch (cause) {
+    shelfError.value = normalizeApiError(cause).message
     shelfReady.value = false
   }
 }
@@ -578,10 +581,17 @@ onBeforeUnmount(() => {
       </aside>
     </header>
 
+    <div v-if="shelfError" class="shelf-error" role="alert">
+      <span>书架加载失败：{{ shelfError }}</span>
+      <button class="btn btn--quiet btn--sm" type="button" @click="fetchShelf">
+        重试
+      </button>
+    </div>
+
     <QuestionBookShelf
       :books="shelfBooks"
       :selected-key="subject || 'all'"
-      :loading="!shelfReady"
+      :loading="!shelfReady && !shelfError"
       :view="shelfView"
       @select="handleShelfSelect"
       @update:view="shelfView = $event"
@@ -1715,5 +1725,18 @@ onBeforeUnmount(() => {
   .row__time {
     font-size: 11px;
   }
+}
+.shelf-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: 12px var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-1);
+  font-size: var(--text-sm);
 }
 </style>

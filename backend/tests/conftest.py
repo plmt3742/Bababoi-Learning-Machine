@@ -13,12 +13,19 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_session
 from app.main import app
-from app.services.admin_auth_service import admin_login_limiter
+from app.services.admin_auth_service import (
+    admin_account_limiter,
+    admin_login_ip_limiter,
+)
 from app.services.auth_service import (
     change_password_limiter,
     login_limiter,
     register_limiter,
     register_probe_limiter,
+)
+from app.services.password_reset_service import (
+    password_reset_ip_limiter,
+    password_reset_user_limiter,
 )
 
 TEST_SECRET = "unit-test-secret-0123456789abcdef0123456789abcdef"
@@ -61,7 +68,10 @@ def client(db, tmp_path, monkeypatch):
     register_limiter.clear()
     register_probe_limiter.clear()
     change_password_limiter.clear()
-    admin_login_limiter.clear()
+    password_reset_ip_limiter.clear()
+    password_reset_user_limiter.clear()
+    admin_account_limiter.clear()
+    admin_login_ip_limiter.clear()
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

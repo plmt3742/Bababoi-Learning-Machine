@@ -55,6 +55,25 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class PasswordResetSubmitRequest(BaseModel):
+    """BE-030：公开密码申请。对外固定 202，不区分账号是否存在。"""
+
+    username: str = Field(min_length=USERNAME_MIN, max_length=USERNAME_MAX)
+    email: str | None = Field(default=None, max_length=128)
+    reason: str = Field(default="", max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def email_shape(cls, value: str | None) -> str | None:
+        if value is not None and "@" not in value:
+            raise ValueError("email 格式不正确")
+        return value
+
+
+class PasswordResetSubmitResponse(BaseModel):
+    message: str
+
+
 class ChangePasswordRequest(BaseModel):
     """BE-029：登录态下凭旧密码改密；新旧相同由 service 判 400（不占字节上限）。"""
 

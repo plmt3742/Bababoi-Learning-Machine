@@ -111,21 +111,21 @@ ID:
 
 ### 1.6 管理端 admin（进入 11.29 演示；范围见 ADR-009 / 28 号文档）
 
-> 决策：ADR-005 + ADR-009。演示档位按 ADR-009：必须 = 登录/403、总览、任务/AI 日志只读、审计列表、系统健康；目标 = 密码申请审批 + 强制改密；演示后 = 导出、告警、内容标记等。密码流程见 `28-admin-console.md` §5。`admin/` 前端应用见 PR #120；后端地基 #123 已合，只读与复核修复在 #124。
+> 决策：ADR-005 + ADR-009。演示档位按 ADR-009：必须 = 登录/403、总览、任务/AI 日志只读、审计列表、系统健康；目标 = 密码申请审批 + 强制改密；演示后 = 导出、告警、内容标记等。密码流程见 `28-admin-console.md` §5。`admin/` 前端 #120、后端地基 #123、只读端点 #124、密码审批 #145 均已合；写操作（禁用/强制下线、内容标记、重试/取消、导出、告警 ack）待做。
 
 | ID | 任务 | 负责人 | 优先级 | 演示档位 | 依赖 | 验收标准 | 状态 |
 |---|---|---|---|---|---|---|---|
 | ADM-001 | ADR-005 + `admin/README.md` + 文档同步 | 霹雳马桶 | P1 | 必须（基础） | 无 | ADR Accepted；01/06/README/AGENTS 同步；不写业务代码 | DONE |
 | ADM-002 | `users.role` + migration + `require_admin` + seed admin | 人机 | P1 | 必须（基础） | ADM-001 | student token 403；admin 200；无默认密码 | DONE（PR #123） |
-| ADM-003 | `GET /admin/overview` | 人机 | P1 | 必须 | ADM-002 | 用户/错题/生成题/练习数、AI 成功率、失败任务数与 DB 一致 | DOING（PR #124） |
-| ADM-004 | admin app 脚手架 + 登录 + AdminShell | 霹雳马桶 | P1 | 必须 | ADM-001/002 | 独立 `admin/`；`base=/admin/`；登录/路由守卫；CI build | DOING（PR #120） |
-| ADM-005 | 用户列表/搜索/禁用/强制下线 | 两人 | P1 | 目标（列表/禁用） | ADM-003/004 | 分页、搜索、禁用、强制下线；不返回 password_hash | DOING（列表/详情 PR #124；写操作待做） |
-| ADM-006 | 错题/生成题列表 + 软删除 | 两人 | P1 | 演示后 | ADM-003/004 | 列表/详情/软删；无富文本编辑 | TODO |
-| ADM-007 | 任务/AI logs 列表 + 失败重试 | 人机 | P1 | 必须 | ADM-003/004 | 筛选、重试、错误码/延迟/tokens 可见 | DOING（只读 PR #124；重试/取消/raw 待做） |
-| ADM-008 | 审计列表/导出 | 人机 | P1 | 必须（列表）/演示后（导出） | ADM-005/006/007 | 删除/重试/禁用/审批/敏感读取留痕；导出脱敏 | DOING（列表 PR #124；导出待做） |
+| ADM-003 | `GET /admin/overview` | 人机 | P1 | 必须 | ADM-002 | 用户/错题/生成题/练习数、AI 成功率、失败任务数与 DB 一致 | DONE（PR #124） |
+| ADM-004 | admin app 脚手架 + 登录 + AdminShell | 霹雳马桶 | P1 | 必须 | ADM-001/002 | 独立 `admin/`；`base=/admin/`；登录/路由守卫；CI build | DONE（PR #120） |
+| ADM-005 | 用户列表/搜索/禁用/强制下线 | 两人 | P1 | 目标（列表/禁用） | ADM-003/004 | 分页、搜索、禁用、强制下线；不返回 password_hash | DOING（列表/详情 #124 已合；禁用/强制下线待做） |
+| ADM-006 | 错题/生成题列表 + 软删除 | 两人 | P1 | 演示后 | ADM-003/004 | 列表/详情/软删；无富文本编辑 | DOING（只读端点已实现，待合；软删/标记待做） |
+| ADM-007 | 任务/AI logs 列表 + 失败重试 | 人机 | P1 | 必须 | ADM-003/004 | 筛选、重试、错误码/延迟/tokens 可见 | DOING（只读 #124 已合；重试/取消/raw 待做） |
+| ADM-008 | 审计列表/导出 | 人机 | P1 | 必须（列表）/演示后（导出） | ADM-005/006/007 | 删除/重试/禁用/审批/敏感读取留痕；导出脱敏 | DOING（列表 #124 已合；导出待做） |
 | ADM-009 | `users.disabled_at` + `admin_audit_logs` + audit service | 人机 | P1 | 必须（基础） | ADM-002 | 写操作与审计同事务；审计失败回滚 | DONE（PR #123；写操作随 #124） |
-| ADM-010 | 管理端密码申请审批页面 | 霹雳马桶 | P1 | 目标 | BE-030/ADM-004 | 待审批列表/详情、通过/拒绝、临时密码一次性展示与重新生成；审计 | TODO |
-| ADM-011 | 监控指标 + 健康/告警 | 人机 | P1 | 必须（指标/健康）/演示后（告警） | ADM-003 | AI 成功率/延迟/tokens、队列、`/health` 与 DB 一致 | DOING（PR #124；告警 ack 待做） |
+| ADM-010 | 管理端密码申请审批页面 | 霹雳马桶 | P1 | 目标 | BE-030/ADM-004 | 待审批列表/详情、通过/拒绝、临时密码一次性展示与重新生成；审计 | DOING（前端 #120、后端 #145 已合；真实模式待联调验收） |
+| ADM-011 | 监控指标 + 健康/告警 | 人机 | P1 | 必须（指标/健康）/演示后（告警） | ADM-003 | AI 成功率/延迟/tokens、队列、`/health` 与 DB 一致 | DOING（指标/健康 #124 已合；告警 ack 待做） |
 | ADM-012 | 内容标记 + 用户强制下线 | 两人 | P1 | 演示后（内容标记）/目标（强制下线） | ADM-005/006/009 | 软删/恢复/标记；强制下线 token_version+1；审计 | TODO |
 
 ### 1.7 个人设置 / BYOK（P1，不进入 11.29 演示关键路径）
@@ -136,11 +136,11 @@ ID:
 |---|---|---|---|---|---|---|
 | FE-024 | 个人设置页 + AI API Key UI | 霹雳马桶 | P1 | 无 | `/settings`；账号信息 + AI 设置；masked 回显；密码输入/显示切换；不写 localStorage/Pinia | DONE（PR #35；mock 先行，等 BE-020） |
 | BE-020 | 用户 AI Key 设置接口 | 人机 | P1 | FE-024 | `GET/PUT/DELETE /settings/ai`；加密存储；masked；SSRF 白名单；回退系统 Key；测试 | 已完成（PR #73 已合 `2f5b131`；2026-11-15 前端 review 整改：Key 解析失败落终态、缓存键用用户 model、strip 校验、未配置回默认 provider、`repr` 去 Key、日志 model 用实际客户端） |
-| FE-038 | 个人设置重置密码（凭旧密码） | 霹雳马桶 | P1 | 无 | `/settings` 重置密码卡：当前密码 + 新密码 + 确认；至少 8 位且 ≤72 字节、新旧不得相同；成功清会话回登录并提示；404/405 降级 | DONE（前端 #99 已合 `e8a5629`；后端 BE-029 随本 PR） |
-| BE-029 | 重置密码接口（凭旧密码） | 人机 | P1 | BE-003 | `POST /auth/change-password`；校验旧密码；更新 bcrypt hash；成功后吊销旧 token（token_version +1）；限流；测试 | 待合（随 #103；验旧密码、至少 8 位且 ≤72 字节、新旧不同、失败 5 次/分钟/账号；成功后全设备重新登录） |
+| FE-038 | 个人设置重置密码（凭旧密码） | 霹雳马桶 | P1 | 无 | `/settings` 重置密码卡：当前密码 + 新密码 + 确认；至少 8 位且 ≤72 字节、新旧不得相同；成功清会话回登录并提示；404/405 降级 | DONE（前端 #99 已合 `e8a5629`；后端 BE-029 随 #103 已合） |
+| BE-029 | 重置密码接口（凭旧密码） | 人机 | P1 | BE-003 | `POST /auth/change-password`；校验旧密码；更新 bcrypt hash；成功后吊销旧 token（token_version +1）；限流；测试 | 已合（#103，2026-11-21；验旧密码、至少 8 位且 ≤72 字节、新旧不同、失败 5 次/分钟/账号；成功后全设备重新登录） |
 | FE-039 | 登录页忘记密码 + 管理员授权说明 | 霹雳马桶 | P1 | 无 | 登录页「忘记密码？」展开说明；不提交表单；登录/注册切换时收起 | DONE（旧入口保留；新流程见 FE-040） |
 | FE-040 | 忘记密码线上申请 + 强制改密引导 | 霹雳马桶 | P1 | BE-030/ADM-010 | **分两步发**：① 路由守卫 + 拦截器对 `PASSWORD_CHANGE_REQUIRED` 特判（跳改密页、不清 token）先上，零依赖；② `/forgot-password` 页面先做但**不挂登录页入口**（BE-030 前点进去 404），接口上线后再开入口。202 不提示账号是否存在 | TODO（两步，见验收列） |
-| BE-030 | 线上密码申请 + 审批 + 临时密码（后端） | 人机 | P1 | ADM-002/009 | 公开 202 泛化响应；审批入口拒绝 `role != student`；审批/拒绝/重新生成；24h；审计；吊销 token；不新增姓名/学号；改密回写 `password_reset_requests.used_at` 与清 `must_change_password` 同一事务。**硬门槛**：第一次写 `must_change_password=true` 的 PR 必须同时包含 `get_current_user` 全局门禁 + 三端点白名单（`/auth/me`、`/auth/change-password`、`/auth/logout`）——门禁已在 #124；若 #124 未合则 BE-030 必须一并带上，拆开就是假门禁或空跑 | DOING（门禁/改密清标记已在 #124；申请与审批待做） |
+| BE-030 | 线上密码申请 + 审批 + 临时密码（后端） | 人机 | P1 | ADM-002/009 | 公开 202 泛化响应；审批入口拒绝 `role != student`；审批/拒绝/重新生成；24h；审计；吊销 token；不新增姓名/学号；改密回写 `password_reset_requests.used_at` 与清 `must_change_password` 同一事务。**硬门槛**：第一次写 `must_change_password=true` 的 PR 必须同时包含 `get_current_user` 全局门禁 + 三端点白名单（`/auth/me`、`/auth/change-password`、`/auth/logout`）——门禁已在 #124；若 #124 未合则 BE-030 必须一并带上，拆开就是假门禁或空跑 | 已合（#145，2026-12-02；公开申请固定 202 + 管理端审批/拒绝/重发 + 临时密码 24h/强制改密/全踢 + 审计同事务；两轮前端 review 收口 no-store/审计旧值/统一限流记账/`username.strip()`/`reason min_length=4`；全量 410 项测试通过） |
 | BE-031 | 今日待复习队列（#126 / #107 后端） | 人机 | P1 | BE-012 | `GET /practice/due?limit=6&subject=`；未练过优先，unmastered 1d / reviewing 3d / mastered 7d；每原题 1 道生成题；UTC 带 Z；测试 | DONE（#131 已于 2026-11-29 合并；05 v0.6.41） |
 | BE-032 | #105 v0.5 展示字段 + Mermaid prompt | 人机 | P1 | BE-005/BE-013 | `stats/overview` 两个时长字段（与流水同口径）；generated 三个练习字段（UTC Z）；`knowledge-points.mastery_history` 暂缓；分析 prompt 加 `mermaid_v1`；围栏原样往返测试 | 部分完成（围栏回归测试已补；字段/prompt 演示后做，口径见 05 §6.5c） |
 
@@ -179,7 +179,7 @@ ID:
 | BE-022 | 同组公式结构去重 | 人机 | P1 | BE-021 | 三段并发的遗留：只拒"归一化后逐字相同"，所以两格可能出同一个函数式（实测第 1 格 `2x-a\ln x`、第 3 格同一函数式只多挂一个小问）。做法是抽题干里的 `$...$` 数学式做规范化比较，判"结构相同"后**只给 warnings 提示、不判死**（误判代价是让某张卡变成不可用）。P0 先靠 `too_easy`/`too_hard` 人工反馈兜（16 号 §三） | TODO |
 | BE-024 | 识图拆两步（转录 `adaptive` + 结构化 `disabled`） | 人机 | P1 | BE-014 | 本期采用（Issue #47）：转录开思考、结构化关思考；一次 HTTP；`chapter` 只能第 1 跳给；空位统一 `___`；`ai_call_logs` 两行；vision max_tokens ≥16000；超时 ≥180s；前端 loading 已接；验收用概率表述（四张图各 2 次，末题至少 1 次返回 + incomplete） | 已完成（#67 已合 `be4dcf8`；两跳 + 两行日志 + 180s + 第 1 跳警告下沉；结果缓存 #71 已合（`7ab9cf9`），staging 真图验证 5 条 / 12.9s / 第二次 0.07s 命中：键含 model，请求 `force_refresh`（60s 冷却，调用前占用、失败也计），出参 `cached`/`extracted_at`；补列走前向迁移 `c4e8a1d62f37`） |
 | BE-027 | 排队任务取消 | 人机 | P1 | BE-006/007 | `POST /tasks/{id}/cancel`；只认 `queued` → `canceled`，`running` 不打断；取消后同一段可重新入队 | 已完成（#74 已合 `e746c09`；含 #75 error 字段清理；6 条测试，无迁移） |
-| BE-028 | 会话吊销（改密全踢）+ 改密接口（BE-029） | 人机 | P0 | BE-003 | `users.token_version` 列（迁移前向补列，历史行回填 0）；JWT 加 `ver`；**登录/登出不动**（多设备共存），改密/强制下线 +1；新增 `POST /auth/change-password`（验旧密码、8 位/72 字节、新旧不同、失败 5 次/分钟）；老 token 无 `ver` 按 0 兼容 | 待合（2026-11-21 按定案单 §3 改口径；`_bump_token_version` 改 `FOR UPDATE` 当前读；会话 12 条 + 迁移 1 条测试；MySQL 8.4.13 临时实例已验证并发当前读（2026-11-27：快照旧值/`FOR UPDATE` 当前读/`_bump_token_version` 并发两次=2；SQLite 下该子句是 no-op）） |
+| BE-028 | 会话吊销（改密全踢）+ 改密接口（BE-029） | 人机 | P0 | BE-003 | `users.token_version` 列（迁移前向补列，历史行回填 0）；JWT 加 `ver`；**登录/登出不动**（多设备共存），改密/强制下线 +1；新增 `POST /auth/change-password`（验旧密码、8 位/72 字节、新旧不同、失败 5 次/分钟）；老 token 无 `ver` 按 0 兼容 | 已合（#103，2026-11-27；按定案单 §3 改口径；`_bump_token_version` 改 `FOR UPDATE` 当前读；会话 12 条 + 迁移 1 条测试；MySQL 8.4.13 临时实例已验证并发当前读（2026-11-27：快照旧值/`FOR UPDATE` 当前读/`_bump_token_version` 并发两次=2；SQLite 下该子句是 no-op）） |
 | BE-023 | ~~密页分块识图~~ **已取消** | 人机 | — | BE-014 | 前提被实测推翻：截断不是"一页题太多"造成的，而是 `reasoning_content` 吃光了 `max_tokens`。关掉思考（`VISION_THINKING=false`）后整页 6 题只要 861 输出 token / 3.9s，余量 89%，不需要分块。留这条记录是为了防止有人按原理由重做。**11-07 补：`thinking.type` 实测还有第三档 `adaptive`（代码里只写了 enabled/disabled），`adaptive` 比 `enabled` 省 35% 时间且照样在正文标 `[不清]`** | 取消 |
 | BE-011 | MySQL 兼容性修复 | 人机 | P0 | BE-002 | 迁移在 MySQL 通过；utf8mb4；JSON/datetime/索引检查 | 部分完成（迁移链已在 MySQL 8.4.13 全链通过、含降级走 CI `migrations-mysql`，2026-11-27 / PR #106；utf8mb4 排序规则、JSON/datetime、索引核对未做；切库还欠 compose 的 `DATABASE_URL` 解绑 + MySQL service，以及确认用户名唯一键在 MySQL 下大小写不敏感的行为） |
 | BE-017 | DeepSeek 图片文本提取 spike | 人机 | P0 | BE-005 | 上传单题/多题大学理科题图，`deepseek-flash` 返回 1..N 道题文本（公式 LaTeX）；记录条目完整率、延迟/成本/失败模式；不做 bbox | 已完成（合成图 5 类 + 三张实拍；含图题 `has_figure` 正确且不编造、无题图返回空数组+warning；**实拍 14 条里按"原样过严格入库校验"算是 12/14=86%，这个数触发了 ADR-004 §6 的复审，处置见 §6.1：识图交付文本、结构不自洽就降级**；**延迟/成本的分场景数据在 05 §6.8，不要引用单点**；探针脚本随 PR B 进 `backend/scripts/`） |

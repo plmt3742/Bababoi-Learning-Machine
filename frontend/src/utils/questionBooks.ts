@@ -2,6 +2,7 @@
  * 把错题按学科聚合成书架上的书本；key 与错题筛选的 subject 值保持一致。
  */
 import type { QuestionListItem, SubjectSummary } from '../api/types'
+import { parseApiTime } from './time'
 
 export interface ShelfBook {
   key: string
@@ -129,7 +130,7 @@ function subjectMeta(subject: string): SubjectMeta {
 
 function formatBookDate(iso: string | undefined): string {
   if (!iso) return '暂无错题'
-  const date = new Date(iso)
+  const date = parseApiTime(iso)
   if (Number.isNaN(date.getTime())) return '暂无错题'
   return `${date.getMonth() + 1}-${date.getDate()}`
 }

@@ -164,7 +164,8 @@ Query `status=pending|approved|rejected|all`, `q`, `page`, `page_size`.
   "ip": "10.0.3.12",
   "expiresAt": null,
   "deliveryChannel": null,
-  "mustChangePassword": false
+  "mustChangePassword": false,
+  "usedAt": null
 }
 ```
 
@@ -202,15 +203,17 @@ audit. Returns `{request: PasswordRequestDTO, audit_id: 123}`.
 
 ### POST `/api/v1/admin/password-requests/{id}/regenerate-temp-password`
 
-Pending or approved, same generation rules; invalidates the previous temporary password.
-Returns the same shape as approve. This is optional for the first frontend pass, but implement
-the endpoint because the design needs recovery.
+Only `approved` requests that have not been used (`usedAt` null), same generation rules;
+invalidates the previous temporary password; otherwise 409 `RESET_REQUEST_STATE_INVALID`.
+Returns the same shape as approve. This is
+optional for the first frontend pass, but implement the endpoint because the design needs recovery.
 
 ## 5. Questions
 
 ### GET `/api/v1/admin/questions`
 
 Query `q` (id/excerpt/username), `status=active|hidden|all`, `flagged=true|false`, page.
+`q` is a fuzzy match; numeric ids match as substrings (`q=1` also hits 11/12/...), not exact id.
 List `QuestionDTO` can omit heavy detail arrays; it must include:
 
 ```json
@@ -233,6 +236,11 @@ List `QuestionDTO` can omit heavy detail arrays; it must include:
 
 `status` is `active` when `questions.status='confirmed'` and `hidden` when
 `questions.status='hidden'`. `flagged` is the quality flag, independent of visibility.
+In the read-only phase `flagged` / `flagReason` are always `false` / `null`; the flag
+columns land with ADM-012 moderation. `status=hidden` is likewise always empty until
+ADM-012: no production writer sets `status='hidden'` yet.
+`imagePath` is a storage identifier only — there is no admin image endpoint yet, so do
+not build a preview URL from it (admin image preview is ADM-006 phase 2).
 
 ### GET `/api/v1/admin/questions/{id}`
 

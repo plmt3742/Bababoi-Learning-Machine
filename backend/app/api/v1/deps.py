@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import decode_access_token
+from app.db.base import utcnow
 from app.db.session import get_session
 from app.models import User
 
@@ -29,6 +30,16 @@ def exempt_password_gate(fn: F) -> F:  # noqa: UP047 - 保持 Callable 泛型，
     /auth/logout 退出。用端点标记而不是路径匹配——换前缀不会失灵，代码上也看得出谁被豁免。
     """
     fn.__password_gate_exempt__ = True  # type: ignore[attr-defined]
+    return fn
+
+
+def exempt_temp_expiry(fn: F) -> F:  # noqa: UP047
+    """标在端点上：临时密码过期后仍允许访问。
+
+    过期后只放行 /auth/me（恢复会话读标记）和 /auth/logout（退出），
+    /auth/change-password **不能**豁免——24h 过了必须重新申请（28 §5.2）。
+    """
+    fn.__temp_expiry_exempt__ = True  # type: ignore[attr-defined]
     return fn
 
 
@@ -54,6 +65,18 @@ def get_current_user(
     if user.disabled_at is not None:
         # ADM-009：禁用是软状态，token 仍有效但一律拒绝；单独错误码便于前端提示。
         raise ApiError(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用", 403)
+    expires_at = user.temp_password_expires_at
+    if expires_at is not None and expires_at < utcnow():
+        # BE-030：临时密码过期后只放行 /auth/me、/auth/logout；改密也不行，
+        # 必须重新走申请审批（28 §5.2）。放在强制改密门禁之前，否则过期用户
+        # 会先拿到 PASSWORD_CHANGE_REQUIRED，前端指引错了方向。
+        endpoint = request.scope.get("endpoint")
+        if not getattr(endpoint, "__temp_expiry_exempt__", False):
+            raise ApiError(
+                ErrorCode.TEMP_PASSWORD_EXPIRED,
+                "临时密码已过期，请重新提交密码申请",
+                403,
+            )
     if user.must_change_password:
         # BE-030：门禁放全局默认拒绝，新增端点天然受保护；白名单端点自带标记。
         endpoint = request.scope.get("endpoint")

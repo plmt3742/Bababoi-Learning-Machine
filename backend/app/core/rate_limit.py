@@ -35,9 +35,29 @@ def validate_rate_limit_config() -> None:
     pairs = (
         ("LOGIN_RATE_LIMIT", settings.login_rate_limit, settings.login_rate_window_s),
         (
+            "LOGIN_IP_RATE_LIMIT",
+            settings.login_ip_rate_limit,
+            settings.login_ip_rate_window_s,
+        ),
+        (
             "REGISTER_RATE_LIMIT",
             settings.register_rate_limit,
             settings.register_rate_window_s,
+        ),
+        (
+            "PASSWORD_RESET_IP_RATE_LIMIT",
+            settings.password_reset_ip_rate_limit,
+            settings.password_reset_ip_rate_window_s,
+        ),
+        (
+            "PASSWORD_RESET_USER_RATE_LIMIT",
+            settings.password_reset_user_rate_limit,
+            settings.password_reset_user_rate_window_s,
+        ),
+        (
+            "ADMIN_LOGIN_IP_RATE_LIMIT",
+            settings.admin_login_ip_rate_limit,
+            settings.admin_login_ip_rate_window_s,
         ),
     )
     for name, limit, window_s in pairs:
@@ -45,7 +65,20 @@ def validate_rate_limit_config() -> None:
             raise ValueError(f"{name} 的额度与窗口必须为正数（当前 {limit}/{window_s} 秒）")
     for rate in (
         f"{settings.login_rate_limit}/{settings.login_rate_window_s} seconds",
+        f"{settings.login_ip_rate_limit}/{settings.login_ip_rate_window_s} seconds",
         f"{settings.register_rate_limit}/{settings.register_rate_window_s} seconds",
+        (
+            f"{settings.password_reset_ip_rate_limit}/"
+            f"{settings.password_reset_ip_rate_window_s} seconds"
+        ),
+        (
+            f"{settings.password_reset_user_rate_limit}/"
+            f"{settings.password_reset_user_rate_window_s} seconds"
+        ),
+        (
+            f"{settings.admin_login_ip_rate_limit}/"
+            f"{settings.admin_login_ip_rate_window_s} seconds"
+        ),
     ):
         parse(rate)
 

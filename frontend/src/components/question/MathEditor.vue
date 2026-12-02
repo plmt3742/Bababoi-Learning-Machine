@@ -237,7 +237,9 @@ function onCompositionEnd(): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && !event.isComposing) {
+  // 229 是 Safari/部分中文输入法在 composition 期间上报的 keyCode；
+  // 只看 isComposing 在这些浏览器里仍会把确认候选词的 Enter 当成换行。
+  if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault()
     document.execCommand('insertText', false, '\n')
   }
@@ -312,9 +314,25 @@ function sizeFormula(ta: HTMLTextAreaElement): void {
   if (ta.scrollHeight > 26) ta.style.height = `${ta.scrollHeight}px`
 }
 
+let pendingFormulaIndex = -1
+let suppressNextSurfaceClick = false
+
+function onSurfaceMousedown(event: MouseEvent): void {
+  const surface = surfaceRef.value
+  if (!surface || !surface.querySelector('.formula-input')) return
+  const target = event.target instanceof Element ? event.target.closest('.math-node') : null
+  if (!(target instanceof HTMLElement)) return
+  // 当前打开的那个公式已经被替换成 textarea，计算序号时必须把它算进去，
+  // 否则点在它后面的公式会少算一位，blur 后重新打开的是前一个。
+  const nodes = [...surface.querySelectorAll('.math-node, .formula-input')]
+  const index = nodes.indexOf(target)
+  if (index >= 0) pendingFormulaIndex = index
+}
+
 function openFormula(block: HTMLElement, caretInside?: number, fresh = false): void {
   const surface = surfaceRef.value
   if (!surface) return
+  pendingFormulaIndex = -1
   const source = serialize()
   const island = block.closest('.math-node') ?? block
   const islands = [...surface.querySelectorAll('.math-node')]
@@ -360,16 +378,31 @@ function openFormula(block: HTMLElement, caretInside?: number, fresh = false): v
 
   input.addEventListener('blur', () => {
     hint.value = null
+    const reopenIndex = pendingFormulaIndex
+    pendingFormulaIndex = -1
     const rest = source.slice(segment.end)
     // 新插入的公式首次渲染时补一个空格，光标才能停在公式外继续插入下一个符号。
     const value = fresh && !/^\s/.test(rest) ? `${input.value} ` : input.value
     const next = source.slice(0, segment.start) + value + rest
     emit('update:modelValue', next)
     renderSurface(next)
+    const islands = [...surface.querySelectorAll('.math-node')]
+    const nextIsland = reopenIndex >= 0 ? islands[reopenIndex] : null
+    if (nextIsland instanceof HTMLElement) {
+      suppressNextSurfaceClick = true
+      openFormula(nextIsland)
+      window.setTimeout(() => {
+        suppressNextSurfaceClick = false
+      }, 0)
+    }
   })
 }
 
 function onSurfaceClick(event: MouseEvent): void {
+  if (suppressNextSurfaceClick) {
+    suppressNextSurfaceClick = false
+    return
+  }
   const target = event.target instanceof Element ? event.target.closest('.katex') : null
   if (target instanceof HTMLElement) {
     event.preventDefault()
@@ -419,7 +452,16 @@ function insertSnippet(payload: {
 
   let text = payload.text
   let pad = 0
+  let caretInInner = payload.caret
   if (payload.block) {
+    const marked = `${text.slice(0, payload.caret)}|${text.slice(payload.caret)}`
+    const markedInner = marked
+      .replace(/^\n+/, '')
+      .replace(/^\$\$\n?/, '')
+      .replace(/\n?\$\$$/, '')
+      .trim()
+    const marker = markedInner.indexOf('|')
+    caretInInner = marker >= 0 ? marker : 0
     const inner = text
       .replace(/^\n+/, '')
       .replace(/\n+$/, '')
@@ -437,7 +479,7 @@ function insertSnippet(payload: {
   const next = before.slice(0, at) + text + before.slice(at)
   emit('update:modelValue', next)
   renderSurface(next)
-  const slot = at + pad + payload.caret
+  const slot = at + pad + (payload.block ? caretInInner : payload.caret)
   const islands = [...surface.querySelectorAll('.math-node')]
   const segments = scanMath(next)
   const index = segments.findIndex((seg) => slot > seg.start && slot <= seg.end)
@@ -506,6 +548,7 @@ onMounted(() => {
           @compositionstart="onCompositionStart"
           @compositionend="onCompositionEnd"
           @click="onSurfaceClick"
+          @mousedown="onSurfaceMousedown"
           @keydown="onKeydown"
           @blur="onBlur"
         ></div>

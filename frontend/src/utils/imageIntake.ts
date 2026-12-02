@@ -96,6 +96,7 @@ export function isImageItemEdited(item: ImageItemDraft): boolean {
 }
 
 export function canSelectImageItem(item: ImageItemDraft): boolean {
+  if (item.savedQuestion) return false
   if (!item.incomplete) return true
   if (isImageItemEdited(item)) return true
 

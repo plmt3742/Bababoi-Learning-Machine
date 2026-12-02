@@ -173,7 +173,9 @@ function createInstance(canvas: HTMLCanvasElement, book: ShelfBook): BookInstanc
     alpha: true,
     powerPreference: 'low-power',
   })
-  renderer.setPixelRatio(Math.min(3, Math.max(2.5, window.devicePixelRatio || 1)))
+  // 书架同时挂多个 WebGL renderer；DPR 上限 2，避免 3x 屏把 8 张画布的
+  // backing store 放大到 CSS 尺寸的 9 倍。
+  renderer.setPixelRatio(Math.min(2, Math.max(1, window.devicePixelRatio || 1)))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.setClearAlpha(0)
 
@@ -249,6 +251,7 @@ function syncInstances(): void {
     instance.observer.disconnect()
     instance.notebook.dispose()
     instance.renderer.dispose()
+    instance.renderer.forceContextLoss()
     instances.delete(key)
   }
   mountBooks()

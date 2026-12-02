@@ -77,6 +77,9 @@ const accountStatus = computed(() => (auth.isAuthenticated ? '已登录' : '未�
 const accountEmail = computed(() => user.value?.email || '未填写')
 const accountCreatedText = computed(() => formatSettingsTime(user.value?.created_at ?? null))
 const configured = computed(() => settings.value?.configured === true)
+const canReuseKey = computed(
+  () => configured.value && form.provider === (settings.value?.provider ?? form.provider),
+)
 const maskedKey = computed(() => settings.value?.api_key_masked ?? '')
 const updatedText = computed(() => formatSettingsTime(settings.value?.updated_at ?? null))
 const preferenceUpdatedText = computed(() => formatSettingsTime(preferenceUpdatedAt.value))
@@ -285,7 +288,10 @@ async function handleSave(): Promise<void> {
     model: form.model,
     api_key: form.apiKey,
   }
-  Object.assign(errors, validateAiSettingsInput(input))
+  Object.assign(
+    errors,
+    validateAiSettingsInput(input, { apiKeyConfigured: canReuseKey.value }),
+  )
 
   if (hasAiSettingsErrors(errors)) {
     await nextTick()
@@ -808,7 +814,7 @@ onBeforeUnmount(() => {
                 <div class="ai-label-row">
                   <label class="field-label" for="settings-api-key">
                     API Key
-                    <span class="req-text" aria-hidden="true">*</span>
+                    <span v-if="!canReuseKey" class="req-text" aria-hidden="true">*</span>
                   </label>
                   <span v-if="configured && maskedKey" class="ai-key-chip">
                     已保存 {{ maskedKey }}
@@ -820,7 +826,7 @@ onBeforeUnmount(() => {
                     v-model="form.apiKey"
                     class="input key-field__input"
                     :type="showKey ? 'text' : 'password'"
-                    required
+                    :required="!canReuseKey"
                     autocomplete="off"
                     autocapitalize="off"
                     spellcheck="false"
@@ -846,9 +852,11 @@ onBeforeUnmount(() => {
                 </div>
                 <p id="settings-api-key-hint" class="hint ai-form__hint">
                   {{
-                    configured
-                      ? '已配置个人 Key；更新设置时需要重新输入完整 Key。'
-                      : '至少 8 个字符；保存成功后输入框立即清空。'
+                    canReuseKey
+                      ? '已配置个人 Key；只改模型/地址时可留空，留空会保留原 Key。'
+                      : configured
+                        ? '切换提供方需要重新填写完整 Key。'
+                        : '至少 8 个字符；保存成功后输入框立即清空。'
                   }}
                 </p>
                 <p v-if="errors.api_key" id="settings-api-key-error" class="field-error">
@@ -863,7 +871,7 @@ onBeforeUnmount(() => {
                   :disabled="saving || deleting"
                   :aria-busy="saving"
                 >
-                  {{ saving ? '保存中…' : configured ? '更新个人 Key' : '保存个人 Key' }}
+                  {{ saving ? '保存中…' : configured ? '更新设置' : '保存个人 Key' }}
                 </button>
                 <span class="ai-actions__note">保存后输入框会清空，页面只保留脱敏值。</span>
               </div>
