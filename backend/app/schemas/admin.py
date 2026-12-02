@@ -225,6 +225,54 @@ class AuditLog(CamelModel):
     error_message: str | None
 
 
+# --- 内容（ADM-006 只读） ----------------------------------------------------
+
+
+class AdminQuestion(CamelModel):
+    id: int
+    excerpt: str
+    username: str
+    subject: str
+    chapter: str
+    type: str
+    status: str  # active | hidden
+    flagged: bool
+    flag_reason: str | None
+    created_at: str
+    generated: int
+    practice: int
+    analysis: str
+    has_image: bool
+
+
+class AdminGeneratedQuestion(CamelModel):
+    id: int
+    content_md: str
+    answer_md: str
+    explanation_md: str
+    question_type: str
+    difficulty: str
+    target_index: int
+    validation_status: str
+    validation_score: float | None
+    model: str
+    prompt_version: str
+
+
+class AdminQuestionDetail(AdminQuestion):
+    content_md: str
+    answer_md: str
+    explanation_md: str
+    source_type: str
+    options: Any | None
+    blanks: Any | None
+    tags: list[str]
+    image_path: str | None
+    generated_questions: list[AdminGeneratedQuestion]
+    tasks: list[AdminTask]
+    recent_audit: list[AuditLog]
+
+
 # --- 告警 -------------------------------------------------------------------
 
 

@@ -236,6 +236,8 @@ List `QuestionDTO` can omit heavy detail arrays; it must include:
 
 `status` is `active` when `questions.status='confirmed'` and `hidden` when
 `questions.status='hidden'`. `flagged` is the quality flag, independent of visibility.
+In the read-only phase `flagged` / `flagReason` are always `false` / `null`; the flag
+columns land with ADM-012 moderation.
 
 ### GET `/api/v1/admin/questions/{id}`
 

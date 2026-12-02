@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy import String, cast, false, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, ErrorCode
@@ -24,6 +24,8 @@ from app.models import (
 )
 from app.schemas.admin import (
     AdminOverview,
+    AdminQuestion,
+    AdminQuestionDetail,
     AdminSystem,
     AdminTask,
     AdminTaskDetail,
@@ -122,6 +124,78 @@ def get_user(
     if user is None or user.role != "student":
         raise ApiError(ErrorCode.NOT_FOUND, "用户不存在", 404)
     return admin_serializers.build_user_detail(session, user, utcnow())
+
+
+# --- 内容（ADM-006 只读） ----------------------------------------------------
+
+
+@router.get("/questions", response_model=Page[AdminQuestion])
+def list_questions(
+    q: str | None = Query(default=None, max_length=64),
+    status: Literal["active", "hidden", "all"] = "all",
+    flagged: bool | None = None,
+    page: int = 1,
+    page_size: int = 20,
+    session: Session = Depends(get_session),
+) -> Page[AdminQuestion]:
+    page, page_size = _paging(page, page_size)
+    conditions = [Question.deleted_at.is_(None)]
+    if status == "active":
+        conditions.append(Question.status == "confirmed")
+    elif status == "hidden":
+        conditions.append(Question.status == "hidden")
+    if flagged is True:
+        # 标记列随 ADM-012 落库；只读阶段 flagged=true 必然为空
+        conditions.append(false())
+
+    keyword = (q or "").strip()
+    if keyword:
+        conditions.append(
+            or_(
+                _like(cast(Question.id, String), keyword),
+                _like(Question.content_md, keyword),
+                _like(User.username, keyword),
+            )
+        )
+
+    total = int(
+        session.scalar(
+            select(func.count())
+            .select_from(Question)
+            .join(User, Question.user_id == User.id)
+            .where(*conditions)
+        )
+        or 0
+    )
+    rows = session.execute(
+        select(Question, User.username)
+        .join(User, Question.user_id == User.id)
+        .where(*conditions)
+        .order_by(Question.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return Page[AdminQuestion](
+        items=admin_serializers.build_questions(session, list(rows)),
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/questions/{question_id}", response_model=AdminQuestionDetail)
+def get_question(
+    question_id: int, session: Session = Depends(get_session)
+) -> AdminQuestionDetail:
+    row = session.execute(
+        select(Question, User.username)
+        .join(User, Question.user_id == User.id)
+        .where(Question.id == question_id, Question.deleted_at.is_(None))
+    ).first()
+    if row is None:
+        raise ApiError(ErrorCode.NOT_FOUND, "错题不存在", 404)
+    question, username = row
+    return admin_serializers.build_question_detail(session, question, username)
 
 
 # --- 任务 -------------------------------------------------------------------

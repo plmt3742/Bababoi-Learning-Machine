@@ -8,6 +8,7 @@ import pytest
 from app.core.security import hash_password
 from app.db.base import utcnow
 from app.models import (
+    AdminAuditLog,
     AiCallLog,
     GeneratedQuestion,
     GenerationTask,
@@ -22,6 +23,7 @@ from tests.conftest import admin_headers, auth_headers, create_admin, register_u
 READ_PATHS = [
     "/api/v1/admin/overview",
     "/api/v1/admin/users",
+    "/api/v1/admin/questions",
     "/api/v1/admin/tasks",
     "/api/v1/admin/ai-logs",
     "/api/v1/admin/audit",
@@ -30,6 +32,7 @@ READ_PATHS = [
     "/api/v1/admin/password-requests",
     # 详情端点单独覆盖：以后把端点挪出受保护 router 时，这里要能红
     "/api/v1/admin/users/999999",
+    "/api/v1/admin/questions/999999",
     "/api/v1/admin/tasks/999999",
     "/api/v1/admin/ai-logs/999999",
     "/api/v1/admin/audit/999999",
@@ -62,6 +65,11 @@ def _seed(db):
             source_type="text",
             content_md="求函数 $f(x)=x^3-3x+1$ 的极值。",
             question_type="solve",
+            analysis={
+                "knowledge_points": ["导数", "极值"],
+                "error_reasons": ["符号判断错误"],
+            },
+            difficulty="medium",
         )
         hidden = Question(
             user_id=alpha.id,
@@ -421,3 +429,118 @@ def test_system_reports_real_environment_and_no_secrets(client, db):
     raw = str(body)
     assert "jwt_secret" not in raw.lower()
     assert "password_hash" not in raw.lower()
+
+
+def test_questions_list_filters_and_counts(client, db):
+    _seed(db)
+    headers = admin_headers(client, db)
+
+    body = client.get("/api/v1/admin/questions", headers=headers).json()
+    assert body["total"] == 2  # 隐藏算，软删不算
+    item = next(row for row in body["items"] if row["subject"] == "高等数学")
+    assert item["username"] == "alpha"
+    assert item["status"] == "active"
+    assert item["type"] == "solve"
+    assert item["generated"] == 1
+    assert item["practice"] == 1
+    assert item["hasImage"] is False
+    assert item["flagged"] is False
+    assert item["createdAt"]
+    assert "考点：导数、极值" in item["analysis"]
+    assert "难度：中等" in item["analysis"]
+
+    hidden = client.get(
+        "/api/v1/admin/questions", params={"status": "hidden"}, headers=headers
+    ).json()
+    assert hidden["total"] == 1
+    assert hidden["items"][0]["status"] == "hidden"
+
+    active = client.get(
+        "/api/v1/admin/questions", params={"status": "active"}, headers=headers
+    ).json()
+    assert active["total"] == 1
+
+    assert (
+        client.get(
+            "/api/v1/admin/questions", params={"q": "alpha"}, headers=headers
+        ).json()["total"]
+        == 2
+    )
+    assert (
+        client.get(
+            "/api/v1/admin/questions", params={"q": "极值"}, headers=headers
+        ).json()["total"]
+        == 1
+    )
+    assert (
+        client.get(
+            "/api/v1/admin/questions",
+            params={"q": str(item["id"])},
+            headers=headers,
+        ).json()["total"]
+        == 1
+    )
+
+    # 标记列尚未落库（ADM-012）：flagged=true 为空，false 与 all 相同
+    assert (
+        client.get(
+            "/api/v1/admin/questions", params={"flagged": "true"}, headers=headers
+        ).json()["total"]
+        == 0
+    )
+    assert (
+        client.get(
+            "/api/v1/admin/questions", params={"flagged": "false"}, headers=headers
+        ).json()["total"]
+        == 2
+    )
+
+    # 通配符必须转义
+    assert (
+        client.get(
+            "/api/v1/admin/questions", params={"q": "%"}, headers=headers
+        ).json()["total"]
+        == 0
+    )
+
+
+def test_question_detail_includes_generated_tasks_and_audit(client, db):
+    _seed(db)
+    headers = admin_headers(client, db)
+    listing = client.get("/api/v1/admin/questions", headers=headers).json()["items"]
+    question = next(row for row in listing if row["subject"] == "高等数学")
+    question_id = question["id"]
+
+    session = db()
+    try:
+        session.add(
+            AdminAuditLog(
+                actor_username="admin01",
+                action="question.hide",
+                target_type="question",
+                target_id=str(question_id),
+                target_label=f"Q-{question_id}",
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    detail = client.get(
+        f"/api/v1/admin/questions/{question_id}", headers=headers
+    ).json()
+    assert detail["contentMd"].startswith("求函数")
+    assert detail["sourceType"] == "text"
+    assert detail["tags"] == []
+    assert detail["imagePath"] is None
+    assert len(detail["generatedQuestions"]) == 1
+    generated = detail["generatedQuestions"][0]
+    assert generated["contentMd"] == "相似题"
+    assert generated["validationStatus"] == "valid"
+    assert len(detail["tasks"]) >= 4
+    assert detail["tasks"][0]["code"].startswith("T-")
+    assert [row["action"] for row in detail["recentAudit"]] == ["question.hide"]
+
+    missing = client.get("/api/v1/admin/questions/999999", headers=headers)
+    assert missing.status_code == 404
+    assert missing.json()["detail"]["code"] == "NOT_FOUND"
