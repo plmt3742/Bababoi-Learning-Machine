@@ -50,3 +50,6 @@ Thumbs.db
 .obsidian/
 .idea/
 .vscode/
+
+# Windows reserved device name created by shell redirects
+/NUL
