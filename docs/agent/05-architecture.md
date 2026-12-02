@@ -390,7 +390,7 @@ erDiagram
 | 404 | `TASK_NOT_FOUND` | 任务不存在 |
 | 413 | `UPLOAD_TOO_LARGE` | 图片超限 |
 | 415 | `UPLOAD_UNSUPPORTED_TYPE` | 图片格式不支持 |
-| 429 | `AUTH_RATE_LIMITED` | 登录失败过于频繁（5 次/分钟/IP），或改密失败过于频繁（5 次/分钟/账号；BE-003 / BE-029） |
+| 429 | `AUTH_RATE_LIMITED` | 登录失败过于频繁（账号 5/60s + IP 300/h），或改密失败过于频繁（5 次/分钟/账号；BE-003 / BE-029），或密码申请触发限流（IP 30/h + 用户名 8/h；BE-030） |
 | 429 | `AI_RATE_LIMITED` | AI 调用过于频繁 |
 | 429 | `VISION_REFRESH_COOLDOWN` | 识图「重新识别」冷却中（`force_refresh` 默认 60s 一次；BE-024） |
 | 429 | `VISION_QUEUE_FULL` | 识图排队达到准入上限（`Retry-After: 30`；B 档任务化） |

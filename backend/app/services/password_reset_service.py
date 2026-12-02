@@ -76,7 +76,7 @@ def submit(
     password_reset_ip_limiter.check("password-reset-ip", ip)
     password_reset_user_limiter.check("password-reset-user", username_key)
     # 先记账再分支：未命中 / 已有 pending / 新建消耗同一份额度。
-    # 若某条路径不记账，第 6 次请求的 429/202 差异就成了账号存在性信号。
+    # 若某条路径不记账，超过额度后的 429/202 差异就成了账号存在性信号。
     password_reset_ip_limiter.record("password-reset-ip", ip)
     password_reset_user_limiter.record("password-reset-user", username_key)
 

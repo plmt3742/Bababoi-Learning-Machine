@@ -58,10 +58,10 @@ class Settings(BaseSettings):
     # 公开部署想收紧就调小（或被邀请码取代）。
     register_rate_limit: int = 30
     register_rate_window_s: int = 3600
-    # 公开密码申请（BE-030）：按 IP + 用户名两层限速，**不存在的用户名也计数**——
-    # 只对存在的账号计数的话，限流本身就成了账号枚举器。默认 30/h/IP（与注册同口径：
-    # 全班共用 NAT 出口，10/h 会被第 11 个忘记密码的学生打满）+ 5/h/用户名；
-    # 重复提交「已有 pending」不记账（student 连点不该吃额度）。
+    # 公开密码申请（BE-030）：按 IP + 用户名两层限速。**未命中 / 已有 pending /
+    # 新建三条路径统一计数**——任一分支不记，429/202 的差异就会成为账号存在性信号。
+    # 默认 30/h/IP（全班共用 NAT 出口，太小会把正常申请打满）+ 8/h/用户名
+    # （够连点两三次，也够一次被拒后重新提交）。
     password_reset_ip_rate_limit: int = 30
     password_reset_ip_rate_window_s: int = 3600
     password_reset_user_rate_limit: int = 8
