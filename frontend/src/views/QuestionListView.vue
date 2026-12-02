@@ -600,7 +600,12 @@ onBeforeUnmount(() => {
       @deleted="handleShelfBookDeleted"
     />
 
-    <QuestionBookDetail v-if="shelfReady && selectedBook" :book="selectedBook" @create="goCreate" />
+    <QuestionBookDetail
+      v-if="shelfReady && selectedBook"
+      :key="selectedBook.key"
+      :book="selectedBook"
+      @create="goCreate"
+    />
     <div v-else class="detail-skeleton" aria-hidden="true">
       <span class="detail-skeleton__book sk"></span>
       <div class="detail-skeleton__body">

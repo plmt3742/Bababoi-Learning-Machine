@@ -136,6 +136,22 @@ export function useCursorOrb(
     .map((part) => part.trim())
     .filter(Boolean)
     .join(', ')
+  // 只在可能是卡片的元素上做样式探测；之前的 querySelectorAll('*')
+  // 每秒对整页每个节点跑一次 getComputedStyle，页面一大就会明显卡。
+  const cardCandidateSelector = [
+    '.panel',
+    '[data-orb-surface]',
+    '[class*="card"]',
+    '[class*="panel"]',
+    '[class*="paper"]',
+    '[class*="sheet"]',
+    '[class*="surface"]',
+    '[class*="modal"]',
+    '[class*="drawer"]',
+    'section',
+    'article',
+    'aside',
+  ].join(', ')
 
   let enabled = false
   let raf = 0
@@ -233,7 +249,7 @@ export function useCursorOrb(
     scope.querySelectorAll(surfaceSelector).forEach((el) => {
       if (!el.closest('.cursor-orb')) next.push(el)
     })
-    scope.querySelectorAll<HTMLElement>('*').forEach((el) => {
+    scope.querySelectorAll<HTMLElement>(cardCandidateSelector).forEach((el) => {
       if (next.some((known) => known.contains(el))) return
       if (!isOpaqueCard(el)) return
       next.push(el)
