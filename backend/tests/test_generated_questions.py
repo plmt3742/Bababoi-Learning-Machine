@@ -19,6 +19,7 @@ def _seed_generated(
     difficulty: str | None = "medium",
     deleted: bool = False,
     parent_deleted: bool = False,
+    hidden: bool = False,
 ) -> tuple[int, int]:
     """返回 (question_id, generated_id)。"""
     session = db()
@@ -30,6 +31,7 @@ def _seed_generated(
             source_type="text",
             content_md="求函数的极值。",
             question_type="solve",
+            status="hidden" if hidden else "confirmed",
             deleted_at=utcnow() if parent_deleted else None,
         )
         session.add(question)
@@ -134,6 +136,88 @@ def test_get_generated_question_is_owner_scoped(client, db):
         DETAIL.format(999999), headers=auth_headers(student["access_token"])
     )
     assert missing.status_code == 404
+
+    _, deleted_id = _seed_generated(db, "stu_get", deleted=True)
+    deleted = client.get(
+        DETAIL.format(deleted_id), headers=auth_headers(student["access_token"])
+    )
+    assert deleted.status_code == 404
+
+
+def test_generated_routes_require_auth(client, db):
+    register_user(client, username="stu_auth")
+    _, generated_id = _seed_generated(db, "stu_auth", target_index=1)
+
+    assert client.get(DETAIL.format(generated_id)).status_code == 401
+    assert client.post(REGEN.format(generated_id)).status_code == 401
+
+
+def test_generated_row_cannot_point_at_another_users_parent(client, db):
+    """子行 user_id 对、父题不是本人时也不能读/重生成。"""
+    register_user(client, username="stu_parent_owner")
+    attacker = register_user(client, username="stu_parent_attacker")
+    question_id, _ = _seed_generated(db, "stu_parent_owner", target_index=1)
+
+    session = db()
+    try:
+        attacker_id = session.scalar(
+            select(User.id).where(User.username == "stu_parent_attacker")
+        )
+        generated = GeneratedQuestion(
+            parent_question_id=question_id,
+            user_id=attacker_id,
+            content_md="越权生成题",
+            answer_md="答案",
+            explanation_md="解析",
+            question_type="solve",
+            target_index=1,
+            difficulty="easy",
+            validation_status="valid",
+        )
+        session.add(generated)
+        session.commit()
+        generated_id = generated.id
+    finally:
+        session.close()
+
+    headers = auth_headers(attacker["access_token"])
+    detail = client.get(DETAIL.format(generated_id), headers=headers)
+    assert detail.status_code == 404
+
+    regen = client.post(REGEN.format(generated_id), headers=headers)
+    assert regen.status_code == 404
+
+
+def test_hidden_parent_cannot_be_generated(client, db):
+    """task_service 的生成入口也要和隐藏题同一口径。"""
+    student = register_user(client, username="stu_hidden_generate")
+    headers = auth_headers(student["access_token"])
+    question_id, _ = _seed_generated(
+        db, "stu_hidden_generate", target_index=1, hidden=True
+    )
+
+    resp = client.post(
+        f"/api/v1/questions/{question_id}/generate", headers=headers
+    )
+    assert resp.status_code == 404
+    assert resp.json()["detail"]["code"] == "QUESTION_NOT_FOUND"
+
+
+def test_hidden_parent_hides_detail_and_regenerate(client, db):
+    """隐藏题不能在生成题详情/重生成入口绕过去。#142 的学生端同口径。"""
+    student = register_user(client, username="stu_parent_hidden")
+    headers = auth_headers(student["access_token"])
+    _, generated_id = _seed_generated(
+        db, "stu_parent_hidden", target_index=1, hidden=True
+    )
+
+    detail = client.get(DETAIL.format(generated_id), headers=headers)
+    assert detail.status_code == 404
+    assert detail.json()["detail"]["code"] == "NOT_FOUND"
+
+    regen = client.post(REGEN.format(generated_id), headers=headers)
+    assert regen.status_code == 404
+    assert regen.json()["detail"]["code"] == "NOT_FOUND"
 
 
 def test_parent_deleted_hides_detail_and_regenerate(client, db):

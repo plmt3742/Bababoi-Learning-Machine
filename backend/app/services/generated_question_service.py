@@ -28,7 +28,13 @@ def get_owned_generated(
             GeneratedQuestion.id == generated_id,
             GeneratedQuestion.user_id == user_id,
             GeneratedQuestion.deleted_at.is_(None),
+            # 父题归属必须再绑一次：生成题与父题正常同主，但读接口不能
+            # 只信子行的 user_id，脏数据/迁移行也不能带出别人的题干。
+            Question.user_id == user_id,
             Question.deleted_at.is_(None),
+            # 管理端隐藏题和学生端同一口径：不能凭旧 generated id 读回内容
+            # 或继续入队重生成。
+            Question.status != "hidden",
         )
     ).scalar_one_or_none()
     if row is None:
