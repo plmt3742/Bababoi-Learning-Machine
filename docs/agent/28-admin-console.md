@@ -170,11 +170,11 @@ POST /api/v1/auth/password-reset-requests
 响应固定为 `202 Accepted`，body 例如 `{ "message": "如果账号存在，申请已提交" }`；不返回 `request_id`，不区分账号是否存在。
 
 ```http
-GET  /api/v1/admin/password-reset-requests?status=pending
-GET  /api/v1/admin/password-reset-requests/{id}
-POST /api/v1/admin/password-reset-requests/{id}/approve
-POST /api/v1/admin/password-reset-requests/{id}/reject
-POST /api/v1/admin/password-reset-requests/{id}/regenerate-temp-password
+GET  /api/v1/admin/password-requests?status=pending
+GET  /api/v1/admin/password-requests/{id}
+POST /api/v1/admin/password-requests/{id}/approve
+POST /api/v1/admin/password-requests/{id}/reject
+POST /api/v1/admin/password-requests/{id}/regenerate-temp-password
 ```
 
 通过响应（只返回一次）：
@@ -258,7 +258,7 @@ POST /api/v1/admin/password-reset-requests/{id}/regenerate-temp-password
 | 认证 | `POST /admin/auth/login`、`GET /admin/me` |
 | 监控 | `GET /admin/overview`、`GET /admin/metrics/ai`、`GET /admin/metrics/tasks`、`GET /admin/health` |
 | 用户 | `GET /admin/users`、`GET /admin/users/{id}`、`PATCH /admin/users/{id}`、`POST /admin/users/{id}/force-logout` |
-| 密码申请 | `GET /admin/password-reset-requests`、`GET /admin/password-reset-requests/{id}`、`POST .../approve`、`POST .../reject`、`POST .../regenerate-temp-password`；公开 `POST /auth/password-reset-requests`（固定 202 泛化响应） |
+| 密码申请 | `GET /admin/password-requests`、`GET /admin/password-requests/{id}`、`POST .../approve`、`POST .../reject`、`POST .../regenerate-temp-password`；公开 `POST /auth/password-reset-requests`（固定 202 泛化响应） |
 | 内容 | `GET/DELETE /admin/questions/{id}`、`GET /admin/questions`、`POST /admin/questions/{id}/restore`、`POST /admin/questions/{id}/flag`、`GET /admin/generated-questions` |
 | 任务 | `GET /admin/tasks`、`GET /admin/tasks/{id}`、`POST /admin/tasks/{id}/retry`、`POST /admin/tasks/{id}/cancel` |
 | AI 日志 | `GET /admin/ai-logs`、`GET /admin/ai-logs/{id}`、`GET /admin/ai-logs/{id}/raw`、`GET /admin/ai-logs/export` |

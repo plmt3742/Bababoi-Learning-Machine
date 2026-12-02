@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.models import User
@@ -103,6 +103,36 @@ class PasswordRequest(CamelModel):
     must_change_password: bool
     # BE-030：学生用临时密码成功改密后回写；前端据此判断「申请是否已兑现」
     used_at: str | None
+
+
+class ApprovePasswordRequest(BaseModel):
+    """审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。"""
+
+    reason: str = Field(min_length=1, max_length=255)
+    verified: bool = False
+    delivery_channel: str = Field(default="", max_length=16)
+
+
+class RejectPasswordRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=255)
+
+
+class PasswordApproveResult(BaseModel):
+    """通过/重发响应：临时密码只在这里出现一次（前端 `admin/src/types.ts` 同名类型）。
+
+    外层字段故意用 snake_case（与前端类型一致），只有 `request` 是 camelCase DTO。
+    """
+
+    request: PasswordRequest
+    temporary_password: str
+    must_change_password: bool
+    expires_at: str
+    audit_id: int
+
+
+class PasswordRejectResult(BaseModel):
+    request: PasswordRequest
+    audit_id: int
 
 
 # --- 任务 -------------------------------------------------------------------

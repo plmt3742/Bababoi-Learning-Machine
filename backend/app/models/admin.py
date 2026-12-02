@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Index, Integer, String
+from sqlalchemy import JSON, DateTime, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, BigIntPK, utcnow
@@ -61,6 +61,15 @@ class PasswordResetRequest(Base):
     __table_args__ = (
         Index("ix_password_reset_status_created", "status", "created_at"),
         Index("ix_password_reset_user_created", "user_id", "created_at"),
+        # BE-030：同一学生只允许一条 pending（28 §5.2）。SQLite 用部分唯一索引；
+        # MySQL 不支持部分索引，迁移 b5e2d7c9a4f1 改用生成列 + 唯一索引实现，
+        # 这里声明只为让 SQLite 的 create_all / 模型-迁移一致性检查对齐。
+        Index(
+            "uq_password_reset_requests_pending_user",
+            "user_id",
+            unique=True,
+            sqlite_where=text("status = 'pending'"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
