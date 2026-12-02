@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import select
 
 from app.core.security import hash_password
 from app.db.base import utcnow
@@ -502,6 +503,25 @@ def test_questions_list_filters_and_counts(client, db):
         ).json()["total"]
         == 0
     )
+
+
+def test_questions_list_survives_malformed_analysis(client, db):
+    """单条脏 analysis（list）不能让整个列表 500。"""
+    _seed(db)
+    session = db()
+    try:
+        question = session.scalar(
+            select(Question).where(Question.content_md.like("%极值%"))
+        )
+        question.analysis = ["导数", "极值"]
+        session.commit()
+    finally:
+        session.close()
+
+    resp = client.get("/api/v1/admin/questions", headers=admin_headers(client, db))
+    assert resp.status_code == 200, resp.text
+    item = next(row for row in resp.json()["items"] if row["subject"] == "高等数学")
+    assert "考点" not in item["analysis"]
 
 
 def test_question_detail_includes_generated_tasks_and_audit(client, db):

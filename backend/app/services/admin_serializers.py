@@ -320,7 +320,8 @@ _DIFFICULTY_LABELS = {"easy": "简单", "medium": "中等", "hard": "困难"}
 
 
 def _analysis_summary(question: Question) -> str:
-    data = question.analysis or {}
+    # 列表是批量序列化：单条 analysis 形状异常（如 AI 顶层返数组）不能拖垮整页
+    data = question.analysis if isinstance(question.analysis, dict) else {}
     parts: list[str] = []
     points = [
         str(point).strip()

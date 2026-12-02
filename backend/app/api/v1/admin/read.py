@@ -147,6 +147,8 @@ def list_questions(
     if flagged is True:
         # 标记列随 ADM-012 落库；只读阶段 flagged=true 必然为空
         conditions.append(false())
+    # TODO(ADM-012): 标记列落库后，flagged is False 需补 flag_reason.is_(None)，
+    # 否则「未标记」筛选会把已标记的题一起返回。
 
     keyword = (q or "").strip()
     if keyword:
