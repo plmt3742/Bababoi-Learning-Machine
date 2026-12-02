@@ -13,7 +13,6 @@ from app.api.v1 import (
     admin,
     auth,
     drafts,
-    drafts,
     generated_questions,
     health,
     images,
