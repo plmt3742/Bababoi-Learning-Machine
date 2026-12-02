@@ -31,10 +31,10 @@ TEMP_PASSWORD_LENGTH = 12
 _TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
 TEMP_PASSWORD_TTL = timedelta(hours=24)
 
-# 申请按 IP + 用户名两层限速。**不存在用户名也计数**——只对存在的账号计数，
-# 限流本身就成了账号枚举器。额度在 settings（全班共用 NAT 时 10/h 会被第 11 个
-# 忘记密码的学生打满）；重复提交「已有 pending」不记用户名额度（连点不该把自己
-# 锁死），但 IP 桶照常计数，避免已知账号被单 IP 无限重放。
+# 申请按 IP + 用户名两层限速。**所有路径都计数**——未命中、已有 pending、新建
+# 完全一致；只对存在的账号计数或跳过重复提交，限流结果本身就成了账号枚举器。
+# 额度在 settings（全班共用 NAT 时 IP 额度容易被摊薄；用户名默认 8/h，
+# 够学生连点两三次，也够一次申请被拒后重新提交）。
 password_reset_ip_limiter = SlidingWindowLimiter(
     f"{settings.password_reset_ip_rate_limit}/{settings.password_reset_ip_rate_window_s} seconds",
     code=ErrorCode.AUTH_RATE_LIMITED,
@@ -75,12 +75,13 @@ def submit(
     username_key = username.casefold()
     password_reset_ip_limiter.check("password-reset-ip", ip)
     password_reset_user_limiter.check("password-reset-user", username_key)
+    # 先记账再分支：未命中 / 已有 pending / 新建消耗同一份额度。
+    # 若某条路径不记账，第 6 次请求的 429/202 差异就成了账号存在性信号。
+    password_reset_ip_limiter.record("password-reset-ip", ip)
+    password_reset_user_limiter.record("password-reset-user", username_key)
 
     user = session.scalar(select(User).where(User.username == username))
     if user is None:
-        # 未命中不建单，但**要记账**：不记的话攻击者可以无限提交做账号枚举/刷接口
-        password_reset_ip_limiter.record("password-reset-ip", ip)
-        password_reset_user_limiter.record("password-reset-user", username_key)
         return
     pending = session.scalar(
         select(PasswordResetRequest.id).where(
@@ -89,13 +90,8 @@ def submit(
         )
     )
     if pending is not None:
-        # 幂等 202，不重复建单；不记用户名额度（连点不该被限流），
-        # 但 IP 桶必须计数，否则已知存在 pending 的账号可被无限重放。
-        password_reset_ip_limiter.record("password-reset-ip", ip)
-        return
+        return  # 幂等 202：不重复建单；额度已在入口统一记账
 
-    password_reset_ip_limiter.record("password-reset-ip", ip)
-    password_reset_user_limiter.record("password-reset-user", username_key)
     session.add(
         PasswordResetRequest(
             user_id=user.id,

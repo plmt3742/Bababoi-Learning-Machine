@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     # 重复提交「已有 pending」不记账（student 连点不该吃额度）。
     password_reset_ip_rate_limit: int = 30
     password_reset_ip_rate_window_s: int = 3600
-    password_reset_user_rate_limit: int = 5
+    password_reset_user_rate_limit: int = 8
     password_reset_user_rate_window_s: int = 3600
     # 管理端登录的 IP 桶（账号桶沿用上面的 login_rate_limit / window）：
     # 窗口取 15 分钟而不是 1 小时——被恶意打满时最多锁 15 分钟；

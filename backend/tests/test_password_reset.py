@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import settings
 from app.db.base import Base, utcnow
 from app.models import AdminAuditLog, PasswordResetRequest, User
 from tests.conftest import admin_headers, auth_headers, register_user
@@ -81,7 +82,8 @@ def test_submit_creates_pending_and_duplicate_is_idempotent(client, db):
 
 def test_submit_is_rate_limited_per_username(client, db):
     # 用户名桶按「任何输入」计数（含不存在的用户名），否则限流就是枚举器
-    for _ in range(5):
+    limit = settings.password_reset_user_rate_limit
+    for _ in range(limit):
         assert _submit(client, "ghost_same").status_code == 202
     blocked = _submit(client, "ghost_same")
     assert blocked.status_code == 429
@@ -95,30 +97,23 @@ def test_submit_is_rate_limited_per_ip(client, db):
     assert blocked.status_code == 429
 
 
-def test_duplicate_pending_does_not_consume_quota(client, db):
-    """已有 pending 时重复提交是幂等 202，且不该吃掉用户名额度（连点不误导）。"""
+def test_duplicate_pending_shares_username_quota(client, db):
+    """已有 pending 与不存在账号消耗同一份额度，第 N+1 次同为 429，不暴露账号存在性。"""
     from sqlalchemy import func
 
     register_user(client, username="stu_dup")
-    assert _submit(client, "stu_dup").status_code == 202
-    for _ in range(10):
+    limit = settings.password_reset_user_rate_limit
+    assert _submit(client, "stu_dup").status_code == 202  # 建单
+    for _ in range(limit - 1):
         assert _submit(client, "stu_dup").status_code == 202
+    blocked = _submit(client, "stu_dup")
+    assert blocked.status_code == 429
+    assert blocked.json()["detail"]["code"] == "AUTH_RATE_LIMITED"
     session = db()
     try:
         assert session.scalar(select(func.count()).select_from(PasswordResetRequest)) == 1
     finally:
         session.close()
-
-
-def test_duplicate_pending_still_counts_against_ip_quota(client, db):
-    """用户名额度不记，但 IP 桶必须计数：否则已知 pending 账号可被单 IP 无限重放。"""
-    register_user(client, username="stu_dup_ip")
-    assert _submit(client, "stu_dup_ip").status_code == 202
-    for _ in range(29):
-        assert _submit(client, "stu_dup_ip").status_code == 202
-    blocked = _submit(client, "stu_dup_ip")
-    assert blocked.status_code == 429
-    assert blocked.json()["detail"]["code"] == "AUTH_RATE_LIMITED"
 
 
 def test_submit_trims_username_whitespace(client, db):
