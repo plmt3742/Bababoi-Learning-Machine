@@ -25,6 +25,7 @@ from app.services.task_service import CANCEL_BLOCKED_MESSAGES
 from app.utils.admin_time import to_display
 
 ADMIN_MAX_RETRY = 3
+# 人工重试上限独立于 worker 自动重试（settings.task_retry_limit），两者共用 retry_index
 
 
 def _get_student(session: Session, user_id: int) -> User:
@@ -123,6 +124,8 @@ def retry_task(
 ) -> tuple[object, int]:
     task, username, content = _task_row(session, task_id)
     before = {"status": task.status, "retry_index": task.retry_index}
+    # update() 默认同步会话对象：先算好新值，别在 update 之后读 task.retry_index
+    new_retry_index = task.retry_index + 1
     result = session.execute(
         update(GenerationTask)
         .where(
@@ -135,6 +138,9 @@ def retry_task(
             error_code=None,
             error_message=None,
             retry_index=GenerationTask.retry_index + 1,
+            # 回到排队态就不该再带上一轮的起止时间，否则详情时间线会多一条「已结束」
+            started_at=None,
+            finished_at=None,
         )
     )
     if result.rowcount == 0:
@@ -159,7 +165,7 @@ def retry_task(
         target_label=f"T-{task.id}",
         target_owner_id=task.user_id,
         before=before,
-        after={"status": "queued", "retry_index": task.retry_index + 1},
+        after={"status": "queued", "retry_index": new_retry_index},
     )
     session.commit()
     session.refresh(task)
@@ -332,8 +338,8 @@ def export_audit(
     q: str | None,
     result: str,
     request: Request | None = None,
-) -> tuple[str, int]:
-    text, count = admin_audit_export.build_csv(session, q, result)
+) -> tuple[str, int, int]:
+    text, count, total = admin_audit_export.build_csv(session, q, result)
     audit_service.record(
         session,
         action="audit.export",
@@ -341,7 +347,7 @@ def export_audit(
         actor=admin,
         target_type="audit",
         target_label="审计导出",
-        after={"rows": count, "q": q, "result": result},
+        after={"rows": count, "total": total, "q": q, "result": result},
     )
     session.commit()
-    return text, count
+    return text, count, total

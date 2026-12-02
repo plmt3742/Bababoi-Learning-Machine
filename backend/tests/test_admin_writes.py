@@ -196,7 +196,25 @@ def test_task_retry_rules_and_audit(client, db):
     assert task["status"] == "queued"
     assert task["errorCode"] is None
     assert task["retryIndex"] == 1
+    assert task["startedAt"] is None
+    assert task["finishedAt"] is None
     assert "task.retry" in _audit_actions(db)
+
+    session = db()
+    try:
+        audit = session.scalars(
+            select(AdminAuditLog)
+            .where(AdminAuditLog.action == "task.retry")
+            .order_by(AdminAuditLog.id.desc())
+        ).first()
+        assert audit.before_json["retry_index"] == 0
+        assert audit.after_json["retry_index"] == 1
+    finally:
+        session.close()
+
+    detail = client.get(f"{TASKS}/{ids['failed']}", headers=headers).json()
+    assert detail["finishedAt"] is None
+    assert [item["title"] for item in detail["timeline"]] == ["任务入队"]
 
     assert client.post(f"{TASKS}/{ids['failed']}/retry", headers=headers).status_code == 400
     maxed = client.post(f"{TASKS}/{ids['maxed']}/retry", headers=headers)
@@ -263,16 +281,43 @@ def test_ai_log_raw_is_capped_and_audited(client, db):
     )
 
 
-def test_audit_export_csv_with_bom_and_filters(client, db):
+def test_audit_export_csv_with_bom_and_filters(client, db, monkeypatch):
     headers = admin_headers(client, db)  # 登录本身写一条 admin.login
 
     resp = client.get("/api/v1/admin/audit/export.csv", headers=headers)
     assert resp.status_code == 200, resp.text
     assert resp.headers["content-type"].startswith("text/csv")
+    assert resp.headers["x-truncated"] == "false"
     text = resp.content.decode("utf-8")
     assert text.startswith("\ufeff时间,管理员,动作")
     assert "管理员登录" in text
     assert "audit.export" in _audit_actions(db)
+
+    # CSV 公式注入：用户可控内容不能以 = + - @ 开头进表格
+    session = db()
+    try:
+        session.add(
+            AdminAuditLog(
+                actor_username="admin01",
+                action="question.hide",
+                target_type="question",
+                target_label='=HYPERLINK("http://evil.example","点我")',
+                result="success",
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+    injected = client.get("/api/v1/admin/audit/export.csv", headers=headers)
+    assert "'=HYPERLINK" in injected.content.decode("utf-8")
+
+    # 超过上限时通过响应头明示，不静默截断
+    monkeypatch.setattr("app.services.admin_audit_export.EXPORT_MAX_ROWS", 1)
+    truncated = client.get("/api/v1/admin/audit/export.csv", headers=headers)
+    assert truncated.headers["x-truncated"] == "true"
+    assert int(truncated.headers["x-total-count"]) >= 2
+    lines = truncated.content.decode("utf-8").strip().splitlines()
+    assert len(lines) == 2  # 表头 + 1 行
 
     failed = client.get(
         "/api/v1/admin/audit/export.csv?result=failed", headers=headers

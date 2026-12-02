@@ -285,7 +285,7 @@ def export_audit_csv(
     admin: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Response:
-    text, _count = admin_write_service.export_audit(
+    text, count, total = admin_write_service.export_audit(
         session, admin, q, result, request=request
     )
     filename = f"audit-{utcnow().strftime('%Y%m%d-%H%M')}.csv"
@@ -295,6 +295,8 @@ def export_audit_csv(
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
+            "X-Total-Count": str(total),
+            "X-Truncated": "true" if total > count else "false",
         },
     )
 

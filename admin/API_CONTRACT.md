@@ -298,7 +298,8 @@ Same DTO plus `timeline`:
 
 ### POST `/api/v1/admin/tasks/{id}/retry`
 
-Only failed; max `retry_index < 3`; sets queued, clears errors, increments retry_index; audit.
+Only failed; max `retry_index < 3`; sets queued, clears errors and `started_at` /
+`finished_at`, increments retry_index; audit records before/after retry_index.
 Returns `{task: TaskDTO, audit_id: 123}`. If the worker is disabled, the task remains queued
 and is still a valid real DB state.
 
@@ -386,6 +387,8 @@ Same DTO, full before/after.
 
 Returns a UTF-8 BOM CSV with Chinese headers, quoted fields, current filters, max 1000 rows;
 writes `audit.export` audit. Optional but recommended; frontend may call it.
+Response headers `X-Total-Count` and `X-Truncated` report the full match count (exposed via
+CORS). Cells starting with `= + - @` are prefixed with `'` to block spreadsheet formula injection.
 
 ## 9. Alerts
 
