@@ -58,6 +58,14 @@ class Settings(BaseSettings):
     # 公开部署想收紧就调小（或被邀请码取代）。
     register_rate_limit: int = 30
     register_rate_window_s: int = 3600
+    # 公开密码申请（BE-030）：按 IP + 用户名两层限速。**未命中 / 已有 pending /
+    # 新建三条路径统一计数**——任一分支不记，429/202 的差异就会成为账号存在性信号。
+    # 默认 30/h/IP（全班共用 NAT 出口，太小会把正常申请打满）+ 8/h/用户名
+    # （够连点两三次，也够一次被拒后重新提交）。
+    password_reset_ip_rate_limit: int = 30
+    password_reset_ip_rate_window_s: int = 3600
+    password_reset_user_rate_limit: int = 8
+    password_reset_user_rate_window_s: int = 3600
     # 管理端登录的 IP 桶（账号桶沿用上面的 login_rate_limit / window）：
     # 窗口取 15 分钟而不是 1 小时——被恶意打满时最多锁 15 分钟；
     # 管理员 15 分钟内失败 20 次在正常使用中不可能。

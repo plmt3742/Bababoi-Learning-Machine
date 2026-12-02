@@ -164,7 +164,8 @@ Query `status=pending|approved|rejected|all`, `q`, `page`, `page_size`.
   "ip": "10.0.3.12",
   "expiresAt": null,
   "deliveryChannel": null,
-  "mustChangePassword": false
+  "mustChangePassword": false,
+  "usedAt": null
 }
 ```
 
@@ -202,9 +203,10 @@ audit. Returns `{request: PasswordRequestDTO, audit_id: 123}`.
 
 ### POST `/api/v1/admin/password-requests/{id}/regenerate-temp-password`
 
-Pending or approved, same generation rules; invalidates the previous temporary password.
-Returns the same shape as approve. This is optional for the first frontend pass, but implement
-the endpoint because the design needs recovery.
+Only `approved` requests that have not been used (`usedAt` null), same generation rules;
+invalidates the previous temporary password; otherwise 409 `RESET_REQUEST_STATE_INVALID`.
+Returns the same shape as approve. This is
+optional for the first frontend pass, but implement the endpoint because the design needs recovery.
 
 ## 5. Questions
 

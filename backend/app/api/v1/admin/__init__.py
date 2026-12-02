@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
-from app.api.v1.admin import auth, read
+from app.api.v1.admin import auth, read, write
 from app.api.v1.deps import require_admin
 
 router = APIRouter()
@@ -20,6 +20,7 @@ _protected = APIRouter(
 _public.include_router(auth.router)
 _protected.include_router(auth.protected_router)
 _protected.include_router(read.router)
+_protected.include_router(write.router)
 
 router.include_router(_public)
 router.include_router(_protected)

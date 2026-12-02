@@ -1,13 +1,13 @@
 ---
 owner: 人机 / 霹雳马桶
-last_updated: 2026-11-28
+last_updated: 2026-12-02
 status: active
 read_when: 写前后端代码前；改 API/数据模型前；联调前
 ---
 
 # 05 · 架构与契约
 
-> 状态：**v0.6.46**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.6.48**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -381,16 +381,16 @@ erDiagram
 | 403 | `ACCOUNT_DISABLED` | 账号被管理员禁用；登录、`get_current_user` 与 `/admin/*` 统一拒绝（ADM-009） |
 | 403 | `ADMIN_REQUIRED` | 非管理员访问 `/api/v1/admin/*`，含用学生账号登录管理端（ADM-002） |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | 临时密码登录后未改密，仅放行 `/auth/me`、`/auth/logout`、`/auth/change-password`（ADR-010 / 28 §5.4） |
-| 403 | `TEMP_PASSWORD_EXPIRED` | 临时密码已过期；登录、业务接口与改密拒绝，`/auth/me`、`/auth/logout` 仍放行（BE-030，待实现） |
+| 403 | `TEMP_PASSWORD_EXPIRED` | 临时密码已过期；登录、业务接口与改密拒绝，`/auth/me`、`/auth/logout` 仍放行（BE-030） |
 | 405 | `METHOD_NOT_ALLOWED` | 方法用错；以前被统统标成 `VALIDATION_ERROR`，前端会误查表单字段；issue #11 新增 |
 | 409 | `USERNAME_TAKEN` | 用户名已存在 |
 | 409 | `DRAFT_VERSION_CONFLICT` | 草稿版本冲突 |
 | 409 | `PRACTICE_DUPLICATE` | 30 秒内同一生成题重复提交（BE-012） |
-| 409 | `RESET_REQUEST_STATE_INVALID` | 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）；BE-030，待实现 |
+| 409 | `RESET_REQUEST_STATE_INVALID` | 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）（BE-030） |
 | 404 | `TASK_NOT_FOUND` | 任务不存在 |
 | 413 | `UPLOAD_TOO_LARGE` | 图片超限 |
 | 415 | `UPLOAD_UNSUPPORTED_TYPE` | 图片格式不支持 |
-| 429 | `AUTH_RATE_LIMITED` | 登录失败过于频繁（5 次/分钟/IP），或改密失败过于频繁（5 次/分钟/账号；BE-003 / BE-029） |
+| 429 | `AUTH_RATE_LIMITED` | 登录失败过于频繁（账号 5/60s + IP 300/h），或改密失败过于频繁（5 次/分钟/账号；BE-003 / BE-029），或密码申请触发限流（IP 30/h + 用户名 8/h；BE-030） |
 | 429 | `AI_RATE_LIMITED` | AI 调用过于频繁 |
 | 429 | `VISION_REFRESH_COOLDOWN` | 识图「重新识别」冷却中（`force_refresh` 默认 60s 一次；BE-024） |
 | 429 | `VISION_QUEUE_FULL` | 识图排队达到准入上限（`Retry-After: 30`；B 档任务化） |
@@ -417,9 +417,9 @@ erDiagram
 
 - 密码最少 8 位（按 UTF-8 字节不超过 72，bcrypt 上限）；用户名 3–32 位，字母/数字/下划线/中文。
 - 不做邮箱自助找回；忘记密码走学生线上申请 → 管理员审批 → 临时密码（BE-030；ADR-010 / 28 §5）。学生端设置页提供凭旧密码的重置（FE-038，`POST /auth/change-password`）。
-- 公开 `POST /auth/password-reset-requests` 固定返回 202 泛化响应，不返回 `request_id`、不区分账号是否存在；用户名不存在不落库，已有 pending 不重复建单（幂等 202；并发由 28 §6.2 的 pending 唯一约束兜底）。
-- 临时密码过期（`temp_password_expires_at < now`）：登录、业务接口与 `/auth/change-password` 返回 403 `TEMP_PASSWORD_EXPIRED`；`GET /auth/me`、`POST /auth/logout` 仍放行，学生需重新申请（28 §5.2/§5.4；BE-030 待实现）。
-- 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）返回 409 `RESET_REQUEST_STATE_INVALID`；审批用条件 UPDATE 保证并发只有一个成功（28 §5.3；BE-030 待实现）。
+- 公开 `POST /auth/password-reset-requests` 固定返回 202 泛化响应，不返回 `request_id`、不区分账号是否存在；用户名不存在不落库，已有 pending 不重复建单（幂等 202；并发由 28 §6.2 的 pending 唯一约束兜底）。限流按 IP 30/h（`PASSWORD_RESET_IP_RATE_*`）+ 用户名 8/h（`PASSWORD_RESET_USER_RATE_*`）；**未命中、已有 pending、新建三条路径统一计入两层额度**（任何一条不记，429/202 的差异都会变成账号存在性信号）；触发限流时返回 429（「固定 202」不含限流）。
+- 临时密码过期（`temp_password_expires_at < now`）：登录、业务接口与 `/auth/change-password` 返回 403 `TEMP_PASSWORD_EXPIRED`；`GET /auth/me`、`POST /auth/logout` 仍放行，学生需重新申请（28 §5.2/§5.4；BE-030）。
+- 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）返回 409 `RESET_REQUEST_STATE_INVALID`；审批用条件 UPDATE 保证并发只有一个成功（28 §5.3；BE-030）。
 - 临时密码登录时 `POST /auth/login` 响应顶层与 `user` 内都带 `must_change_password: true`；`GET /auth/me` 也返回该字段，供刷新/恢复会话后的路由守卫使用。改密前只放行 `GET /auth/me`、`POST /auth/logout`、`POST /auth/change-password`，其他业务接口 403 `PASSWORD_CHANGE_REQUIRED`（门禁在 `get_current_user` 全局默认拒绝，白名单用端点标记；28 §5.4）。
 - JWT `sub=user_id`、`ver=token_version`，`exp=7d`；MVP 不做 refresh token。
 - **多设备共存（BE-028，2026-11-21 定案单 §3）**：`users.token_version` 只在**全踢**动作时 +1——改密（BE-029）、未来的管理员强制下线。**登录不 +1**（手机拍题 + 电脑做题互不打扰），**登出也不 +1**（否则手机上退出会把电脑踢下线）。`get_current_user` 发现 `ver` 与库里不一致即 401 `AUTH_TOKEN_EXPIRED`（复用该码，前端本来就是"401 清 token 回登录页"）。改密成功后**所有设备（含当前）都要重新登录**，这正是"密码被同学知道后自救"的机制。**没有 `ver` 的老 token 按 0 处理**，部署本身不会集体踢人，用户第一次改密后旧 token 才失效。
@@ -1241,6 +1241,11 @@ ADMIN_LOGIN_IP_RATE_LIMIT=20
 ADMIN_LOGIN_IP_RATE_WINDOW_S=900
 REGISTER_RATE_LIMIT=30         # 注册按 IP/小时；实验室一个出口 IP 时别设太小
 REGISTER_RATE_WINDOW_S=3600
+# 公开密码申请（BE-030）：IP + 用户名两层；未命中/重复 pending/新建统一计数（防枚举）
+PASSWORD_RESET_IP_RATE_LIMIT=30
+PASSWORD_RESET_IP_RATE_WINDOW_S=3600
+PASSWORD_RESET_USER_RATE_LIMIT=8
+PASSWORD_RESET_USER_RATE_WINDOW_S=3600
 RATE_LIMIT_STORAGE_URL=memory://  # 多实例改 redis://host:6379/0（需 limits[redis]）
 
 LLM_API_KEY=sk-...
@@ -1327,6 +1332,8 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-12-02 | v0.6.48 | **#145 前端 review 整改**：approve / regenerate 响应补 `Cache-Control: no-store`；regenerate 审计 `before.expires_at` 先取旧值（条件 UPDATE 会同步会话对象，原实现 before/after 记成同一个新时间）；重复 pending / 未命中 / 新建统一计入用户名与 IP 两层额度，消除 202/429 差异的账号存在性信号（用户名默认额度 5→8/h）；提交端 `username` 先 `strip()`；approve / reject 的 `reason` 改为 `min_length=4`（与 API_CONTRACT、管理端弹窗一致）；OpenAPI 快照已重导 | 人机 |
+| 2026-12-01 | v0.6.47 | **BE-030 线上密码重置落地**：公开 `POST /auth/password-reset-requests`（固定 202 泛化、未命中不建单、pending 幂等；限流 IP 30/h + 用户名 8/h，可配置 `PASSWORD_RESET_*_RATE_*`，未命中/重复 pending/新建统一计数）；管理端 approve / reject / regenerate（条件 UPDATE 抢状态，并发只有一个成功，其余 409 `RESET_REQUEST_STATE_INVALID`；目标为管理员/自己/禁用账号拒绝；**已兑现的单不能重发**）；临时密码 12 位去易混淆字符、24h、只返回一次，不写日志/审计/库；`delivery_channel` 枚举 `wechat/phone/email/other`；改密回写 `used_at` 与清标记同一事务；过期后登录/业务/改密 403 `TEMP_PASSWORD_EXPIRED`，`/auth/me`、`/auth/logout` 放行；迁移 `b5e2d7c9a4f1`（pending 唯一：SQLite 部分索引 / MySQL 生成列 + 唯一索引）；OpenAPI 快照已重导 | 人机 |
 | 2026-12-01 | v0.6.46 | **#134/#135 登录入口加固**：登录失败双层限流——账号桶 5/60s（主防线）+ IP 桶 300/3600s（限出口总成本），成功登录只清账号桶不清 IP 桶；账号键 `strip().casefold()` 对齐 MySQL `_ci`；管理端对称（账号 5/60s + IP 20/900s），修掉「任意用户名打满管理桶锁住管理员」；用户名不存在时跑 dummy bcrypt 对齐耗时（#135）；新增 `LOGIN_IP_RATE_*`/`ADMIN_LOGIN_IP_RATE_*` 配置并纳入启动校验；无迁移、无 OpenAPI 变化 | 人机 |
 | 2026-11-30 | v0.6.45 | **首页 3D 小纸与曲线收口（#133）**：Three.js 改为动态 `import()`（不进入首屏 chunk）；WebGL 初始化失败/减少动效时回退静态 `Mascot3D`；窄屏不挂载、IntersectionObserver 与 `visibilitychange` 暂停渲染；曲线渐变 id 用 `useId()` 避免同页冲突；无 API/数据模型变化 | 霹雳马桶 / agent |
 | 2026-11-29 | v0.6.43 | **安全复核三处后端修复（#136/#137/#138）**：建题 `image_path` 复用 `image_service.resolve_user_file` 校验（他人图/不存在/外部 URL 一律 404，不再写入；多题共用同一图仍合法）；注册重名新增独立探测桶 `register-probe`（20/h/IP，409 不扣注册额度但探测记账）；练习去重改为「同用户+同生成题，30 秒」，不再比对答案与判定（防刷练习次数/正确率）；新增/更新回归测试；无迁移、无 OpenAPI 变化 | 人机 |

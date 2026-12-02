@@ -42,6 +42,8 @@ class ErrorCode(StrEnum):
     ACCOUNT_DISABLED = "ACCOUNT_DISABLED"  # ADM-009：账号被管理员禁用（403），所有登录态接口统一挡
     ADMIN_REQUIRED = "ADMIN_REQUIRED"  # ADM-002：非管理员访问 /admin/*（403）；与 FORBIDDEN 区分便于前端跳转
     PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED"  # BE-030：临时密码未改密，仅放行 /auth/me、/auth/change-password、/auth/logout（403）
+    TEMP_PASSWORD_EXPIRED = "TEMP_PASSWORD_EXPIRED"  # BE-030：临时密码过期；登录/业务/改密 403，/auth/me、/auth/logout 放行
+    RESET_REQUEST_STATE_INVALID = "RESET_REQUEST_STATE_INVALID"  # BE-030：审批状态非法（重复 approve/reject、对非 approved regenerate），409
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"  # 框架 405
     TASK_NOT_FOUND = "TASK_NOT_FOUND"  # 05 §6.2 早有成文，BE-006/007 起初误用了 NOT_FOUND
     PRACTICE_DUPLICATE = "PRACTICE_DUPLICATE"  # BE-012：30 秒内同一生成题重复提交（05 §6.4）

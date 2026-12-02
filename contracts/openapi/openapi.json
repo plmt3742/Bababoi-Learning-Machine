@@ -1072,6 +1072,38 @@
         "title": "AlertTarget",
         "type": "object"
       },
+      "ApprovePasswordRequest": {
+        "description": "审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。\n\n`delivery_channel` 与前端 `PasswordResetModal.vue` 的下拉一致（审计里不各写各的）。",
+        "properties": {
+          "delivery_channel": {
+            "default": "wechat",
+            "enum": [
+              "wechat",
+              "phone",
+              "email",
+              "other"
+            ],
+            "title": "Delivery Channel",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 255,
+            "minLength": 4,
+            "title": "Reason",
+            "type": "string"
+          },
+          "verified": {
+            "default": false,
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ApprovePasswordRequest",
+        "type": "object"
+      },
       "AuditLog": {
         "properties": {
           "action": {
@@ -2242,6 +2274,56 @@
         "title": "Page[PasswordRequest]",
         "type": "object"
       },
+      "PasswordApproveResult": {
+        "description": "通过/重发响应：临时密码只在这里出现一次（前端 `admin/src/types.ts` 同名类型）。\n\n外层字段故意用 snake_case（与前端类型一致），只有 `request` 是 camelCase DTO。",
+        "properties": {
+          "audit_id": {
+            "title": "Audit Id",
+            "type": "integer"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "must_change_password": {
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
+          "request": {
+            "$ref": "#/components/schemas/PasswordRequest"
+          },
+          "temporary_password": {
+            "title": "Temporary Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "temporary_password",
+          "must_change_password",
+          "expires_at",
+          "audit_id"
+        ],
+        "title": "PasswordApproveResult",
+        "type": "object"
+      },
+      "PasswordRejectResult": {
+        "properties": {
+          "audit_id": {
+            "title": "Audit Id",
+            "type": "integer"
+          },
+          "request": {
+            "$ref": "#/components/schemas/PasswordRequest"
+          }
+        },
+        "required": [
+          "request",
+          "audit_id"
+        ],
+        "title": "PasswordRejectResult",
+        "type": "object"
+      },
       "PasswordRequest": {
         "properties": {
           "accountStatus": {
@@ -2382,6 +2464,53 @@
           "usedAt"
         ],
         "title": "PasswordRequest",
+        "type": "object"
+      },
+      "PasswordResetSubmitRequest": {
+        "description": "BE-030：公开密码申请。对外固定 202，不区分账号是否存在。",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Reason",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "PasswordResetSubmitRequest",
+        "type": "object"
+      },
+      "PasswordResetSubmitResponse": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "PasswordResetSubmitResponse",
         "type": "object"
       },
       "PracticeDueItem": {
@@ -3387,6 +3516,21 @@
           "password"
         ],
         "title": "RegisterRequest",
+        "type": "object"
+      },
+      "RejectPasswordRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 255,
+            "minLength": 4,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RejectPasswordRequest",
         "type": "object"
       },
       "StatsOverview": {
@@ -4734,6 +4878,167 @@
         ]
       }
     },
+    "/api/v1/admin/password-requests/{request_id}/approve": {
+      "post": {
+        "operationId": "approve_password_request_api_v1_admin_password_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordApproveResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Password Request",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/password-requests/{request_id}/regenerate-temp-password": {
+      "post": {
+        "operationId": "regenerate_temp_password_api_v1_admin_password_requests__request_id__regenerate_temp_password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordApproveResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Regenerate Temp Password",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/password-requests/{request_id}/reject": {
+      "post": {
+        "operationId": "reject_password_request_api_v1_admin_password_requests__request_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordRejectResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reject Password Request",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/system": {
       "get": {
         "operationId": "system_api_v1_admin_system_get",
@@ -5159,6 +5464,48 @@
           }
         ],
         "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password-reset-requests": {
+      "post": {
+        "description": "BE-030：公开密码申请。无论账号是否存在，响应固定 202（防枚举）。",
+        "operationId": "submit_password_reset_request_api_v1_auth_password_reset_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetSubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetSubmitResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Password Reset Request",
         "tags": [
           "auth"
         ]

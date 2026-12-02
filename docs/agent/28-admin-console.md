@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-11-27
+last_updated: 2026-12-02
 status: active
 read_when: 开发/联调 admin 管理端前；评审监控、审计、密码重置时
 ---
@@ -154,9 +154,9 @@ read_when: 开发/联调 admin 管理端前；评审监控、审计、密码重�
 - 临时密码由后端生成（12 位左右，去除易混淆字符），只在审批响应返回一次；`Cache-Control: no-store`。
 - 不写日志/审计/数据库明文；管理端不持久化；关闭弹窗即清空。
 - 临时密码 24h 有效；过期后登录、业务接口与改密接口返回 403 `TEMP_PASSWORD_EXPIRED`，`/auth/me`、`/auth/logout` 仍放行，学生重新申请。
-- 同一学生只允许一条 `pending` 申请：SQLite 用 partial unique index，MySQL 用生成列 + 唯一索引兜底并发；重复提交对外仍是幂等 202。
+- 同一学生只允许一条 `pending` 申请：SQLite 用 partial unique index，MySQL 用生成列 + 唯一索引兜底并发；重复提交对外仍是幂等 202。限流对**未命中、已有 pending、新建**三条路径统一计入用户名与 IP 额度（默认用户名 8/h）——任一分支跳过记账，429/202 的差异就会变成账号存在性信号。
 - 审批/拒绝/重新生成用条件 UPDATE 保证并发只有一个成功；状态非法（重复 approve/reject、对非 approved 请求 regenerate）返回 409 `RESET_REQUEST_STATE_INVALID`。
-- 管理员忘记临时密码只能重新生成；旧临时密码立即失效。重新生成端点见 §5.3；审批响应丢失时也用它恢复，不重复审批。
+- 管理员忘记临时密码只能重新生成；旧临时密码立即失效。重新生成端点见 §5.3；审批响应丢失时也用它恢复，不重复审批。**已兑现（学生已改密，`used_at` 非空）的申请不能再重发**：会顶掉学生刚设的密码并再踢一次所有设备，返回 409 `RESET_REQUEST_STATE_INVALID`，需要重置请让学生重新申请。
 - 审批时目标为管理员/自己/禁用账号则拒绝；提交端仍返回 202，不暴露账号状态。
 - 审计与重置同一事务；审计写失败则回滚，不生成临时密码。
 
@@ -170,23 +170,26 @@ POST /api/v1/auth/password-reset-requests
 响应固定为 `202 Accepted`，body 例如 `{ "message": "如果账号存在，申请已提交" }`；不返回 `request_id`，不区分账号是否存在。
 
 ```http
-GET  /api/v1/admin/password-reset-requests?status=pending
-GET  /api/v1/admin/password-reset-requests/{id}
-POST /api/v1/admin/password-reset-requests/{id}/approve
-POST /api/v1/admin/password-reset-requests/{id}/reject
-POST /api/v1/admin/password-reset-requests/{id}/regenerate-temp-password
+GET  /api/v1/admin/password-requests?status=pending
+GET  /api/v1/admin/password-requests/{id}
+POST /api/v1/admin/password-requests/{id}/approve
+POST /api/v1/admin/password-requests/{id}/reject
+POST /api/v1/admin/password-requests/{id}/regenerate-temp-password
 ```
 
 通过响应（只返回一次）：
 
 ```json
 {
+  "request": PasswordRequestDTO,
   "temporary_password": "K7m2P9q4R6s8",
   "must_change_password": true,
-  "temp_password_expires_at": "2026-11-28T12:00:00Z",
+  "expires_at": "11-28 22:48",
   "audit_id": 123
 }
 ```
+
+`expires_at` 与管理端列表一致，是 UTC+8 展示串（不是 ISO）；临时密码明文只在这里出现一次，响应带 `Cache-Control: no-store`。
 
 ### 5.4 强制改密门禁
 
@@ -258,7 +261,7 @@ POST /api/v1/admin/password-reset-requests/{id}/regenerate-temp-password
 | 认证 | `POST /admin/auth/login`、`GET /admin/me` |
 | 监控 | `GET /admin/overview`、`GET /admin/metrics/ai`、`GET /admin/metrics/tasks`、`GET /admin/health` |
 | 用户 | `GET /admin/users`、`GET /admin/users/{id}`、`PATCH /admin/users/{id}`、`POST /admin/users/{id}/force-logout` |
-| 密码申请 | `GET /admin/password-reset-requests`、`GET /admin/password-reset-requests/{id}`、`POST .../approve`、`POST .../reject`、`POST .../regenerate-temp-password`；公开 `POST /auth/password-reset-requests`（固定 202 泛化响应） |
+| 密码申请 | `GET /admin/password-requests`、`GET /admin/password-requests/{id}`、`POST .../approve`、`POST .../reject`、`POST .../regenerate-temp-password`；公开 `POST /auth/password-reset-requests`（固定 202 泛化响应） |
 | 内容 | `GET/DELETE /admin/questions/{id}`、`GET /admin/questions`、`POST /admin/questions/{id}/restore`、`POST /admin/questions/{id}/flag`、`GET /admin/generated-questions` |
 | 任务 | `GET /admin/tasks`、`GET /admin/tasks/{id}`、`POST /admin/tasks/{id}/retry`、`POST /admin/tasks/{id}/cancel` |
 | AI 日志 | `GET /admin/ai-logs`、`GET /admin/ai-logs/{id}`、`GET /admin/ai-logs/{id}/raw`、`GET /admin/ai-logs/export` |

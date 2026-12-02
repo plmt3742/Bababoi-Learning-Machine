@@ -13,7 +13,7 @@ from app.core.errors import ApiError, ErrorCode
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import hash_password, verify_password
 from app.db.base import utcnow
-from app.models import User
+from app.models import PasswordResetRequest, User
 from app.schemas.auth import RegisterRequest
 
 
@@ -145,6 +145,12 @@ def login(session: Session, ip: str, username: str, password: str) -> User:
     if user.disabled_at is not None:
         # ADM-009：被禁用的账号密码正确也不发 token；前端按 code 提示联系管理员
         raise ApiError(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用", 403)
+    expires_at = user.temp_password_expires_at
+    if expires_at is not None and expires_at < utcnow():
+        # BE-030：24h 过期后连正确密码也不发 token，必须重新提交申请（28 §5.2）
+        raise ApiError(
+            ErrorCode.TEMP_PASSWORD_EXPIRED, "临时密码已过期，请重新提交密码申请", 403
+        )
     user.last_login_at = utcnow()
     # 登录**不动** token_version：手机拍题 + 电脑做题是学生的真实形态，
     # 登录就 +1 会让两台设备互相踢下线（定案单 2026-11-21 §3）。
@@ -188,6 +194,16 @@ def change_password(
     # 否则门禁已放开但登录还会拿旧的 24h 期限做判断。
     user.must_change_password = False
     user.temp_password_expires_at = None
+    # BE-030：回写申请已兑现（与清标记同一事务），管理端据此判断「临时密码是否被用过」
+    session.execute(
+        update(PasswordResetRequest)
+        .where(
+            PasswordResetRequest.user_id == user.id,
+            PasswordResetRequest.status == "approved",
+            PasswordResetRequest.used_at.is_(None),
+        )
+        .values(used_at=utcnow())
+    )
     user.token_version = bump_token_version(session, user.id)
     session.commit()
     change_password_limiter.reset("change-password", key)
