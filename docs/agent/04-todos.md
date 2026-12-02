@@ -203,7 +203,7 @@ ID:
 | BE-013 | 统计接口 | 人机 | P1 | BE-012 | 只实现 `/stats/overview`（trends/weak-points 从 05 删除）；rich shape：total_*、mastery counts、weak_knowledge_points、recent_trend；无记录 accuracy=0 | 已完成（#62 已合；含「父题活着 + 生成题软删」用例） |
 | BE-014 | 图片文本提取接口（DeepSeek 多模态） | 人机 | P0 | BE-005/BE-017 | 图片校验/压缩；`from-image` 返回 `questions[]`（1..N，公式 LaTeX）；不返回 bbox/candidates；用户确认后每道 `POST /questions`；分析补 answer/explanation；当前阶段不提取附图；错误处理/测试 | DONE（PR #42 已合；`subject/difficulty` 可空；空结果 200 + `questions[]`；`image_path` 落库并透出列表；章节已于 2026-12-02 下线） |
 | BE-031 | 章节字段下线（ADR-013） | 人机 | P0 | — | 删除 `questions.chapter` 与创建/更新/详情/列表/打印/草稿/识图链路引用；迁移 `f4b8d2c61a90`；识图提示词升 `vision_text_v2`/`vision_structure_v3`；OpenAPI 与文档同步；前后端测试通过 | DONE（2026-12-02；详情页标题改学科名、隐藏内部错题编号） |
-| BE-015 | 单题重新生成/质量反馈 | 人机 | P0 | BE-007/BE-019 | 「重排该段」已由 `POST /questions/{id}/generate` + `target_index` 覆盖（ADR-006）；剩下是 `/generated-questions/{id}/regenerate` 与质量反馈标记；不覆盖原记录 | TODO |
+| BE-015 | 单题重新生成/质量反馈 | 人机 | P0 | BE-007/BE-019 | 「重排该段」已由 `POST /questions/{id}/generate` + `target_index` 覆盖（ADR-006）；剩下是 `/generated-questions/{id}/regenerate` 与质量反馈标记；不覆盖原记录 | 待合（GET/regenerate 已实现；父题/子行软删均 404；**质量反馈因学生端功能移除不再做**） |
 | BE-016 | 性能/安全加固 | 人机 | P0 | BE-013 | 索引；分页上限；AI 限流；XSS/CORS/文件校验 | TODO |
 | BE-019 | 队列 worker + 任务 API | 人机 | P0 | BE-002/BE-005 | `generation_task` worker；queued/running/done/failed；重试 1 次；120s 超时；`GET /tasks`；启动恢复 | DONE（并入 PR #5；并发位与重试窗口由 BE-021 调整） |
 | BE-021 | 三段并发生成改造（ADR-006） | 人机 | P0 | BE-006/007/019 | `/generate` 返回 `tasks[]`（整组 3 段 / 单段 `target_index`+`difficulty`）；`generated_questions.target_index` + `generation_task.difficulty` 迁移；按格替换；一段失败不牵连其余；`TASK_MAX_CONCURRENCY=6`；requeue 前判 90s；`generate_v2` prompt；ADR-006 | DONE（PR #39 已合；题型一致性改由 BE-026 用户开关控制） |

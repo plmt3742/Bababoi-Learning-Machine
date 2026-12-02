@@ -6311,6 +6311,101 @@
         ]
       }
     },
+    "/api/v1/generated-questions/{generated_id}": {
+      "get": {
+        "operationId": "get_generated_question_api_v1_generated_questions__generated_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "generated_id",
+            "required": true,
+            "schema": {
+              "title": "Generated Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Generated Question",
+        "tags": [
+          "generated-questions"
+        ]
+      }
+    },
+    "/api/v1/generated-questions/{generated_id}/regenerate": {
+      "post": {
+        "description": "重生成一道生成题：只排它所在的段，成功后按格替换，不影响其它两段。",
+        "operationId": "regenerate_generated_question_api_v1_generated_questions__generated_id__regenerate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "generated_id",
+            "required": true,
+            "schema": {
+              "title": "Generated Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateTasksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Regenerate Generated Question",
+        "tags": [
+          "generated-questions"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health_api_v1_health_get",
