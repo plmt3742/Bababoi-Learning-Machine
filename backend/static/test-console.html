@@ -67,7 +67,6 @@
       <h3>录错题</h3>
       <div class="row">
         <div><label>学科</label><input id="subject" value="数学"></div>
-        <div><label>章节（可选）</label><input id="chapter" placeholder="导数"></div>
       </div>
       <label>题型</label>
       <select id="qtype" onchange="renderTypeFields()">
@@ -254,7 +253,6 @@ function collectBody() {
     content_md: val("content_md"),
     tags: val("tags") ? val("tags").split(/[,，]/).map(s => s.trim()).filter(Boolean) : [],
   };
-  if (val("chapter")) body.chapter = val("chapter");
   if (val("answer_md")) body.answer_md = val("answer_md");
   if (body.question_type === "choice") {
     body.options = [...document.querySelectorAll(".optrow")].map(r => {
@@ -312,7 +310,7 @@ async function loadDetail() {
     document.getElementById("d_body").innerHTML = `
       <div style="margin-bottom:6px">
         <span class="tag">${TYPE_NAME[q.question_type] || q.question_type}</span>
-        <span class="tag">${q.subject}${q.chapter ? " · " + esc(q.chapter) : ""}</span>
+        <span class="tag">${q.subject}</span>
         <span class="status ms-${q.mastery_status}">${MS_NAME[q.mastery_status] || q.mastery_status}</span>
       </div>
       <div style="white-space:pre-wrap">${esc(q.content_md)}</div>
@@ -523,7 +521,7 @@ function renderExtraction(d, ms, subject) {
       <span class="type">① ${q.index} · ${TYPE_NAME[q.question_type] || q.question_type}</span>
       ${q.incomplete ? `<span class="tag">信息不完整</span>` : ""}
       ${q.has_figure ? `<span class="tag">含图 · 仅文字</span>` : ""}
-      <span class="muted">初判 ${esc(q.subject || "-")} / ${esc(q.chapter || "-")} / ${esc(q.difficulty || "-")}</span>
+      <span class="muted">初判 ${esc(q.subject || "-")} / ${esc(q.difficulty || "-")}</span>
       <div style="white-space:pre-wrap;margin-top:4px">${esc(q.content_md)}</div>
       ${q.options && q.options.length ? `<div>${q.options.map(o => `<div class="opt">${esc(o.label)}. ${esc(o.content_md)}</div>`).join("")}</div>` : ""}
       ${q.blanks && q.blanks.length ? `<div>${q.blanks.map(b => `<div class="opt">第 ${b.index} 空：${esc(b.answer_md) || "（空）"}</div>`).join("")}</div>` : ""}

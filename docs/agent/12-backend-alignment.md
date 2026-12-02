@@ -261,7 +261,7 @@ data: {"code":"AI_TIMEOUT","message":"..."}
 
 ```text
 questions
-- id, user_id, subject, chapter
+- id, user_id, subject
 - content_md          # 题干，Markdown + LaTeX
 - answer_md           # 答案；原题未提供时由分析任务补全
 - explanation_md      # 解析；原题未提供时由分析任务补全
@@ -316,7 +316,7 @@ GET  /api/v1/tags
 
 - 题目正文统一用 `content_md`，不再用 `original_text`；列表返回 `excerpt`。
 - 生成题答案/解析统一用 `answer_md` / `explanation_md`。
-- 标签用 `tags` + `question_tags` 多对多；`chapter` 保留为可选字符串。
+- 标签用 `tags` + `question_tags` 多对多；`chapter` 已于 2026-12-02 全局下线（ADR-013），不再保留。
 - `status` MVP 固定 `confirmed`；删除用 `deleted_at`；不作复杂状态机。
 - `mastery_status` 由练习/复习更新；P0 筛选默认 `unmastered`。
 

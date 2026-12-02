@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-11-28
+last_updated: 2026-12-02
 status: active
 read_when: 新建文件/目录前；review 目录结构时；agent 不确定文件该放哪时
 ---
@@ -48,7 +48,8 @@ BababoiLearningMachine/
 │   │   ├── c4e8a1d62f37_vision_cache_model_and_force.py         # BE-024：缓存键加 model + 强刷列
 │   │   ├── e9b1c7f3a2d5_user_ai_settings.py                     # BE-020：BYOK 设置表
 │   │   ├── b3c7d9e1f204_users_token_version.py                  # BE-028：会话版本号（历史行回填 0）
-│   │   └── 9a4c7d2e8b1f_admin_console_foundation.py              # ADM-002/009：role/禁用/审计/密码申请/告警确认
+│   │   ├── 9a4c7d2e8b1f_admin_console_foundation.py              # ADM-002/009：role/禁用/审计/密码申请/告警确认
+│   │   └── e2f6a1c9d4b7_question_subjects.py                     # 错题本书目目录（题目学科回填成目录行）
 │   ├── static/test-console.html   # 本地测试台：登录/录错题/分析/三段生成/练习/识图上传
 │   ├── scripts/
 │   │   ├── spike_llm.py                    # 真模型连通性与输出质量（不进 CI）
@@ -60,13 +61,14 @@ BababoiLearningMachine/
 │   │   ├── main.py                # 装配路由 + 启动恢复（reset_stale_running）+ 拉起 worker
 │   │   ├── core/                  # config / security / errors / observability / rate_limit
 │   │   ├── db/                    # base / session
-│   │   ├── models/                # user / question / generation / records / draft / cache / vision / admin
-│   │   ├── schemas/               # auth / question / image / practice / drafts / stats / settings / vision / admin
-│   │   ├── api/v1/                # health / auth / deps / questions / tasks / practice / images / drafts / stats / settings / admin/
+│   │   ├── models/                # user / question / subject / generation / records / draft / cache / vision / admin
+│   │   ├── schemas/               # auth / question / subject / image / practice / drafts / stats / settings / vision / admin
+│   │   ├── api/v1/                # health / auth / deps / questions / subjects / tasks / practice / images / drafts / stats / settings / admin/
 │   │   ├── services/              # auth_service / question_service / task_service / task_worker
 │   │   │                          # / vision_job_service / vision_worker
 │   │   │                          # / practice_service + image_service / extraction_service / ai_log
 │   │   │                          # / draft_service / stats_service / audit_service / admin_auth_service
+│   │   │                          # / subject_service（书目目录：新增/计数/删书归待分类）
 │   │   │                          # / admin_serializers / admin_stats_service / admin_actions
 │   │   ├── ai/                    # client / prompts / parser / pipeline / validator / errors
 │   │   └── utils/                 # client_ip（反代后取真实来源 IP）/ admin_time（UTC+8 展示格式）/ search（LIKE 转义）
@@ -156,11 +158,11 @@ BababoiLearningMachine/
 │   ├── src/
 │   │   ├── main.ts
 │   │   ├── App.vue
-│   │   ├── api/                   # HTTP 客户端、端点、类型
+│   │   ├── api/                   # HTTP 客户端、端点、类型（含 questions/subjects 书目目录）
 │   │   ├── assets/                # 图片/字体等静态资源
 │   │   ├── components/
 │   │   │   ├── layout/            # AppShell/AppTopBar/BrandMark/navigation（Calm 顶部 appbar，无 sidebar）
-│   │   │   ├── question/          # QuestionCard/TagList/QuestionBookShelf（3D 书架入口）/QuestionBookDetail（3D 书本详情）
+│   │   │   ├── question/          # QuestionCard/TagList/QuestionBookShelf（3D 书架入口 + 书目管理：新增学科/删除到待分类）/QuestionBookDetail（3D 书本详情）/QuestionEntryRow（错题行，首页与错题本共用）/QuestionSourceImage（图片题原图+大图）/image/ImageIntakeStage（图片录入三阶段过场）/IntakeChoiceStage（录入方式光球选择）/MathInserter（符号插入器）/MathEditor（渲染态↔源码态混合输入）
 │   │   │   ├── ai/                # AIGenerationPanel/StreamStatus
 │   │   │   ├── upload/            # ImageInput/图片预览/拍照相册入口
 │   │   │   └── common/            # EmptyState/ErrorState/Loading/CursorOrb
@@ -169,8 +171,8 @@ BababoiLearningMachine/
 │   │   ├── stores/
 │   │   ├── styles/                # tokens/arco/global
 │   │   ├── types/
-│   │   ├── utils/                 # markdown/sanitize/format/error/notebook（3D 本子）/questionBooks（学科书架聚合）
-│   │   └── views/                 # 页面
+│   │   ├── utils/                 # markdown/sanitize/format/error/notebook（3D 本子）/questionBooks（学科书架聚合）/questionStats（近 7 天柱形与薄弱学科）
+│   │   └── views/                 # 页面（错题本页管理书目；详情页所属错题本切换）
 │   ├── tests/                     # Vitest 单测
 │   └── e2e/                       # Playwright
 ├── admin/                         # 内部运维台（独立 Vue 3 + Vite + TS + Arco；ADR-005/009）

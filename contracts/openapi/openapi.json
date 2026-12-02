@@ -1,6 +1,124 @@
 {
   "components": {
     "schemas": {
+      "AdminGeneratedQuestion": {
+        "properties": {
+          "answerMd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answermd"
+          },
+          "contentMd": {
+            "title": "Contentmd",
+            "type": "string"
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
+          },
+          "explanationMd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanationmd"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "promptVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promptversion"
+          },
+          "questionType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questiontype"
+          },
+          "targetIndex": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetindex"
+          },
+          "validationScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validationscore"
+          },
+          "validationStatus": {
+            "title": "Validationstatus",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "contentMd",
+          "answerMd",
+          "explanationMd",
+          "questionType",
+          "difficulty",
+          "targetIndex",
+          "validationStatus",
+          "model",
+          "promptVersion"
+        ],
+        "title": "AdminGeneratedQuestion",
+        "type": "object"
+      },
       "AdminLoginRequest": {
         "properties": {
           "password": {
@@ -103,6 +221,264 @@
           "must_change_password"
         ],
         "title": "AdminProfile",
+        "type": "object"
+      },
+      "AdminQuestion": {
+        "properties": {
+          "analysis": {
+            "title": "Analysis",
+            "type": "string"
+          },
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "flagReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagreason"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "integer"
+          },
+          "hasImage": {
+            "title": "Hasimage",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "practice": {
+            "title": "Practice",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "excerpt",
+          "username",
+          "subject",
+          "type",
+          "status",
+          "flagged",
+          "flagReason",
+          "createdAt",
+          "generated",
+          "practice",
+          "analysis",
+          "hasImage"
+        ],
+        "title": "AdminQuestion",
+        "type": "object"
+      },
+      "AdminQuestionDetail": {
+        "properties": {
+          "analysis": {
+            "title": "Analysis",
+            "type": "string"
+          },
+          "answerMd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answermd"
+          },
+          "blanks": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blanks"
+          },
+          "contentMd": {
+            "title": "Contentmd",
+            "type": "string"
+          },
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "explanationMd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanationmd"
+          },
+          "flagReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagreason"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "integer"
+          },
+          "generatedQuestions": {
+            "items": {
+              "$ref": "#/components/schemas/AdminGeneratedQuestion"
+            },
+            "title": "Generatedquestions",
+            "type": "array"
+          },
+          "hasImage": {
+            "title": "Hasimage",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imagePath": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imagepath"
+          },
+          "options": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "practice": {
+            "title": "Practice",
+            "type": "integer"
+          },
+          "recentAudit": {
+            "items": {
+              "$ref": "#/components/schemas/AuditLog"
+            },
+            "title": "Recentaudit",
+            "type": "array"
+          },
+          "sourceType": {
+            "title": "Sourcetype",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "excerpt",
+          "username",
+          "subject",
+          "type",
+          "status",
+          "flagged",
+          "flagReason",
+          "createdAt",
+          "generated",
+          "practice",
+          "analysis",
+          "hasImage",
+          "contentMd",
+          "answerMd",
+          "explanationMd",
+          "sourceType",
+          "options",
+          "blanks",
+          "tags",
+          "imagePath",
+          "generatedQuestions",
+          "tasks",
+          "recentAudit"
+        ],
+        "title": "AdminQuestionDetail",
         "type": "object"
       },
       "AdminSystem": {
@@ -1382,17 +1758,6 @@
             ],
             "title": "Blanks"
           },
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
-          },
           "content_md": {
             "title": "Content Md",
             "type": "string"
@@ -2087,6 +2452,37 @@
         "title": "OverviewUserStats",
         "type": "object"
       },
+      "Page_AdminQuestion_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminQuestion"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[AdminQuestion]",
+        "type": "object"
+      },
       "Page_AdminTask_": {
         "properties": {
           "items": {
@@ -2650,18 +3046,6 @@
             ],
             "title": "Blanks"
           },
-          "chapter": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
-          },
           "content_md": {
             "maxLength": 5000,
             "title": "Content Md",
@@ -2801,17 +3185,6 @@
             ],
             "title": "Blanks"
           },
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
-          },
           "content_md": {
             "title": "Content Md",
             "type": "string"
@@ -2919,7 +3292,6 @@
         "required": [
           "id",
           "subject",
-          "chapter",
           "source_type",
           "content_md",
           "answer_md",
@@ -2941,17 +3313,6 @@
       "QuestionListItem": {
         "description": "列表项：不给全文，只给 excerpt（05 §5.3/§6.4）。",
         "properties": {
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
-          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2999,7 +3360,6 @@
         "required": [
           "id",
           "subject",
-          "chapter",
           "question_type",
           "excerpt",
           "mastery_status",
@@ -3008,6 +3368,62 @@
           "created_at"
         ],
         "title": "QuestionListItem",
+        "type": "object"
+      },
+      "QuestionModerationRequest": {
+        "properties": {
+          "flagged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagged"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "QuestionModerationRequest",
+        "type": "object"
+      },
+      "QuestionModerationResult": {
+        "properties": {
+          "audit_id": {
+            "title": "Audit Id",
+            "type": "integer"
+          },
+          "question": {
+            "$ref": "#/components/schemas/AdminQuestion"
+          }
+        },
+        "required": [
+          "question",
+          "audit_id"
+        ],
+        "title": "QuestionModerationResult",
         "type": "object"
       },
       "QuestionOut": {
@@ -3047,17 +3463,6 @@
               }
             ],
             "title": "Blanks"
-          },
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
           },
           "content_md": {
             "title": "Content Md",
@@ -3150,7 +3555,6 @@
         "required": [
           "id",
           "subject",
-          "chapter",
           "source_type",
           "content_md",
           "answer_md",
@@ -3202,7 +3606,7 @@
         "type": "object"
       },
       "QuestionUpdate": {
-        "description": "PATCH /questions/{id}；05 §6.4 允许改：题干/答案/解析/学科/章节/标签/analysis/掌握状态\n+ **题型结构三字段 `question_type`/`options`/`blanks`**（issue #43 / BE-025）。\n\n题型结构原来明确写\"不在可改清单里——改题型等于换一道题，MVP 不支持\"。\n这条被 FE-027 的完整三题型编辑器推翻了：前端已经能编辑选项/空位并 PATCH 上来，\n后端不收就等于**用户改的结构静默丢失**（前端只能事后比对再提示\"后端尚未支持\"）。\n判据不新写一份：改完仍由 `validate_type_payload` 整题复核，规则只有一处。\n\nmastery_status 也在可改清单里：前端自评后顺手 PATCH（确认单 B-5 定的口径），\n后端不做「答对 N 次自动升 reviewing」的流转，那属于 P1。",
+        "description": "PATCH /questions/{id}；05 §6.4 允许改：题干/答案/解析/学科/标签/analysis/掌握状态\n+ **题型结构三字段 `question_type`/`options`/`blanks`**（issue #43 / BE-025）。\n\n题型结构原来明确写\"不在可改清单里——改题型等于换一道题，MVP 不支持\"。\n这条被 FE-027 的完整三题型编辑器推翻了：前端已经能编辑选项/空位并 PATCH 上来，\n后端不收就等于**用户改的结构静默丢失**（前端只能事后比对再提示\"后端尚未支持\"）。\n判据不新写一份：改完仍由 `validate_type_payload` 整题复核，规则只有一处。\n\nmastery_status 也在可改清单里：前端自评后顺手 PATCH（确认单 B-5 定的口径），\n后端不做「答对 N 次自动升 reviewing」的流转，那属于 P1。",
         "properties": {
           "analysis": {
             "anyOf": [
@@ -3240,18 +3644,6 @@
               }
             ],
             "title": "Blanks"
-          },
-          "chapter": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chapter"
           },
           "content_md": {
             "anyOf": [
@@ -3452,6 +3844,73 @@
           "updated_at"
         ],
         "title": "StatsOverview",
+        "type": "object"
+      },
+      "SubjectCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SubjectCreate",
+        "type": "object"
+      },
+      "SubjectDeleteOut": {
+        "properties": {
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moved"
+        ],
+        "title": "SubjectDeleteOut",
+        "type": "object"
+      },
+      "SubjectListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SubjectListOut",
+        "type": "object"
+      },
+      "SubjectOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "system": {
+            "title": "System",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "question_count",
+          "system"
+        ],
+        "title": "SubjectOut",
         "type": "object"
       },
       "SystemCheck": {
@@ -4734,6 +5193,216 @@
         ]
       }
     },
+    "/api/v1/admin/questions": {
+      "get": {
+        "operationId": "list_questions_api_v1_admin_questions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "active",
+                "hidden",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flagged",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Flagged"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AdminQuestion_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Questions",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/questions/{question_id}": {
+      "get": {
+        "operationId": "get_question_api_v1_admin_questions__question_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminQuestionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Question",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/questions/{question_id}/moderation": {
+      "post": {
+        "operationId": "moderate_question_api_v1_admin_questions__question_id__moderation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionModerationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionModerationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Moderate Question",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/system": {
       "get": {
         "operationId": "system_api_v1_admin_system_get",
@@ -5596,6 +6265,44 @@
             }
           },
           {
+            "description": "只看该时间点及之后创建的错题（ISO 8601，含时区）",
+            "in": "query",
+            "name": "created_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看该时间点及之后创建的错题（ISO 8601，含时区）",
+              "title": "Created From"
+            }
+          },
+          {
+            "description": "只看该时间点及之前创建的错题（ISO 8601，含时区）",
+            "in": "query",
+            "name": "created_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "只看该时间点及之前创建的错题（ISO 8601，含时区）",
+              "title": "Created To"
+            }
+          },
+          {
             "in": "query",
             "name": "sort",
             "required": false,
@@ -6320,6 +7027,123 @@
         "summary": "Stats Overview",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/api/v1/subjects": {
+      "get": {
+        "operationId": "list_subjects_api_v1_subjects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Subjects",
+        "tags": [
+          "subjects"
+        ]
+      },
+      "post": {
+        "operationId": "create_subject_api_v1_subjects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Subject",
+        "tags": [
+          "subjects"
+        ]
+      }
+    },
+    "/api/v1/subjects/{name}": {
+      "delete": {
+        "operationId": "delete_subject_api_v1_subjects__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectDeleteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Subject",
+        "tags": [
+          "subjects"
         ]
       }
     },

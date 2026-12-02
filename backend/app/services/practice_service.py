@@ -23,13 +23,12 @@ from app.schemas.practice import DUPLICATE_WINDOW_SECONDS, PracticeRecordCreate
 
 
 def _owned_generated(session: Session, user_id: int, generated_question_id: int) -> None:
-    """生成题必须存在、属于当前用户且未删除；否则一律 404，不区分原因。"""
+    """生成题必须存在、属于当前用户、未删除且父题未被隐藏；否则一律 404。"""
     row = session.get(GeneratedQuestion, generated_question_id)
-    if (
-        row is None
-        or row.user_id != user_id
-        or row.deleted_at is not None
-    ):
+    if row is None or row.user_id != user_id or row.deleted_at is not None:
+        raise ApiError(ErrorCode.NOT_FOUND, "生成题不存在", 404)
+    parent = session.get(Question, row.parent_question_id)
+    if parent is None or parent.deleted_at is not None or parent.status == "hidden":
         raise ApiError(ErrorCode.NOT_FOUND, "生成题不存在", 404)
 
 
@@ -165,7 +164,9 @@ def list_due(
     now = now or utcnow()
 
     stmt = select(Question).where(
-        Question.user_id == user_id, Question.deleted_at.is_(None)
+        Question.user_id == user_id,
+        Question.deleted_at.is_(None),
+        Question.status != "hidden",
     )
     if subject:
         stmt = stmt.where(Question.subject == subject)

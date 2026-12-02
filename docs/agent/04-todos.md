@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-11-28
+last_updated: 2026-12-02
 status: active
 read_when: 每天开工领取任务；每天收工更新状态；周会同步进度
 ---
@@ -37,6 +37,8 @@ ID:
 > 2026-11-13 同步：main 已合 #60/#61/#63/#64/#62/#58/#65/#68/#69/#70 与 #67（`be4dcf8`）；待合 #66（文档）、缓存（分支已就绪，待开 PR）。
 > 2026-11-14 同步：staging 已上线 `http://47.107.30.226`（宿主机 nginx + api 容器，真 Key 已切并跑通真图识图）；#71 已合 `7ab9cf9`；待合 #66、部署 PR #72。
 > 2026-11-15 同步：main 已合 #71（识图缓存）、#73（BYOK）、#66（16/17 归档）；staging 已写入 `SETTINGS_ENCRYPTION_KEY`，待重建镜像启用 BYOK；部署脚手架 #72 已合（`bbdb7e1`）。
+> 2026-12-03 同步：**管理端内容治理接通真实后端**——`GET /admin/questions`、详情、hide/restore/flag/unflag 与迁移 `a7c4e9b2d156` 已落地；隐藏题从学生端列表/详情/统计/待复习/书目计数统一排除；管理端趋势图百分比轴固定 0–100；录入页学科下拉改读 `/subjects`（含自建书目），产出页相似题生成改为自动轮询到 3 道完成。
+> 2026-12-02 同步：**章节（chapter）功能全局下线（ADR-013）**——`questions.chapter` 删除（迁移 `f4b8d2c61a90`），创建/更新/详情/列表/打印/草稿/识图出参与提示词全部移除；详情页标题改为学科名、不显示内部错题编号；OpenAPI 与 05/03 文档已同步。
 
 ### 1.1 设计（霹雳马桶 + 人机共同主导，我想抓住风的影子评审）
 
@@ -199,7 +201,8 @@ ID:
 |---|---|---|---|---|---|---|
 | BE-012 | 练习记录 | 人机 | P0 | BE-004 | 创建/查询；时长；对错；防重复；测试 | DONE（PR #9；等 FE-013 真接口联调） |
 | BE-013 | 统计接口 | 人机 | P1 | BE-012 | 只实现 `/stats/overview`（trends/weak-points 从 05 删除）；rich shape：total_*、mastery counts、weak_knowledge_points、recent_trend；无记录 accuracy=0 | 已完成（#62 已合；含「父题活着 + 生成题软删」用例） |
-| BE-014 | 图片文本提取接口（DeepSeek 多模态） | 人机 | P0 | BE-005/BE-017 | 图片校验/压缩；`from-image` 返回 `questions[]`（1..N，公式 LaTeX）；不返回 bbox/candidates；用户确认后每道 `POST /questions`；分析补 answer/explanation；当前阶段不提取附图；错误处理/测试 | DONE（PR #42 已合；`subject/chapter/difficulty` 可空；空结果 200 + `questions[]`；`image_path` 落库并透出列表） |
+| BE-014 | 图片文本提取接口（DeepSeek 多模态） | 人机 | P0 | BE-005/BE-017 | 图片校验/压缩；`from-image` 返回 `questions[]`（1..N，公式 LaTeX）；不返回 bbox/candidates；用户确认后每道 `POST /questions`；分析补 answer/explanation；当前阶段不提取附图；错误处理/测试 | DONE（PR #42 已合；`subject/difficulty` 可空；空结果 200 + `questions[]`；`image_path` 落库并透出列表；章节已于 2026-12-02 下线） |
+| BE-031 | 章节字段下线（ADR-013） | 人机 | P0 | — | 删除 `questions.chapter` 与创建/更新/详情/列表/打印/草稿/识图链路引用；迁移 `f4b8d2c61a90`；识图提示词升 `vision_text_v2`/`vision_structure_v3`；OpenAPI 与文档同步；前后端测试通过 | DONE（2026-12-02；详情页标题改学科名、隐藏内部错题编号） |
 | BE-015 | 单题重新生成/质量反馈 | 人机 | P0 | BE-007/BE-019 | 「重排该段」已由 `POST /questions/{id}/generate` + `target_index` 覆盖（ADR-006）；剩下是 `/generated-questions/{id}/regenerate` 与质量反馈标记；不覆盖原记录 | TODO |
 | BE-016 | 性能/安全加固 | 人机 | P0 | BE-013 | 索引；分页上限；AI 限流；XSS/CORS/文件校验 | TODO |
 | BE-019 | 队列 worker + 任务 API | 人机 | P0 | BE-002/BE-005 | `generation_task` worker；queued/running/done/failed；重试 1 次；120s 超时；`GET /tasks`；启动恢复 | DONE（并入 PR #5；并发位与重试窗口由 BE-021 调整） |
@@ -255,6 +258,11 @@ ID:
 | 2026-11-30 | 光标球设计 | 鼠标跟随光球 v5：改为 Canvas 2D metaball 标量场 + 卡片边缘覆盖层；卡片诱饵从单点改为沿最近边的胶囊，支持卡片左侧边、卡片缝隙与拐角的连续粘滞带；拐角双胶囊 + 10px 圆角裁切；屏幕边缘改为边缘胶囊、不再压扁；保留悬停收缩、离开淡出、触屏/减少动效关闭、成功态常驻。设计稿 `cursor-orb.html`，规则见 `frontend/design-lab/cursor-orb.md` |
 | 2026-11-30 | 错题本书架嵌入 | 将 `docs/product/drafts/question-book/` 的书架入口系统化迁入错题本页：新增 `QuestionBookShelf.vue`、`utils/notebook.ts`、`utils/questionBooks.ts`；书本 3D、描边、滑杆惯性/回弹/伸缩、骨架过渡均保留；选书联动 `subject` 筛选并同步 URL；`tests/question-books.test.ts` 覆盖聚合逻辑；typecheck/lint/test/build 通过 |
 | 2026-11-30 | 错题本页设计稿落地 | 书架大标题+指标与悬停卡片；新增 `QuestionBookDetail.vue`（3D 书本可点击翻开/合上、掌握度三段条、最近一题）；页头改为居中吉祥物 hero；列表改为书架联动的“最近错题”紧凑行，搜索/掌握状态/标签/排序全部走 `GET /questions` 并同步 URL；后端补 `sort=created_at_asc` 与 OpenAPI 快照；分页、空态、错误态与清空筛选齐备；前端 typecheck/lint/test/build、后端 ruff/pytest 通过 |
+| 2026-12-01 | 首页最近错题按天窗口 | 首页移除薄弱知识点与需要关注的任务板块；最近错题改为整行按天分组，单日先显示 3 条、每次展开 5 条；`GET /questions` 新增可选 `created_from`/`created_to`（ISO 8601，UTC 过滤），最近 3 天窗口由后端取数；OpenAPI 快照重导；前端 typecheck/lint/build、后端 pytest/ruff 通过 |
+| 2026-12-02 | 04 选择题/填空题适配 | 分析产出的题型切换后显示对应的 `ChoiceEditor` / `BlankEditor`，选项与空位写回 `options`/`blanks`；原始题面同步显示选项与修改后的题干，保存后详情页结构正确 |
+| 2026-12-02 | 图片录入过场与原图 | 识别中改为与 03 分析卡同构的左右布局（进度、三步、日志、扫描线）并保持最少 1.8s；录入原图在 04 原始题面与题目详情页按原位展示，支持查看大图；识别结果头部增加「确认并分析（N）」 |
+| 2026-12-02 | 复杂公式渲染 | `markdown.ts` 允许行内 `$...$` 跨行（多行 cases 等），不再整段跳过渲染；补 Vitest 回归 |
+| 2026-12-02 | 错题本书目管理 | 新增 `subjects` 目录表与 `/subjects` 增删查接口；AI 分析在题目仍为「待分析」时写回判断出的学科并自动建书目；错题本页 01 区「管理」打开居中弹窗（新增学科、删除书目、计数/待复习/掌握率），删书把题目移到「待分类」不删题且只做页面局部更新；题目详情页可切换所属错题本 |
 
 ## 7. 本周分工建议（11.4–11.7）
 

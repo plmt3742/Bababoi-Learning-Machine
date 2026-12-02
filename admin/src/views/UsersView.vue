@@ -160,7 +160,7 @@ function exportUsers(): void {
     <AdminPageHeader
       eyebrow="运营 · 用户"
       title="用户管理"
-      description="查看账号规模、学习数据与登录状态；禁用会立即吊销该账号的所有会话。"
+      description="查看账号规模、学习数据与登录状态；禁用会立即吊销该账号的所有会话（真实后端写接口待接入，当前只读）。"
     >
       <template #actions>
         <button class="adm-btn adm-btn--outline" type="button" @click="exportUsers">

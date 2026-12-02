@@ -183,7 +183,7 @@ const rules = [
         <div class="adm-panel__body" style="padding-top: 0">
           <div class="adm-info-box">
             <AppIcon name="shield" :size="15" />
-            <span>告警由后端根据真实任务 / AI 调用 / 密码申请派生；确认状态写入 admin_alert_acks。P2 再接飞书/企业微信 webhook。</span>
+            <span>告警由后端根据真实任务 / AI 调用 / 密码申请派生；确认状态预留 admin_alert_acks，确认/取消确认写接口待接入（当前只读）。P2 再接飞书/企业微信 webhook。</span>
           </div>
         </div>
       </section>

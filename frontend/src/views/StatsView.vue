@@ -260,6 +260,7 @@ onBeforeUnmount(() => {
 }
 
 .stats-alert {
+  animation: calm-pop-in 0.22s ease both;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -280,6 +281,19 @@ onBeforeUnmount(() => {
   gap: var(--space-4);
 }
 
+.kpi-grid > :nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.kpi-grid > :nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.kpi-grid > :nth-child(4) {
+  animation-delay: 120ms;
+}
+
+
 .stats-duration {
   grid-column: 1 / -1;
   margin-top: calc(-1 * var(--space-2));
@@ -295,6 +309,18 @@ onBeforeUnmount(() => {
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: start;
   gap: var(--space-4);
+}
+
+.stats-panels > .panel {
+  animation: calm-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.stats-panels > .panel:nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.stats-panels + .panel {
+  animation: calm-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
 }
 
 .stats-panels > .panel > .panel__body--flush {

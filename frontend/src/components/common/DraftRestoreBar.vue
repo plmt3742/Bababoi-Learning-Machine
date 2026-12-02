@@ -79,6 +79,7 @@ defineExpose({
   border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-lg);
   background: var(--color-warning-soft);
+  animation: calm-rise-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .draft-restore__body {

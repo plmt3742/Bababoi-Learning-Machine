@@ -88,22 +88,28 @@ async function handleSubmit(): Promise<void> {
 
       <header class="login-view__head">
         <p class="kicker">Account</p>
-        <h1 id="login-title" class="login-view__title">
-          {{ isRegister ? '注册学习账号' : '登录学习账号' }}
-        </h1>
-        <p class="login-view__description">
-          {{
-            isRegister
-              ? '创建账号后自动登录，错题、任务与练习记录会同步到你的账号。'
-              : '登录后同步你的错题、任务与练习记录。'
-          }}
-        </p>
+        <Transition name="auth-copy" mode="out-in">
+          <div :key="activeKey" class="login-view__head-copy">
+            <h1 id="login-title" class="login-view__title">
+              {{ isRegister ? '注册学习账号' : '登录学习账号' }}
+            </h1>
+            <p class="login-view__description">
+              {{
+                isRegister
+                  ? '创建账号后自动登录，错题、任务与练习记录会同步到你的账号。'
+                  : '登录后同步你的错题、任务与练习记录。'
+              }}
+            </p>
+          </div>
+        </Transition>
       </header>
 
-      <div v-if="passwordChanged" class="login-view__notice" role="status">
-        <span class="login-view__notice-mark" aria-hidden="true"></span>
-        <span>密码已更新，请用新密码重新登录。</span>
-      </div>
+      <Transition name="notice-pop">
+        <div v-if="passwordChanged" class="login-view__notice" role="status">
+          <span class="login-view__notice-mark" aria-hidden="true"></span>
+          <span>密码已更新，请用新密码重新登录。</span>
+        </div>
+      </Transition>
 
       <div class="login-view__switch" role="group" aria-label="登录或注册">
         <button
@@ -174,15 +180,24 @@ async function handleSubmit(): Promise<void> {
           >
             忘记密码？
           </button>
-          <p v-if="showForgot" id="login-forgot-note" class="login-view__forgot-note" role="note">
-            忘记密码需要管理员授权：请联系项目管理员核验身份后重置。当前版本不提供邮箱自助重置。
-          </p>
+          <Transition name="notice-slide">
+            <p
+              v-if="showForgot"
+              id="login-forgot-note"
+              class="login-view__forgot-note"
+              role="note"
+            >
+              忘记密码需要管理员授权：请联系项目管理员核验身份后重置。当前版本不提供邮箱自助重置。
+            </p>
+          </Transition>
         </div>
 
-        <div v-if="auth.error" class="login-view__error" role="alert">
-          <span class="login-view__error-mark" aria-hidden="true"></span>
-          <span>{{ auth.error }}</span>
-        </div>
+        <Transition name="notice-pop">
+          <div v-if="auth.error" class="login-view__error" role="alert">
+            <span class="login-view__error-mark" aria-hidden="true"></span>
+            <span>{{ auth.error }}</span>
+          </div>
+        </Transition>
 
         <button
           class="btn btn--primary btn--block login-view__submit"
@@ -223,6 +238,7 @@ async function handleSubmit(): Promise<void> {
   border-radius: var(--radius-frame);
   background: var(--color-surface);
   box-shadow: var(--shadow-frame);
+  animation: calm-rise-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .login-view__brand {
@@ -252,6 +268,44 @@ async function handleSubmit(): Promise<void> {
 
 .login-view__head {
   margin-top: var(--space-6);
+}
+
+.login-view__head-copy {
+  min-width: 0;
+}
+
+.auth-copy-enter-active,
+.auth-copy-leave-active {
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
+}
+
+.auth-copy-enter-from,
+.auth-copy-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.notice-pop-enter-active,
+.notice-pop-leave-active,
+.notice-slide-enter-active,
+.notice-slide-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.notice-pop-enter-from,
+.notice-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.notice-slide-enter-from,
+.notice-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-3px);
 }
 
 .login-view__title {

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 
 from pydantic import ValidationError
 from sqlalchemy import func, or_, select
@@ -30,7 +31,7 @@ from app.schemas.question import (
     structure_problem_zh,
     validate_type_payload,
 )
-from app.services import image_service
+from app.services import image_service, subject_service
 
 # 用户手动打的标签与 AI 分析产出的知识点共用 tags 表，type 用模型默认值
 DEFAULT_TAG_TYPE = "knowledge_point"
@@ -80,7 +81,6 @@ def create(
     question = Question(
         user_id=user_id,
         subject=data.subject,
-        chapter=data.chapter,
         source_type=data.source_type,
         content_md=data.content_md,
         answer_md=data.answer_md,
@@ -95,6 +95,7 @@ def create(
     )
     session.add(question)
     session.flush()
+    subject_service.ensure(session, user_id, data.subject)
     sync_tags(session, question, data.tags)
 
     # 05 §6.4：保存后自动入队 analysis。BE-006 才有 worker，任务先排队不消费
@@ -108,13 +109,20 @@ def create(
 
 
 def get_owned(session: Session, user_id: int, question_id: int) -> Question:
-    """取一条属于该用户的未删除错题；不存在/已删 404，别人的 403。"""
+    """取一条属于该用户的未删除、未隐藏错题；不存在/已删/已隐藏 404，别人的 403。"""
     question = session.get(Question, question_id)
-    if question is None or question.deleted_at is not None:
+    if question is None or question.deleted_at is not None or question.status == "hidden":
         raise ApiError(ErrorCode.QUESTION_NOT_FOUND, "错题不存在或已删除", 404)
     if question.user_id != user_id:
         raise ApiError(ErrorCode.QUESTION_FORBIDDEN, "无权访问他人错题", 403)
     return question
+
+
+def _as_naive_utc(value: datetime) -> datetime:
+    """列表按 created_at 过滤；库里存的是 naive UTC，带时区的入参先换算。"""
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(UTC).replace(tzinfo=None)
 
 
 def list_questions(
@@ -127,10 +135,14 @@ def list_questions(
     tag: str | None,
     mastery_status: str | None,
     q: str | None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
     sort: str = "created_at_desc",
 ) -> tuple[list[QuestionListItem], int]:
     stmt = select(Question).where(
-        Question.user_id == user_id, Question.deleted_at.is_(None)
+        Question.user_id == user_id,
+        Question.deleted_at.is_(None),
+        Question.status != "hidden",
     )
     if subject:
         stmt = stmt.where(Question.subject == subject)
@@ -138,6 +150,10 @@ def list_questions(
         stmt = stmt.where(Question.mastery_status == mastery_status)
     if tag:
         stmt = stmt.join(Question.tags).where(Tag.name == tag)
+    if created_from is not None:
+        stmt = stmt.where(Question.created_at >= _as_naive_utc(created_from))
+    if created_to is not None:
+        stmt = stmt.where(Question.created_at <= _as_naive_utc(created_to))
     if q:
         # 05 §5.3：大小写不敏感搜索用 lower + like；转义用户输入里的 % 和 _
         # 查询串也必须 lower：列侧小写 + 串侧保留大写时，只在 LIKE 不区分大小写的
@@ -177,7 +193,7 @@ def get_detail(session: Session, user_id: int, question_id: int) -> Question:
         .options(selectinload(Question.tags))
     )
     question = session.scalar(stmt)
-    if question is None or question.deleted_at is not None:
+    if question is None or question.deleted_at is not None or question.status == "hidden":
         raise ApiError(ErrorCode.QUESTION_NOT_FOUND, "错题不存在或已删除", 404)
     if question.user_id != user_id:
         raise ApiError(ErrorCode.QUESTION_FORBIDDEN, "无权访问他人错题", 403)
@@ -235,9 +251,11 @@ def update(
                 ErrorCode.VALIDATION_ERROR, f"analysis: {exc.errors()[0]['msg']}", 400
             ) from None
 
+    if changed.get("subject"):
+        subject_service.ensure(session, user_id, changed["subject"])
+
     for field in (
         "subject",
-        "chapter",
         "content_md",
         "answer_md",
         "explanation_md",

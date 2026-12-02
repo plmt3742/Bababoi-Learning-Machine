@@ -1,6 +1,7 @@
 """错题路由（05 §6.4）：五个端点都是薄壳，业务在 question_service。"""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -44,6 +45,12 @@ def list_questions(
     tag: str | None = None,
     mastery_status: MasterStatus | None = None,
     q: str | None = Query(default=None, max_length=100),
+    created_from: datetime | None = Query(
+        default=None, description="只看该时间点及之后创建的错题（ISO 8601，含时区）"
+    ),
+    created_to: datetime | None = Query(
+        default=None, description="只看该时间点及之前创建的错题（ISO 8601，含时区）"
+    ),
     sort: Literal["created_at_desc", "created_at_asc"] = "created_at_desc",
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
@@ -57,6 +64,8 @@ def list_questions(
         tag=tag,
         mastery_status=mastery_status,
         q=q,
+        created_from=created_from,
+        created_to=created_to,
         sort=sort,
     )
     return QuestionPage(items=items, total=total, page=page, page_size=page_size)

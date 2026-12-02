@@ -280,7 +280,6 @@ export function useQuestionDraft(options: UseQuestionDraftOptions): QuestionDraf
         const draft = await saveDraft({
           content: {
             subject: content.subject,
-            chapter: content.chapter,
             question_type: content.question_type,
             content_md: content.content_md,
             answer_md: content.answer_md,

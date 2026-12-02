@@ -7,7 +7,6 @@ import { mobileNavigation } from './navigation'
 
 const route = useRoute()
 const activeKey = computed(() => route.meta.navKey)
-const isWorkspace = computed(() => route.name === 'question-new')
 </script>
 
 <template>
@@ -19,11 +18,14 @@ const isWorkspace = computed(() => route.name === 'question-new')
       <main
         id="main-content"
         class="app-viewport"
-        :class="{ 'app-viewport--workspace': isWorkspace }"
         tabindex="-1"
       >
         <CursorOrb mode="idle" />
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <Transition name="page-swap" mode="out-in" appear>
+            <component :is="Component" :key="route.path" />
+          </Transition>
+        </RouterView>
       </main>
     </div>
 
@@ -88,12 +90,44 @@ const isWorkspace = computed(() => route.name === 'question-new')
   z-index: 1;
 }
 
-.app-viewport--workspace {
-  background: var(--color-bg);
-}
-
 .app-viewport:focus {
   outline: none;
+}
+
+/* Route change: a short breath instead of a hard cut. The entering page rises
+   a few pixels while the leaving one fades quickly, so navigation feels light
+   without delaying the new content for long. */
+.page-swap-enter-active {
+  transition:
+    opacity 0.24s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-swap-leave-active {
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+
+.page-swap-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.page-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media print {
+  .page-swap-enter-active,
+  .page-swap-leave-active,
+  .page-swap-enter-from,
+  .page-swap-leave-to {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 .mobile-nav {

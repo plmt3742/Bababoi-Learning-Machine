@@ -7,7 +7,6 @@ interface LatexSnippet {
 }
 
 const SNIPPETS: LatexSnippet[] = [
-  { label: '行内', title: '行内公式 $...$', template: '$ $', caretOffset: 1 },
   { label: '分式', title: '分式 \\frac{分子}{分母}', template: '\\frac{}{}', caretOffset: 6 },
   { label: '根号', title: '根号 \\sqrt{}', template: '\\sqrt{}', caretOffset: 6 },
   { label: '积分', title: '积分 \\int_{下限}^{上限}', template: '\\int_{}^{} ', caretOffset: 6 },

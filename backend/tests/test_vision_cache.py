@@ -71,7 +71,7 @@ class EmptyPageClient(MockLLMClient):
         if "步骤：逐题转录" in system:
             return LLMResponse(
                 text=json.dumps(
-                    {"chapter": None, "questions": [], "warnings": ["没有从图片里辨认出题目"]},
+                    {"questions": [], "warnings": ["没有从图片里辨认出题目"]},
                     ensure_ascii=False,
                 ),
                 model="mock",
@@ -95,7 +95,7 @@ class SwitchToEmptyClient(CountingClient):
         system = messages[0]["content"] if messages else ""
         if self.empty and "步骤：逐题转录" in system:
             return LLMResponse(
-                text=json.dumps({"chapter": None, "questions": [], "warnings": []}),
+                text=json.dumps({"questions": [], "warnings": []}),
                 model="mock",
                 prompt_tokens=0,
                 completion_tokens=0,

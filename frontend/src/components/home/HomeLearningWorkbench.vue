@@ -396,10 +396,6 @@ onBeforeUnmount(() => {
           </div>
           <div class="workbench__question-meta">
             <div class="workbench__meta-row">
-              <span class="workbench__meta-label">章节</span>
-              <span class="workbench__meta-value">{{ focusQuestion.chapter || '未归类' }}</span>
-            </div>
-            <div class="workbench__meta-row">
               <span class="workbench__meta-label">知识点</span>
               <span class="workbench__meta-tags">
                 <span v-for="tag in focusTags" :key="tag.id" class="workbench__meta-tag">{{

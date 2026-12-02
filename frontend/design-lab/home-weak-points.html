@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>薄弱知识点 · 全宽 3 版 · Bababoi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f3f4f6;
+        --surface: #ffffff;
+        --surface-subtle: #fbfbfc;
+        --surface-hover: #fdfdfe;
+        --t1: #1b1f24;
+        --t2: #414a57;
+        --t3: #5f6775;
+        --line: #e4e6ea;
+        --line-strong: #cfd3da;
+        --page-rule: #dfe2e7;
+        --blue: #165dff;
+        --blue-hover: #0e42d2;
+        --blue-active: #0e42d2;
+        --blue-soft: #edf3ff;
+        --blue-softer: #f6f9ff;
+        --blue-border: #cfddff;
+        --red: #b42318;
+        --red-soft: #fcf2f1;
+        --red-border: #efd1cd;
+        --sans:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+        --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        --shadow-frame: 0 1px 2px rgba(20, 28, 45, 0.05), 0 14px 40px rgba(20, 28, 45, 0.05);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-width: 320px;
+        background: var(--bg);
+        color: var(--t1);
+        font-family: var(--sans);
+        font-size: 14px;
+        line-height: 22px;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      :focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+
+      .lab {
+        max-width: 1204px;
+        margin: 0 auto;
+        padding: 48px 32px 96px;
+      }
+      .lab__kicker {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 6px;
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+      }
+      .lab__kicker i {
+        width: 1px;
+        height: 11px;
+        align-self: center;
+        background: var(--line-strong);
+      }
+      .lab__kicker span:last-child {
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .lab__title {
+        margin: 8px 0 0;
+        font-size: 34px;
+        line-height: 42px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .lab__lede {
+        max-width: 880px;
+        margin: 10px 0 0;
+        color: var(--t2);
+        font-size: 15px;
+        line-height: 24px;
+      }
+      .lab__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 22px;
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 20px;
+      }
+      .lab__meta b {
+        color: var(--t2);
+        font-weight: 600;
+      }
+      .lab__meta code {
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+
+      .board {
+        margin-top: 56px;
+      }
+      .board__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 10px 12px;
+        margin-bottom: 16px;
+      }
+      .board__tag {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 10px;
+        border: 1px solid var(--blue-border);
+        border-radius: 4px;
+        background: var(--blue-softer);
+        color: var(--blue);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+      }
+      .board__head h2 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .board__head p {
+        flex: 1 1 460px;
+        margin: 0;
+        color: var(--t3);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      .board__uses {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        flex-basis: 100%;
+        margin-top: 2px;
+      }
+      .board__uses span {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 9px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface);
+        color: var(--t3);
+        font-size: 11.5px;
+        line-height: 1;
+      }
+
+      .frame {
+        overflow: hidden;
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        background: var(--surface);
+        box-shadow: var(--shadow-frame);
+      }
+      .appbar {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 56px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .appbar__brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        flex: none;
+        font-size: 15px;
+        line-height: 22px;
+      }
+      .appbar__word {
+        font-weight: 650;
+      }
+      .appbar__sep {
+        width: 1px;
+        height: 15px;
+        background: var(--line-strong);
+      }
+      .appbar__brand small {
+        color: var(--t3);
+        font-size: 14px;
+      }
+      .appbar__nav {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-left: 8px;
+      }
+      .appbar__nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 34px;
+        padding: 0 10px;
+        border-radius: 4px;
+        color: var(--t2);
+        font-size: 14px;
+        line-height: 22px;
+        white-space: nowrap;
+      }
+      .appbar__nav a[aria-current='page'] {
+        background: var(--blue-soft);
+        color: var(--blue-active);
+        font-weight: 600;
+      }
+      .appbar__current {
+        display: none;
+        color: var(--t3);
+        font-size: 14px;
+      }
+      .appbar__right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+        color: var(--t2);
+        font-size: 14px;
+      }
+      .avatar {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--blue-soft);
+        color: var(--blue-active);
+        font-size: 14px;
+        font-weight: 650;
+        line-height: 1;
+      }
+      .chev-down {
+        width: 14px;
+        height: 14px;
+        color: var(--t3);
+      }
+      .viewport {
+        padding: 32px;
+      }
+
+      .sec-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .sec-no {
+        color: var(--blue);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+      }
+      .sec-title {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .sec-meta {
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 18px;
+      }
+      .sec-meta i {
+        display: inline-block;
+        width: 1px;
+        height: 11px;
+        margin: 0 9px;
+        vertical-align: -1px;
+        background: var(--line-strong);
+      }
+      .sec-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        margin-left: auto;
+        color: var(--blue-active);
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 500;
+      }
+      .sec-link:hover {
+        color: var(--blue);
+      }
+      .sec-link svg {
+        width: 13px;
+        height: 13px;
+      }
+
+      .rank {
+        border-top: 1px solid var(--line);
+      }
+      .rank__head {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) 72px 72px 104px 22px;
+        align-items: center;
+        gap: 16px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line);
+        color: var(--t3);
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.04em;
+      }
+      .rank__head span:nth-child(3),
+      .rank__head span:nth-child(4),
+      .rank__head span:nth-child(5) {
+        text-align: right;
+      }
+      .rank__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .rank__row {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) 72px 72px 104px 22px;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--line);
+        color: inherit;
+        transition: background-color 0.15s ease;
+      }
+      .rank__row:last-child {
+        border-bottom: 0;
+      }
+      .rank__row:hover {
+        background: var(--surface-subtle);
+      }
+      .rank__no {
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .rank__name {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        color: var(--t1);
+        font-size: 17px;
+        line-height: 26px;
+        font-weight: 650;
+      }
+      .rank__row:hover .rank__name {
+        color: var(--blue-active);
+      }
+      .rank__wrong {
+        justify-self: end;
+        color: var(--red);
+        font-family: var(--mono);
+        font-size: 14px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .rank__total {
+        justify-self: end;
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      .rank__acc {
+        justify-self: end;
+        color: var(--t1);
+        font-family: var(--mono);
+        font-size: 15px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .rank__go {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        color: var(--line-strong);
+        transition:
+          color 0.15s ease,
+          transform 0.15s ease;
+      }
+      .rank__go svg {
+        width: 14px;
+        height: 14px;
+      }
+      .rank__row:hover .rank__go {
+        color: var(--blue-active);
+        transform: translateX(2px);
+      }
+
+      .cards {
+        display: flex;
+        gap: 12px;
+      }
+      .wcard {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        min-width: 0;
+        padding: 14px 16px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        color: inherit;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease;
+      }
+      .wcard:hover {
+        border-color: var(--line-strong);
+        background: var(--surface-subtle);
+      }
+      .wcard__top {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+      }
+      .wcard__no {
+        flex: none;
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 11px;
+        line-height: 18px;
+      }
+      .wcard__name {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--t1);
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 650;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .wcard__mid {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 12px;
+      }
+      .wcard__ring {
+        position: relative;
+        width: 64px;
+        height: 64px;
+        flex: none;
+      }
+      .wcard__ring svg {
+        display: block;
+        transform: rotate(-90deg);
+      }
+      .wcard__ring b {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: var(--t1);
+        font-family: var(--mono);
+        font-size: 15px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .wcard__ringwrap {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+      }
+      .wcard__ringcap {
+        color: var(--t3);
+        font-size: 10px;
+        line-height: 14px;
+        letter-spacing: 0.02em;
+      }
+      .wcard__facts {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .wcard__facts b {
+        color: var(--red);
+        font-family: var(--mono);
+        font-weight: 600;
+      }
+      .wcard__facts span {
+        font-family: var(--mono);
+      }
+      .wcard__go {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        margin-top: auto;
+        padding-top: 10px;
+        color: var(--blue-active);
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 500;
+      }
+      .wcard:hover .wcard__go {
+        color: var(--blue);
+      }
+      .wcard__go svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .bars {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .brow {
+        display: block;
+        padding: 10px 12px;
+        margin: 0 -12px;
+        border-radius: 6px;
+        color: inherit;
+        transition: background-color 0.15s ease;
+      }
+      .brow:hover {
+        background: var(--surface-subtle);
+      }
+      .brow__top {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .brow__no {
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 11px;
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+      }
+      .brow__name {
+        color: var(--t1);
+        font-size: 17px;
+        line-height: 26px;
+        font-weight: 650;
+      }
+      .brow__meta {
+        margin-left: auto;
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+      }
+      .brow__meta b {
+        color: var(--red);
+        font-weight: 600;
+      }
+      .brow__track {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 8px;
+      }
+      .brow__bar {
+        flex: 1;
+        height: 8px;
+        overflow: hidden;
+        border-radius: 4px;
+        background: #eef0f3;
+      }
+      .brow__bar i {
+        display: block;
+        height: 100%;
+        border-radius: 4px;
+        background: var(--blue);
+      }
+      .brow__pct {
+        flex: none;
+        width: 44px;
+        color: var(--t1);
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 600;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .notes {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px 24px;
+        margin-top: 14px;
+        color: var(--t3);
+        font-size: 12px;
+        line-height: 19px;
+      }
+      .notes b {
+        display: block;
+        color: var(--t2);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+      }
+
+      @media (max-width: 1023px) {
+        .viewport {
+          padding: 24px;
+        }
+        .cards {
+          flex-wrap: wrap;
+        }
+        .wcard {
+          flex: 1 1 30%;
+        }
+        .rank__head,
+        .rank__row {
+          grid-template-columns: 36px minmax(0, 1fr) 64px 64px 88px 20px;
+          gap: 12px;
+        }
+        .notes {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 767px) {
+        .lab {
+          padding: 28px 16px 64px;
+        }
+        .lab__title {
+          font-size: 26px;
+          line-height: 34px;
+        }
+        .appbar__sep,
+        .appbar__brand small {
+          display: none;
+        }
+        .appbar__nav {
+          display: none;
+        }
+        .appbar__current {
+          display: inline;
+          margin-left: 2px;
+        }
+        .viewport {
+          padding: 16px;
+        }
+        .sec-head {
+          flex-wrap: wrap;
+          row-gap: 2px;
+        }
+        .sec-meta {
+          order: 3;
+          width: 100%;
+        }
+        .rank__head {
+          display: none;
+        }
+        .rank__row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px 10px;
+          padding: 12px 0;
+        }
+        .rank__no {
+          order: 1;
+        }
+        .rank__name {
+          order: 2;
+          flex: 1 1 auto;
+          font-size: 16px;
+        }
+        .rank__acc {
+          order: 3;
+        }
+        .rank__wrong {
+          order: 4;
+          margin-left: 30px;
+          font-size: 13px;
+        }
+        .rank__wrong::before {
+          content: '错 ';
+          color: var(--t3);
+          font-family: var(--sans);
+          font-weight: 400;
+        }
+        .rank__total {
+          order: 5;
+          font-size: 13px;
+        }
+        .rank__total::before {
+          content: '· 练 ';
+          color: var(--t3);
+          font-family: var(--sans);
+          font-weight: 400;
+        }
+        .rank__go {
+          order: 6;
+          margin-left: auto;
+        }
+        .cards {
+          flex-direction: column;
+        }
+        .wcard {
+          flex: 1 1 auto;
+          flex-direction: row;
+          align-items: center;
+          gap: 14px;
+          padding: 12px 14px;
+        }
+        .wcard__top {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0;
+          flex: 1;
+        }
+        .wcard__mid {
+          margin-top: 0;
+        }
+        .wcard__go {
+          display: none;
+        }
+        .brow__name {
+          font-size: 16px;
+        }
+        .notes {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="lab">
+      <p class="lab__kicker"><span>首页</span><i></i><span>Weak knowledge points</span></p>
+      <h1 class="lab__title">薄弱知识点 · 全宽 3 版</h1>
+      <p class="lab__lede">
+        位置放在学习概览与最近错题之间：上一块是 04 最近聚焦题目，这一块编号 05，原「最近错题」顺延为 06。三版都用现有的纸面、等宽数字与蓝色强调，只换信息组织方式。
+      </p>
+      <div class="lab__meta">
+        <span><b>数据</b> 单调性 / 导数 / 极值为真实统计，后两行为补足 Top 5 的演示行</span>
+        <span><b>排序</b> 按错误次数倒序</span>
+        <span><b>跳转</b> 行 / 卡 → 按知识点筛选的错题</span>
+      </div>
+
+      <section class="board" id="a">
+        <div class="board__head">
+          <span class="board__tag">A</span>
+          <h2>排行</h2>
+          <p>一张对齐的排行表：名次、知识点、错误、练习、正确率各占一列，数字全部等宽。最接近现在的用法，改动最小。</p>
+          <div class="board__uses">
+            <span>错题本：行式列表 / 发丝线</span>
+            <span>首页：等宽数字 / 05 编号</span>
+          </div>
+        </div>
+
+        <div class="frame">
+          <header class="appbar">
+            <span class="appbar__brand">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="1" y="1" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="8" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="8" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="15" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="15" width="4" height="4" rx="0.6" fill="#165dff" />
+              </svg>
+              <span class="appbar__word">Bababoi</span>
+              <span class="appbar__sep"></span>
+              <small>错题学习机</small>
+            </span>
+            <span class="appbar__current">首页</span>
+            <nav class="appbar__nav">
+              <a href="#" aria-current="page">首页</a>
+              <a href="#">错题本</a>
+              <a href="#">录入错题</a>
+              <a href="#">任务中心</a>
+            </nav>
+            <span class="appbar__right">
+              <span class="avatar">S</span>
+              <span>student01</span>
+              <svg class="chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </span>
+          </header>
+
+          <div class="viewport">
+            <section aria-labelledby="a-title">
+              <div class="sec-head">
+                <span class="sec-no">05</span>
+                <h2 class="sec-title" id="a-title">薄弱知识点</h2>
+                <span class="sec-meta">按错误次数排序<i></i>5 个</span>
+                <a class="sec-link" href="#">查看统计
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </a>
+              </div>
+
+              <div class="rank">
+                <div class="rank__head" aria-hidden="true">
+                  <span>名次</span>
+                  <span>知识点</span>
+                  <span>错误</span>
+                  <span>练习</span>
+                  <span>正确率</span>
+                  <span></span>
+                </div>
+                <ol class="rank__list">
+                  <li>
+                    <a class="rank__row" href="#">
+                      <span class="rank__no">01</span>
+                      <span class="rank__name">单调性</span>
+                      <span class="rank__wrong">8</span>
+                      <span class="rank__total">27</span>
+                      <span class="rank__acc">70%</span>
+                      <span class="rank__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="rank__row" href="#">
+                      <span class="rank__no">02</span>
+                      <span class="rank__name">导数</span>
+                      <span class="rank__wrong">6</span>
+                      <span class="rank__total">22</span>
+                      <span class="rank__acc">73%</span>
+                      <span class="rank__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="rank__row" href="#">
+                      <span class="rank__no">03</span>
+                      <span class="rank__name">极值</span>
+                      <span class="rank__wrong">5</span>
+                      <span class="rank__total">18</span>
+                      <span class="rank__acc">71%</span>
+                      <span class="rank__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="rank__row" href="#">
+                      <span class="rank__no">04</span>
+                      <span class="rank__name">特征值</span>
+                      <span class="rank__wrong">4</span>
+                      <span class="rank__total">13</span>
+                      <span class="rank__acc">69%</span>
+                      <span class="rank__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="rank__row" href="#">
+                      <span class="rank__no">05</span>
+                      <span class="rank__name">条件概率</span>
+                      <span class="rank__wrong">3</span>
+                      <span class="rank__total">9</span>
+                      <span class="rank__acc">66%</span>
+                      <span class="rank__go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                    </a>
+                  </li>
+                </ol>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="notes">
+          <div><b>交互</b>整行可点，悬停底色变浅、名称转蓝、箭头右移。</div>
+          <div><b>排序</b>错误次数倒序；同错题数时按正确率升序。</div>
+          <div><b>窄屏</b>收起表头，行改为「名次 + 知识点 + 正确率」两段式。</div>
+        </div>
+      </section>
+
+      <section class="board" id="b">
+        <div class="board__head">
+          <span class="board__tag">B</span>
+          <h2>卡片</h2>
+          <p>五个知识点各一张卡：环形正确率是主角，下面只留错误次数与练习量。适合一眼看「谁最该练」。</p>
+          <div class="board__uses">
+            <span>02/04：卡片 / 圆环状态语法</span>
+            <span>错题本：描边胶囊</span>
+          </div>
+        </div>
+
+        <div class="frame">
+          <header class="appbar">
+            <span class="appbar__brand">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="1" y="1" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="8" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="8" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="15" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="15" width="4" height="4" rx="0.6" fill="#165dff" />
+              </svg>
+              <span class="appbar__word">Bababoi</span>
+              <span class="appbar__sep"></span>
+              <small>错题学习机</small>
+            </span>
+            <span class="appbar__current">首页</span>
+            <nav class="appbar__nav">
+              <a href="#" aria-current="page">首页</a>
+              <a href="#">错题本</a>
+              <a href="#">录入错题</a>
+              <a href="#">任务中心</a>
+            </nav>
+            <span class="appbar__right">
+              <span class="avatar">S</span>
+              <span>student01</span>
+              <svg class="chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </span>
+          </header>
+
+          <div class="viewport">
+            <section aria-labelledby="b-title">
+              <div class="sec-head">
+                <span class="sec-no">05</span>
+                <h2 class="sec-title" id="b-title">薄弱知识点</h2>
+                <span class="sec-meta">按错误次数排序<i></i>5 个</span>
+                <a class="sec-link" href="#">查看统计
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </a>
+              </div>
+
+              <div class="cards">
+                <a class="wcard" href="#">
+                  <span class="wcard__top"><span class="wcard__no">01</span><span class="wcard__name">单调性</span></span>
+                  <span class="wcard__mid">
+                    <span class="wcard__ringwrap"><span class="wcard__ring">
+                      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#eef0f3" stroke-width="5" />
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#165dff" stroke-width="5" stroke-linecap="round" stroke-dasharray="169.65" stroke-dashoffset="50.9" />
+                      </svg>
+                      <b>70%</b>
+                    </span><span class="wcard__ringcap">正确率</span></span>
+                    <span class="wcard__facts"><span>错 <b>8</b></span><span>练 27</span></span>
+                  </span>
+                  <span class="wcard__go">查看错题 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                </a>
+                <a class="wcard" href="#">
+                  <span class="wcard__top"><span class="wcard__no">02</span><span class="wcard__name">导数</span></span>
+                  <span class="wcard__mid">
+                    <span class="wcard__ringwrap"><span class="wcard__ring">
+                      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#eef0f3" stroke-width="5" />
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#165dff" stroke-width="5" stroke-linecap="round" stroke-dasharray="169.65" stroke-dashoffset="45.8" />
+                      </svg>
+                      <b>73%</b>
+                    </span><span class="wcard__ringcap">正确率</span></span>
+                    <span class="wcard__facts"><span>错 <b>6</b></span><span>练 22</span></span>
+                  </span>
+                  <span class="wcard__go">查看错题 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                </a>
+                <a class="wcard" href="#">
+                  <span class="wcard__top"><span class="wcard__no">03</span><span class="wcard__name">极值</span></span>
+                  <span class="wcard__mid">
+                    <span class="wcard__ringwrap"><span class="wcard__ring">
+                      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#eef0f3" stroke-width="5" />
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#165dff" stroke-width="5" stroke-linecap="round" stroke-dasharray="169.65" stroke-dashoffset="49.2" />
+                      </svg>
+                      <b>71%</b>
+                    </span><span class="wcard__ringcap">正确率</span></span>
+                    <span class="wcard__facts"><span>错 <b>5</b></span><span>练 18</span></span>
+                  </span>
+                  <span class="wcard__go">查看错题 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                </a>
+                <a class="wcard" href="#">
+                  <span class="wcard__top"><span class="wcard__no">04</span><span class="wcard__name">特征值</span></span>
+                  <span class="wcard__mid">
+                    <span class="wcard__ringwrap"><span class="wcard__ring">
+                      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#eef0f3" stroke-width="5" />
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#165dff" stroke-width="5" stroke-linecap="round" stroke-dasharray="169.65" stroke-dashoffset="52.6" />
+                      </svg>
+                      <b>69%</b>
+                    </span><span class="wcard__ringcap">正确率</span></span>
+                    <span class="wcard__facts"><span>错 <b>4</b></span><span>练 13</span></span>
+                  </span>
+                  <span class="wcard__go">查看错题 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                </a>
+                <a class="wcard" href="#">
+                  <span class="wcard__top"><span class="wcard__no">05</span><span class="wcard__name">条件概率</span></span>
+                  <span class="wcard__mid">
+                    <span class="wcard__ringwrap"><span class="wcard__ring">
+                      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#eef0f3" stroke-width="5" />
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#165dff" stroke-width="5" stroke-linecap="round" stroke-dasharray="169.65" stroke-dashoffset="57.7" />
+                      </svg>
+                      <b>66%</b>
+                    </span><span class="wcard__ringcap">正确率</span></span>
+                    <span class="wcard__facts"><span>错 <b>3</b></span><span>练 9</span></span>
+                  </span>
+                  <span class="wcard__go">查看错题 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span>
+                </a>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="notes">
+          <div><b>交互</b>整卡可点；悬停描边加深、底色变浅。</div>
+          <div><b>数值</b>环形按正确率绘制，圆心是百分比；错/练用等宽数字。</div>
+          <div><b>窄屏</b>卡片改为横向一行一条，环形缩到 56px。</div>
+        </div>
+      </section>
+
+      <section class="board" id="c">
+        <div class="board__head">
+          <span class="board__tag">C</span>
+          <h2>条带</h2>
+          <p>每个知识点一条 100% 轨道，蓝色长度就是正确率；错误与练习量收在右上角。像一张成绩带，比较高低最直接。</p>
+          <div class="board__uses">
+            <span>03：曲线图的横轴语言</span>
+            <span>首页：等宽数字 / 05 编号</span>
+          </div>
+        </div>
+
+        <div class="frame">
+          <header class="appbar">
+            <span class="appbar__brand">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="1" y="1" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="8" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="1" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="8" width="4" height="4" rx="0.6" fill="#165dff" />
+                <rect x="15" y="8" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="1" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="8" y="15" width="4" height="4" rx="0.6" fill="#cfd3da" />
+                <rect x="15" y="15" width="4" height="4" rx="0.6" fill="#165dff" />
+              </svg>
+              <span class="appbar__word">Bababoi</span>
+              <span class="appbar__sep"></span>
+              <small>错题学习机</small>
+            </span>
+            <span class="appbar__current">首页</span>
+            <nav class="appbar__nav">
+              <a href="#" aria-current="page">首页</a>
+              <a href="#">错题本</a>
+              <a href="#">录入错题</a>
+              <a href="#">任务中心</a>
+            </nav>
+            <span class="appbar__right">
+              <span class="avatar">S</span>
+              <span>student01</span>
+              <svg class="chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </span>
+          </header>
+
+          <div class="viewport">
+            <section aria-labelledby="c-title">
+              <div class="sec-head">
+                <span class="sec-no">05</span>
+                <h2 class="sec-title" id="c-title">薄弱知识点</h2>
+                <span class="sec-meta">按错误次数排序<i></i>5 个</span>
+                <a class="sec-link" href="#">查看统计
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </a>
+              </div>
+
+              <div class="bars">
+                <a class="brow" href="#">
+                  <span class="brow__top">
+                    <span class="brow__no">01</span>
+                    <span class="brow__name">单调性</span>
+                    <span class="brow__meta">错 <b>8</b> · 练 27</span>
+                  </span>
+                  <span class="brow__track">
+                    <span class="brow__bar"><i style="width: 70%"></i></span>
+                    <span class="brow__pct">70%</span>
+                  </span>
+                </a>
+                <a class="brow" href="#">
+                  <span class="brow__top">
+                    <span class="brow__no">02</span>
+                    <span class="brow__name">导数</span>
+                    <span class="brow__meta">错 <b>6</b> · 练 22</span>
+                  </span>
+                  <span class="brow__track">
+                    <span class="brow__bar"><i style="width: 73%"></i></span>
+                    <span class="brow__pct">73%</span>
+                  </span>
+                </a>
+                <a class="brow" href="#">
+                  <span class="brow__top">
+                    <span class="brow__no">03</span>
+                    <span class="brow__name">极值</span>
+                    <span class="brow__meta">错 <b>5</b> · 练 18</span>
+                  </span>
+                  <span class="brow__track">
+                    <span class="brow__bar"><i style="width: 71%"></i></span>
+                    <span class="brow__pct">71%</span>
+                  </span>
+                </a>
+                <a class="brow" href="#">
+                  <span class="brow__top">
+                    <span class="brow__no">04</span>
+                    <span class="brow__name">特征值</span>
+                    <span class="brow__meta">错 <b>4</b> · 练 13</span>
+                  </span>
+                  <span class="brow__track">
+                    <span class="brow__bar"><i style="width: 69%"></i></span>
+                    <span class="brow__pct">69%</span>
+                  </span>
+                </a>
+                <a class="brow" href="#">
+                  <span class="brow__top">
+                    <span class="brow__no">05</span>
+                    <span class="brow__name">条件概率</span>
+                    <span class="brow__meta">错 <b>3</b> · 练 9</span>
+                  </span>
+                  <span class="brow__track">
+                    <span class="brow__bar"><i style="width: 66%"></i></span>
+                    <span class="brow__pct">66%</span>
+                  </span>
+                </a>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="notes">
+          <div><b>交互</b>整条可点；悬停底色变浅。</div>
+          <div><b>轨道</b>固定 100%，蓝条长度 = 正确率，跨行可直接比较。</div>
+          <div><b>窄屏</b>名称与元信息分两行，轨道仍占满宽度。</div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

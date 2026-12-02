@@ -5,6 +5,7 @@ import EmptyState from '../components/common/EmptyState.vue'
 import ErrorState from '../components/common/ErrorState.vue'
 import LoadingSkeleton from '../components/common/LoadingSkeleton.vue'
 import PageHeader from '../components/common/PageHeader.vue'
+import HomeMascot from '../components/home/HomeMascot.vue'
 import StatusChip from '../components/common/StatusChip.vue'
 import PracticeQuestionCard from '../components/practice/PracticeQuestionCard.vue'
 import PracticeResultPanel from '../components/practice/PracticeResultPanel.vue'
@@ -433,6 +434,11 @@ onBeforeUnmount(() => {
       title="练习"
       description="逐题作答、查看答案后自评；每题用时自动记录，提交后进入下一题。"
     >
+      <template #art>
+        <div class="practice-mascot" aria-hidden="true">
+          <HomeMascot :outline-scale="1.03" />
+        </div>
+      </template>
       <template #actions>
         <div v-if="!loading && !finished && currentQuestion" class="session-meta">
           <span class="session-meta__progress">
@@ -471,11 +477,11 @@ onBeforeUnmount(() => {
         <div class="paper__head">
           <h2 id="due-title">今日待复习</h2>
           <span class="paper__meta">
-            {{ dueLoading ? '正在整理' : dueError ? '暂不可用' : `${dueTotal} 道到期` }}
+            {{ dueLoading ? '正在整理' : dueError ? '暂不可用' : `${dueTotal} 道待复习` }}
           </span>
         </div>
         <div class="paper__body">
-          <p v-if="dueLoading" class="muted">正在按掌握度和上次练习时间整理到期题目…</p>
+          <p v-if="dueLoading" class="muted">正在按掌握度和上次练习时间整理待复习题目…</p>
           <div v-else-if="dueError" class="due-panel__error" role="alert">
             <span>{{ dueError }}</span>
             <button class="btn btn--quiet btn--sm" type="button" @click="loadDuePractice">
@@ -498,7 +504,7 @@ onBeforeUnmount(() => {
               开始混刷 · {{ dueItems.length }} 题
             </button>
           </template>
-          <p v-else class="muted">今天没有到期题目，先按下面的流程挑一道错题练习。</p>
+          <p v-else class="muted">今天没有待复习题目，先按下面的流程挑一道错题练习。</p>
         </div>
       </section>
 
@@ -596,17 +602,19 @@ onBeforeUnmount(() => {
         已答 {{ results.length }} 题 · 答对 {{ correctCount }} · 待复习 {{ wrongCount }}
       </p>
 
-      <PracticeQuestionCard
-        :key="currentQuestion.id"
-        :question="currentQuestion"
-        :analysis="currentAnalysis"
-        :index="currentIndex"
-        :total="totalQuestions"
-        :submitting="submitting"
-        :submit-error="submitError"
-        @grade="handleGrade"
-        @retry="retrySubmit"
-      />
+      <Transition name="question-swap" mode="out-in">
+        <PracticeQuestionCard
+          :key="currentQuestion.id"
+          :question="currentQuestion"
+          :analysis="currentAnalysis"
+          :index="currentIndex"
+          :total="totalQuestions"
+          :submitting="submitting"
+          :submit-error="submitError"
+          @grade="handleGrade"
+          @retry="retrySubmit"
+        />
+      </Transition>
     </div>
   </div>
 </template>
@@ -615,6 +623,37 @@ onBeforeUnmount(() => {
 .page {
   display: flex;
   flex-direction: column;
+}
+
+.practice-mascot {
+  --mascot-window: 160px;
+  position: relative;
+  width: 220px;
+  height: var(--mascot-window);
+  margin-top: -10px;
+  margin-bottom: -20px;
+  margin-left: auto;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(var(--mascot-window) - 60px),
+    transparent var(--mascot-window)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(var(--mascot-window) - 60px),
+    transparent var(--mascot-window)
+  );
+}
+
+.practice-mascot :deep(.home-mascot__canvas) {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 250px;
+  height: 250px;
+  transform: translateX(-50%);
 }
 
 .session-meta {
@@ -665,6 +704,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  animation: calm-fade-in 0.28s ease both;
 }
 
 .due-panel {
@@ -694,6 +734,11 @@ onBeforeUnmount(() => {
   gap: 2px;
   padding: 10px 0;
   border-bottom: 1px solid var(--color-border);
+  transition: background-color 0.15s ease;
+}
+
+.due-list__item:hover {
+  background: var(--color-surface-subtle);
 }
 
 .due-list__item:last-child {
@@ -729,6 +774,7 @@ onBeforeUnmount(() => {
   max-width: 820px;
   margin: 0 auto;
   min-width: 0;
+  animation: calm-fade-in 0.24s ease both;
 }
 
 .progress-rail {
@@ -743,6 +789,48 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--color-page-deep);
   transition: background-color 0.15s ease;
+  transform-origin: center;
+}
+
+.progress-rail__seg.is-correct,
+.progress-rail__seg.is-wrong {
+  animation: rail-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes rail-pop {
+  0% {
+    transform: scaleY(0.5);
+  }
+
+  55% {
+    transform: scaleY(1.5);
+  }
+
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+.question-swap-enter-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.question-swap-leave-active {
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+
+.question-swap-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.question-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .progress-rail__seg.is-current {

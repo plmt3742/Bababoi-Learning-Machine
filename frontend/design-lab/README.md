@@ -17,6 +17,11 @@
 | `home-question-action.html` | 最近聚焦题目 · 操作按钮规划                                                                                                | 2026-11-29 | 历史方案                                            |
 | `home-status-tags.html`     | 首页状态标记 3 版                                                                                                          | 2026-11-29 | 历史方案                                            |
 | `practice-page.html`        | 练习页 3 版                                                                                                                | 2026-11-29 | 历史方案                                            |
+| `home-lower-a-cards.html`   | 首页下半区（最近错题 / 薄弱知识点 / 任务）A 卡片册：错题卡片、左侧书脊、标签描边胶囊 | 2026-12-01 | 待选稿；说明见 `home-lower.md` |
+| `home-lower-b-ledger.html`  | 首页下半区 B 台账：三块共用列网格、表头对齐、数字等宽                             | 2026-12-01 | 待选稿；说明见 `home-lower.md` |
+| `home-lower-c-focus.html`   | 首页下半区 C 焦点清单：最新错题升级为焦点卡，其余排队一行一条                     | 2026-12-01 | 待选稿；说明见 `home-lower.md` |
+| `home-recent-v2.html` | 最近错题全宽 3 版：清单 / 书脊 / 按天，数值取自现有页面 | 2026-12-01 | 待选稿；说明见 `home-recent-v2.md` |
+| `home-weak-points.html` | 薄弱知识点全宽 3 版：排行 / 卡片 / 条带，位于学习概览与最近错题之间 | 2026-12-01 | 待选稿；说明见 `home-weak-points.md` |
 
 ## 约定
 

@@ -99,10 +99,12 @@ async function handleLogout(): Promise<void> {
   color: var(--color-text-1);
   font-size: 15px;
   line-height: 22px;
+  transition: opacity 0.16s ease;
 }
 
 .appbar__brand:hover {
   color: var(--color-text-1);
+  opacity: 0.78;
 }
 
 .appbar__word {
@@ -147,6 +149,9 @@ async function handleLogout(): Promise<void> {
   font-size: var(--text-sm);
   line-height: var(--text-sm-leading);
   white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .appbar__nav a:hover {
@@ -171,6 +176,11 @@ async function handleLogout(): Promise<void> {
   color: var(--color-primary-active);
   font-size: var(--text-sm);
   font-weight: 500;
+  transition: color 0.16s ease;
+}
+
+.appbar__login:hover {
+  color: var(--color-primary);
 }
 
 .appbar__user {
@@ -183,6 +193,11 @@ async function handleLogout(): Promise<void> {
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--text-sm-leading);
+  transition: color 0.16s ease;
+}
+
+.appbar__user:hover {
+  color: var(--color-text-1);
 }
 
 .user__avatar {
@@ -196,6 +211,11 @@ async function handleLogout(): Promise<void> {
   font-size: var(--text-sm);
   font-weight: 650;
   line-height: 1;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.appbar__user:hover .user__avatar {
+  transform: scale(1.06);
 }
 
 .user__name {

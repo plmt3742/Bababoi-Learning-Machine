@@ -49,6 +49,7 @@ const emit = defineEmits<{ action: [] }>()
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
   padding: var(--space-5) var(--space-6);
+  animation: calm-fade-in 0.24s ease both;
 }
 
 .notice--error {

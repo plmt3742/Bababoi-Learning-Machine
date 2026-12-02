@@ -82,6 +82,26 @@ function percentage(count: number): string {
   height: 100%;
   flex: none;
   transition: width 0.3s ease;
+  transform-origin: left center;
+  animation: mastery-grow 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mastery__segment:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.mastery__segment:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+@keyframes mastery-grow {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .mastery__segment--mastered {

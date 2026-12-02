@@ -219,7 +219,6 @@ List `QuestionDTO` can omit heavy detail arrays; it must include:
   "excerpt": "求函数 ...",
   "username": "student01",
   "subject": "高等数学",
-  "chapter": "导数与极值",
   "type": "solve",
   "status": "active",
   "flagged": false,

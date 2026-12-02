@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '../components/common/EmptyState.vue'
 import ErrorState from '../components/common/ErrorState.vue'
 import LoadingSkeleton from '../components/common/LoadingSkeleton.vue'
-import StatusChip from '../components/common/StatusChip.vue'
-import MarkdownRenderer from '../components/common/MarkdownRenderer.vue'
 import QuestionBookShelf from '../components/question/QuestionBookShelf.vue'
 import QuestionBookDetail from '../components/question/QuestionBookDetail.vue'
+import QuestionEntryRow from '../components/question/QuestionEntryRow.vue'
+import QuestionWeekBars from '../components/question/QuestionWeekBars.vue'
 import HomeMascot from '../components/home/HomeMascot.vue'
-import { listQuestions } from '../api/questions'
+import { listAllQuestions, listQuestions } from '../api/questions'
+import { listSubjects } from '../api/subjects'
 import { normalizeApiError } from '../api/errors'
-import type { MasteryStatus, QuestionListItem } from '../api/types'
+import type { MasteryStatus, QuestionListItem, SubjectSummary } from '../api/types'
 import { buildPrintQuery } from '../utils/printWorksheet'
 import { buildShelfBooks } from '../utils/questionBooks'
-import { masteryStatusLabel } from '../utils/question'
-import { statusChipSpec } from '../utils/statusChip'
+import { buildWeekBars } from '../utils/questionStats'
 import { parseApiTime } from '../utils/time'
 
 type SortOrder = 'created_at_desc' | 'created_at_asc'
@@ -56,53 +56,34 @@ const errorCode = ref('')
 
 const shelfItems = ref<QuestionListItem[]>([])
 const shelfTotal = ref(0)
+const shelfSubjects = ref<SubjectSummary[]>([])
 const shelfReady = ref(false)
-const shelfBooks = computed(() => buildShelfBooks(shelfItems.value, shelfTotal.value))
+const shelfBooks = computed(() =>
+  buildShelfBooks(shelfItems.value, shelfTotal.value, shelfSubjects.value),
+)
 
 const selectedBook = computed(
   () => shelfBooks.value.find((book) => book.key === (subject.value || 'all')) ?? null,
 )
+const shelfBookCount = computed(() => Math.max(0, shelfBooks.value.length - 1))
 
-const overview = computed(
-  () => shelfBooks.value.find((book) => book.key === 'all') ?? null,
-)
+const overview = computed(() => shelfBooks.value.find((book) => book.key === 'all') ?? null)
 
 const overviewUpdated = computed(() => {
   const latest = overview.value?.latest
   return latest ? formatRowTime(latest.created_at) : '暂无记录'
 })
 
-const weekBars = computed(() => {
-  const today = new Date()
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)
-  const counts = Array.from({ length: 7 }, () => 0)
-
-  for (const item of shelfItems.value) {
-    const date = parseApiTime(item.created_at)
-    if (Number.isNaN(date.getTime())) continue
-    const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-    const index = Math.round((day.getTime() - start.getTime()) / 86_400_000)
-    if (index >= 0 && index < 7) counts[index] += 1
-  }
-
-  const peak = Math.max(1, ...counts)
-  return counts.map((count, index) => {
-    const date = new Date(start.getTime() + index * 86_400_000)
-    return {
-      key: `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`,
-      label: String(date.getDate()).padStart(2, '0'),
-      count,
-      height: `${Math.max(4, Math.round((count / peak) * 30))}px`,
-    }
-  })
-})
+const weekBars = computed(() => buildWeekBars(shelfItems.value))
 
 const recentCount = computed(() => weekBars.value.reduce((sum, day) => sum + day.count, 0))
 const activeDays = computed(() => weekBars.value.filter((day) => day.count > 0).length)
 const peakDay = computed(() => Math.max(0, ...weekBars.value.map((day) => day.count)))
 
 const weakestBook = computed(() => {
-  const candidates = shelfBooks.value.filter((book) => book.key !== 'all' && book.count > 0)
+  const candidates = shelfBooks.value.filter(
+    (book) => book.key !== 'all' && !book.system && book.count > 0,
+  )
   if (!candidates.length) return null
   return [...candidates].sort((a, b) => a.rate - b.rate || b.count - a.count)[0] ?? null
 })
@@ -143,7 +124,8 @@ const pageNumbers = computed<number[]>(() => {
 })
 
 const statusLabel = computed(
-  () => STATUS_OPTIONS.find((option) => option.value === masteryStatus.value)?.label ?? '全部掌握状态',
+  () =>
+    STATUS_OPTIONS.find((option) => option.value === masteryStatus.value)?.label ?? '全部掌握状态',
 )
 const sortLabel = computed(
   () => SORT_OPTIONS.find((option) => option.value === sort.value)?.label ?? '最近录入',
@@ -160,7 +142,9 @@ const tagOptions = computed(() => {
     }
   }
   return [...counts.entries()]
-    .sort(([leftName, left], [rightName, right]) => right - left || leftName.localeCompare(rightName))
+    .sort(
+      ([leftName, left], [rightName, right]) => right - left || leftName.localeCompare(rightName),
+    )
     .map(([name, count]) => ({ name, count }))
 })
 
@@ -305,9 +289,14 @@ function scheduleSearch(): void {
 
 async function fetchShelf(): Promise<void> {
   try {
-    const result = await listQuestions({ page: 1, page_size: 100, sort: 'created_at_desc' })
+    // 书架类目取自系统里真实存在的学科，需拿全量而不是第一页。
+    const [result, subjectResult] = await Promise.all([
+      listAllQuestions({ sort: 'created_at_desc' }),
+      listSubjects().catch(() => null),
+    ])
     shelfItems.value = result.items
     shelfTotal.value = result.total
+    shelfSubjects.value = subjectResult?.items ?? []
     shelfReady.value = true
   } catch {
     shelfReady.value = false
@@ -319,6 +308,25 @@ function tagsFor(nextSubject: string): Set<string> {
     (question) => !nextSubject || question.subject === nextSubject,
   )
   return new Set(pool.flatMap((question) => question.tags.map((entry) => entry.name)))
+}
+
+function handleShelfBookCreated(name: string): void {
+  if (shelfSubjects.value.some((book) => book.name === name)) return
+  shelfSubjects.value = [...shelfSubjects.value, { name, question_count: 0, system: false }]
+}
+
+function handleShelfBookDeleted({ key, moved }: { key: string; moved: number }): void {
+  shelfItems.value = shelfItems.value.map((item) =>
+    item.subject === key ? { ...item, subject: '待分类' } : item,
+  )
+  shelfSubjects.value = shelfSubjects.value.filter((book) => book.name !== key)
+  if (!shelfSubjects.value.some((book) => book.name === '待分类')) {
+    shelfSubjects.value = [
+      ...shelfSubjects.value,
+      { name: '待分类', question_count: moved, system: true },
+    ]
+  }
+  if (subject.value === key) handleShelfSelect('all')
 }
 
 function handleShelfSelect(key: string): void {
@@ -342,11 +350,6 @@ function chooseTag(name: string): void {
 
 function chooseSort(value: SortOrder): void {
   sort.value = value
-  openMenu.value = null
-}
-
-function toggleSort(): void {
-  sort.value = sort.value === 'created_at_desc' ? 'created_at_asc' : 'created_at_desc'
   openMenu.value = null
 }
 
@@ -473,13 +476,21 @@ onBeforeUnmount(() => {
         </p>
         <h1 id="question-book-page-title">错题本</h1>
         <p v-if="shelfReady && overview" class="hero__summary">
-          <span><b>{{ shelfBooks.length }}</b> 本错题本</span>
+          <span
+            ><b>{{ shelfBookCount }}</b> 本错题本</span
+          >
           <i class="hero__summary-sep" aria-hidden="true"></i>
-          <span><b>{{ overview.count }}</b> 道错题</span>
+          <span
+            ><b>{{ overview.count }}</b> 道错题</span
+          >
           <i class="hero__summary-sep" aria-hidden="true"></i>
-          <span><b>{{ overview.due }}</b> 待复习</span>
+          <span
+            ><b>{{ overview.due }}</b> 待复习</span
+          >
           <i class="hero__summary-sep" aria-hidden="true"></i>
-          <span><b>{{ overview.rate }}%</b> 掌握率</span>
+          <span
+            ><b>{{ overview.rate }}%</b> 掌握率</span
+          >
         </p>
         <p v-else class="hero__summary hero__summary--skeleton" aria-hidden="true">
           <span v-for="index in 4" :key="`summary-${index}`" class="hero__summary-sk"></span>
@@ -515,7 +526,9 @@ onBeforeUnmount(() => {
               aria-hidden="true"
             >
               <path d="M6 9V3h12v6" />
-              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <path
+                d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"
+              />
               <path d="M6 14h12v7H6z" />
             </svg>
             导出打印卷
@@ -529,13 +542,11 @@ onBeforeUnmount(() => {
         aria-label="近七天错题录入"
       >
         <p class="hero__side-label">近 7 天</p>
-        <p class="hero__side-value"><b>{{ recentCount }}</b><span>道新录入</span></p>
-        <div class="hero__spark" aria-hidden="true">
-          <span v-for="day in weekBars" :key="day.key" class="hero__spark-day">
-            <i :class="{ 'is-zero': !day.count }" :style="{ height: day.height }"></i>
-            <small>{{ day.label }}</small>
-          </span>
-        </div>
+        <p class="hero__side-value">
+          <b>{{ recentCount }}</b
+          ><span>道新录入</span>
+        </p>
+        <QuestionWeekBars :bars="weekBars" :items="shelfItems" />
         <p class="hero__side-note">
           最近录入 <time class="hero__stamp">{{ overviewUpdated }}</time>
         </p>
@@ -549,16 +560,16 @@ onBeforeUnmount(() => {
         aria-label="薄弱学科"
       >
         <p class="hero__side-label">薄弱学科</p>
-        <p class="hero__side-value"><b>{{ weakestBook.title }}</b></p>
+        <p class="hero__side-value">
+          <b>{{ weakestBook.title }}</b>
+        </p>
         <p class="hero__side-rate">{{ weakestBook.rate }}%<small>掌握率</small></p>
         <span class="hero__side-bar" aria-hidden="true">
           <i class="is-mastered" :style="{ width: weakestSegments.mastered }"></i>
           <i class="is-reviewing" :style="{ width: weakestSegments.reviewing }"></i>
           <i class="is-unmastered" :style="{ width: weakestSegments.unmastered }"></i>
         </span>
-        <p class="hero__side-note">
-          {{ weakestBook.count }} 道错题 · 待复习 {{ weakestBook.due }}
-        </p>
+        <p class="hero__side-note">{{ weakestBook.count }} 道错题 · 待复习 {{ weakestBook.due }}</p>
         <div class="hero__side-rule" aria-hidden="true"></div>
         <p class="hero__side-caption">{{ weakestBook.sub }}</p>
         <button class="hero__side-link" type="button" @click="handleShelfSelect(weakestBook.key)">
@@ -575,13 +586,11 @@ onBeforeUnmount(() => {
       @select="handleShelfSelect"
       @update:view="shelfView = $event"
       @search="focusListSearch"
+      @created="handleShelfBookCreated"
+      @deleted="handleShelfBookDeleted"
     />
 
-    <QuestionBookDetail
-      v-if="shelfReady && selectedBook"
-      :book="selectedBook"
-      @create="goCreate"
-    />
+    <QuestionBookDetail v-if="shelfReady && selectedBook" :book="selectedBook" @create="goCreate" />
     <div v-else class="detail-skeleton" aria-hidden="true">
       <span class="detail-skeleton__book sk"></span>
       <div class="detail-skeleton__body">
@@ -603,51 +612,31 @@ onBeforeUnmount(() => {
         <span class="list-head__no" aria-hidden="true">03</span>
         <h2 id="question-list-title">{{ listTitle }}</h2>
         <span class="list-head__meta">{{ listMeta }}</span>
-        <div class="list-head__tools">
-          <label class="search">
-            <span class="sr-only">搜索题干或标签</span>
-            <svg
-              class="icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="m16 16 4 4" />
-            </svg>
-            <input
-              ref="searchInputRef"
-              v-model="keyword"
-              type="search"
-              placeholder="搜索题干或标签"
-              autocomplete="off"
-            />
-          </label>
-          <button
-            class="icon-btn"
-            type="button"
-            :aria-label="sort === 'created_at_desc' ? '切换为最早录入' : '切换为最近录入'"
-            @click="toggleSort"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M7 4v16M4 17l3 3 3-3" />
-              <path d="M14 7h6M14 12h5M14 17h4" />
-            </svg>
-          </button>
-        </div>
       </div>
 
       <div class="filters">
+        <label class="list-search">
+          <span class="sr-only">搜索题干或标签</span>
+          <svg
+            class="list-search__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
+          <input
+            ref="searchInputRef"
+            v-model="keyword"
+            type="search"
+            placeholder="搜索题干或标签"
+            autocomplete="off"
+          />
+        </label>
         <div class="filter-chip-wrap">
           <button
             class="chip-btn"
@@ -669,30 +658,37 @@ onBeforeUnmount(() => {
             </svg>
             {{ statusLabel }}
           </button>
-          <div v-if="openMenu === 'status'" class="menu" role="listbox" aria-label="掌握状态">
-            <button
-              v-for="option in STATUS_OPTIONS"
-              :key="option.value"
-              class="menu__item"
-              type="button"
-              role="option"
-              :aria-selected="option.value === masteryStatus"
-              @click="chooseStatus(option.value)"
+          <Transition name="menu-pop">
+            <div
+              v-if="openMenu === 'status'"
+              class="menu"
+              role="listbox"
+              aria-label="掌握状态"
             >
-              <span>{{ option.label }}</span>
-              <svg
-                v-if="option.value === masteryStatus"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                aria-hidden="true"
+              <button
+                v-for="option in STATUS_OPTIONS"
+                :key="option.value"
+                class="menu__item"
+                type="button"
+                role="option"
+                :aria-selected="option.value === masteryStatus"
+                @click="chooseStatus(option.value)"
               >
-                <path d="m5 12 4 4L19 6" />
-              </svg>
-            </button>
-          </div>
+                <span>{{ option.label }}</span>
+                <svg
+                  v-if="option.value === masteryStatus"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="m5 12 4 4L19 6" />
+                </svg>
+              </button>
+            </div>
+          </Transition>
         </div>
 
         <div class="filter-chip-wrap">
@@ -717,30 +713,37 @@ onBeforeUnmount(() => {
             </svg>
             {{ tag ? `#${tag}` : '按标签筛选' }}
           </button>
-          <div v-if="openMenu === 'tag'" class="menu menu--tags" role="listbox" aria-label="标签">
-            <button
-              class="menu__item"
-              type="button"
-              role="option"
-              :aria-selected="!tag"
-              @click="chooseTag('')"
+          <Transition name="menu-pop">
+            <div
+              v-if="openMenu === 'tag'"
+              class="menu menu--tags"
+              role="listbox"
+              aria-label="标签"
             >
-              <span>全部标签</span>
-            </button>
-            <button
-              v-for="option in tagOptions"
-              :key="option.name"
-              class="menu__item"
-              type="button"
-              role="option"
-              :aria-selected="tag === option.name"
-              @click="chooseTag(option.name)"
-            >
-              <span>#{{ option.name }}</span>
-              <span class="menu__count">{{ option.count }}</span>
-            </button>
-            <p v-if="!tagOptions.length" class="menu__empty">当前错题本还没有标签</p>
-          </div>
+              <button
+                class="menu__item"
+                type="button"
+                role="option"
+                :aria-selected="!tag"
+                @click="chooseTag('')"
+              >
+                <span>全部标签</span>
+              </button>
+              <button
+                v-for="option in tagOptions"
+                :key="option.name"
+                class="menu__item"
+                type="button"
+                role="option"
+                :aria-selected="tag === option.name"
+                @click="chooseTag(option.name)"
+              >
+                <span>#{{ option.name }}</span>
+                <span class="menu__count">{{ option.count }}</span>
+              </button>
+              <p v-if="!tagOptions.length" class="menu__empty">当前错题本还没有标签</p>
+            </div>
+          </Transition>
         </div>
 
         <div class="filter-chip-wrap">
@@ -764,38 +767,35 @@ onBeforeUnmount(() => {
             </svg>
             {{ sortLabel }}
           </button>
-          <div v-if="openMenu === 'sort'" class="menu" role="listbox" aria-label="排序">
-            <button
-              v-for="option in SORT_OPTIONS"
-              :key="option.value"
-              class="menu__item"
-              type="button"
-              role="option"
-              :aria-selected="option.value === sort"
-              @click="chooseSort(option.value)"
-            >
-              <span>{{ option.label }}</span>
-              <svg
-                v-if="option.value === sort"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                aria-hidden="true"
+          <Transition name="menu-pop">
+            <div v-if="openMenu === 'sort'" class="menu" role="listbox" aria-label="排序">
+              <button
+                v-for="option in SORT_OPTIONS"
+                :key="option.value"
+                class="menu__item"
+                type="button"
+                role="option"
+                :aria-selected="option.value === sort"
+                @click="chooseSort(option.value)"
               >
-                <path d="m5 12 4 4L19 6" />
-              </svg>
-            </button>
-          </div>
+                <span>{{ option.label }}</span>
+                <svg
+                  v-if="option.value === sort"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="m5 12 4 4L19 6" />
+                </svg>
+              </button>
+            </div>
+          </Transition>
         </div>
 
-        <button
-          v-if="hasActiveFilters"
-          class="chip-clear"
-          type="button"
-          @click="clearFilters"
-        >
+        <button v-if="hasActiveFilters" class="chip-clear" type="button" @click="clearFilters">
           清空筛选
         </button>
       </div>
@@ -836,48 +836,12 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <div class="rows">
-          <RouterLink
-            v-for="question in items"
+          <QuestionEntryRow
+            v-for="(question, index) in items"
             :key="question.id"
-            :to="`/questions/${question.id}`"
-            class="row"
-            :aria-label="`查看错题：${question.excerpt}`"
-          >
-            <div class="row__main">
-              <p class="row__subject">{{ question.subject }}</p>
-              <div class="row__stem">
-                <MarkdownRenderer :content="question.excerpt" />
-              </div>
-              <div class="row__foot">
-                <ul v-if="question.tags.length" class="row__tags" aria-label="知识点">
-                  <li v-for="entry in question.tags" :key="entry.id">
-                    <span class="tag tag--point">{{ entry.name }}</span>
-                  </li>
-                </ul>
-                <time class="row__time" :datetime="question.created_at">
-                  {{ formatRowTime(question.created_at) }}
-                </time>
-              </div>
-            </div>
-            <div class="row__side">
-              <StatusChip
-                :label="masteryStatusLabel(question.mastery_status)"
-                v-bind="statusChipSpec(question.mastery_status)"
-              />
-              <span class="row__go" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="m9 5 7 7-7 7" />
-                </svg>
-              </span>
-            </div>
-          </RouterLink>
+            :question="question"
+            :style="{ '--entry-index': Math.min(index, 10) }"
+          />
         </div>
 
         <nav v-if="pageCount > 1" class="pagination" aria-label="错题分页">
@@ -966,10 +930,22 @@ onBeforeUnmount(() => {
   width: 340px;
   height: 340px;
   transform: translateX(-50%);
-  /* 用几何裁切而不是 mask：mask 在拖动/滚动重绘时会把画布顶部裁出直边。
-     画布与裁切盒同为 340px，顶部完整；底部在纸面边缘处截断。 */
+  /* 用几何裁切确定可见高度，再用同尺寸的 mask 做底部雾化，
+     吉祥物自己淡出，而不是在页面上叠一层白雾（那会盖住背景光球）。 */
   -webkit-clip-path: inset(0 0 calc(100% - var(--hero-cover)) 0);
   clip-path: inset(0 0 calc(100% - var(--hero-cover)) 0);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(var(--hero-cover) - 56px),
+    transparent var(--hero-cover)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(var(--hero-cover) - 56px),
+    transparent var(--hero-cover)
+  );
 }
 
 .hero__art :deep(.home-mascot__canvas) {
@@ -1016,6 +992,7 @@ onBeforeUnmount(() => {
 }
 
 .hero__summary {
+  animation: calm-fade-in 0.3s ease both;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1075,8 +1052,6 @@ onBeforeUnmount(() => {
   animation: skeleton-shimmer 1.3s ease infinite;
 }
 
-
-
 .hero__sheet h1 {
   margin: 0;
   font-size: 30px;
@@ -1094,6 +1069,7 @@ onBeforeUnmount(() => {
 }
 
 .hero__side {
+  animation: calm-rise-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
   position: absolute;
   top: 34px;
   bottom: 24px;
@@ -1154,44 +1130,6 @@ onBeforeUnmount(() => {
 .hero__side-value span {
   color: var(--color-text-3);
   font-size: 12px;
-}
-
-.hero__spark {
-  display: flex;
-  align-items: flex-end;
-  gap: 7px;
-  width: 100%;
-  height: 52px;
-  margin-top: 10px;
-}
-
-.hero__spark-day {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  height: 100%;
-}
-
-.hero__spark-day i {
-  display: block;
-  width: 100%;
-  max-width: 18px;
-  border-radius: 2px 2px 0 0;
-  background: var(--color-primary);
-}
-
-.hero__spark-day i.is-zero {
-  background: var(--color-border);
-}
-
-.hero__spark-day small {
-  color: var(--color-text-3);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  line-height: 12px;
 }
 
 .hero__side-note {
@@ -1403,38 +1341,32 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-.list-head__tools {
+.list-search {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
-}
-
-.search {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   width: 260px;
   height: 34px;
-  padding: 0 10px;
+  padding: 0 11px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text-3);
 }
 
-.search:focus-within {
+.list-search:focus-within {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1);
 }
 
-.search .icon {
+.list-search__icon {
+  flex: none;
   width: 14px;
   height: 14px;
-  flex: none;
 }
 
-.search input {
+.list-search input {
   width: 100%;
   min-width: 0;
   padding: 0;
@@ -1496,6 +1428,16 @@ onBeforeUnmount(() => {
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.12s ease;
+}
+
+.chip-btn:active,
+.chip-clear:active {
+  transform: scale(0.97);
 }
 
 .chip-btn:hover,
@@ -1532,6 +1474,25 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   box-shadow: 0 10px 28px rgba(20, 28, 45, 0.14);
+  transform-origin: top left;
+}
+
+.menu-pop-enter-active {
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-pop-leave-active {
+  transition:
+    opacity 0.08s ease,
+    transform 0.08s ease;
+}
+
+.menu-pop-enter-from,
+.menu-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
 }
 
 .menu--tags {
@@ -1590,117 +1551,6 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-.row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: inherit;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.row:hover {
-  border-color: var(--color-border-strong);
-  background: var(--color-surface-subtle);
-  color: inherit;
-}
-
-.row:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.row__main {
-  flex: 1;
-  min-width: 0;
-}
-
-.row__subject {
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-}
-
-.row__stem {
-  max-height: 44px;
-  margin-top: 2px;
-  overflow: hidden;
-  color: var(--color-text-1);
-  font-size: 14px;
-  line-height: 22px;
-}
-
-.row__stem :deep(p) {
-  margin: 0;
-}
-
-.row__stem :deep(.katex) {
-  font-size: 0.95em;
-}
-
-.row__foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.row__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row__time {
-  margin-left: auto;
-  color: var(--color-text-3);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.row__side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  flex: none;
-  padding-top: 2px;
-}
-
-.row__go {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--color-text-3);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
-    transform 0.15s ease;
-}
-
-.row__go svg {
-  width: 14px;
-  height: 14px;
-}
-
-.row:hover .row__go {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-softer);
-  color: var(--color-primary-hover);
-  transform: translateX(2px);
-}
-
 .pagination {
   display: flex;
   align-items: center;
@@ -1734,6 +1584,15 @@ onBeforeUnmount(() => {
   color: var(--color-text-2);
   font-size: 12px;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.page-btn:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .page-btn:hover:not(:disabled) {
@@ -1790,7 +1649,7 @@ onBeforeUnmount(() => {
     margin-left: 0;
   }
 
-  .search {
+  .list-search {
     flex: 1;
     width: auto;
     min-width: 0;

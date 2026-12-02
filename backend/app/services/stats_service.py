@@ -93,7 +93,11 @@ def overview(session: Session, user_id: int) -> StatsOverview:
     questions = list(
         session.scalars(
             select(Question)
-            .where(Question.user_id == user_id, Question.deleted_at.is_(None))
+            .where(
+                Question.user_id == user_id,
+                Question.deleted_at.is_(None),
+                Question.status != "hidden",
+            )
             .options(
                 load_only(Question.id, Question.mastery_status, Question.updated_at),
                 selectinload(Question.tags),

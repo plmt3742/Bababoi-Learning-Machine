@@ -5,6 +5,7 @@ import { listQuestions } from '../api/questions'
 import { getStatsOverview } from '../api/stats'
 import { listTasks } from '../api/tasks'
 import type { Draft, QuestionListItem, StatsOverview, Task, TaskStatus } from '../api/types'
+import { parseApiTime } from '../utils/time'
 
 export const HOME_QUESTION_LIMIT = 5
 export const HOME_TASK_LIMIT = 3
@@ -48,6 +49,7 @@ function toSectionError(cause: unknown): HomeSectionError {
 export function useHomeOverview() {
   const stats = ref<StatsOverview | null>(null)
   const questions = ref<QuestionListItem[]>([])
+  const recentQuestions = ref<QuestionListItem[]>([])
   const tasks = ref<Task[]>([])
   const draft = ref<Draft | null>(null)
 
@@ -79,6 +81,41 @@ export function useHomeOverview() {
     return coreSections.every((section) => errors.value[section] !== null)
   })
 
+  async function loadRecentWindow(latest: QuestionListItem[]): Promise<QuestionListItem[]> {
+    const newest = latest[0]
+    if (!newest) return []
+
+    const newestDate = parseApiTime(newest.created_at)
+    if (Number.isNaN(newestDate.getTime())) return latest
+
+    const start = new Date(newestDate)
+    start.setHours(0, 0, 0, 0)
+    start.setDate(start.getDate() - 2)
+    const end = new Date(newestDate)
+    end.setHours(23, 59, 59, 999)
+
+    const query = {
+      page_size: 100,
+      sort: 'created_at_desc' as const,
+      created_from: start.toISOString(),
+      created_to: end.toISOString(),
+    }
+
+    try {
+      const first = await listQuestions({ page: 1, ...query })
+      const items = [...first.items]
+      let page = 1
+      while (items.length < first.total && page < 3) {
+        page += 1
+        const next = await listQuestions({ page, ...query })
+        items.push(...next.items)
+      }
+      return items
+    } catch {
+      return latest
+    }
+  }
+
   async function load(mode: 'initial' | 'refresh'): Promise<void> {
     const token = ++requestToken
     errors.value = emptyErrors()
@@ -106,7 +143,10 @@ export function useHomeOverview() {
 
       if (questionsResult.status === 'fulfilled') {
         questions.value = questionsResult.value.items
+        recentQuestions.value = await loadRecentWindow(questions.value)
+        if (token !== requestToken) return
       } else {
+        recentQuestions.value = []
         nextErrors.questions = toSectionError(questionsResult.reason)
       }
 
@@ -149,6 +189,7 @@ export function useHomeOverview() {
     questions,
     tasks,
     draft,
+    recentQuestions,
     errors,
     loading,
     refreshing,

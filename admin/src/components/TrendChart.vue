@@ -22,11 +22,12 @@ const gradientId = computed(() => `adm-chart-area-${props.tone}`)
 
 const chart = computed(() => {
   const values = props.points.map((point) => point.value)
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const spread = max - min || 1
-  const low = min - spread * 0.22
-  const high = max + spread * 0.22
+  const max = Math.max(...values, 0)
+  // 百分比轴固定 0–100：按 min/max 上下留白会把 100% 画成 122%、0% 画成 -22%。
+  // 延迟等连续量也从 0 起，避免把 0.4s 的波动放大成满屏折线。
+  const isPercent = props.suffix === '%'
+  const low = 0
+  const high = isPercent ? 100 : max > 0 ? max * 1.15 : 1
   const plotWidth = WIDTH - PAD.left - PAD.right
   const plotHeight = HEIGHT - PAD.top - PAD.bottom
 

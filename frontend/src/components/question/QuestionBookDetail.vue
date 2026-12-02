@@ -1,14 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
 import * as THREE from 'three'
 import type { ShelfBook } from '../../utils/questionBooks'
 import { buildNotebook, type NotebookHandle } from '../../utils/notebook'
-import { masteryStatusLabel } from '../../utils/question'
 import { parseApiTime } from '../../utils/time'
-import { statusChipSpec } from '../../utils/statusChip'
-import StatusChip from '../common/StatusChip.vue'
-import MarkdownRenderer from '../common/MarkdownRenderer.vue'
+import QuestionEntryRow from './QuestionEntryRow.vue'
 
 const props = defineProps<{ book: ShelfBook }>()
 const emit = defineEmits<{ create: [] }>()
@@ -22,9 +18,6 @@ const reviewingWidth = computed(() => segmentWidth(props.book.reviewing))
 const unmasteredWidth = computed(() => segmentWidth(props.book.unmastered))
 const lastLabel = computed(() =>
   props.book.latest ? formatRecentTime(props.book.latest.created_at) : '暂无记录',
-)
-const recentTime = computed(() =>
-  props.book.latest ? formatRecentTime(props.book.latest.created_at) : '',
 )
 
 function segmentWidth(count: number): string {
@@ -56,6 +49,35 @@ let currentScale = 1.1
 let targetOpen = 0
 let currentOpen = 0
 let notebookHandle: NotebookHandle | null = null
+
+const POP_DURATION = 680
+let popStartedAt = 0
+
+function easeOutCubic(p: number): number {
+  return 1 - Math.pow(1 - p, 3)
+}
+
+function easeInOutCubic(p: number): number {
+  return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2
+}
+
+// 换书时的弹出：先缩到 0.72，冲到 1.14，再回到原大。
+function popFactor(now: number): number {
+  if (!popStartedAt) return 1
+  const p = (now - popStartedAt) / POP_DURATION
+  if (p >= 1) {
+    popStartedAt = 0
+    return 1
+  }
+  if (p < 0.42) return 0.72 + 0.42 * easeOutCubic(p / 0.42)
+  if (p < 0.72) return 1.14 - 0.155 * easeInOutCubic((p - 0.42) / 0.3)
+  return 0.985 + 0.015 * easeOutCubic((p - 0.72) / 0.28)
+}
+
+function triggerPop(): void {
+  if (reduceMotion) return
+  popStartedAt = performance.now()
+}
 
 function disposeScene(root: THREE.Object3D): void {
   root.traverse((object) => {
@@ -165,7 +187,7 @@ function animate(): void {
 
   group.rotation.y = currentRot.x
   group.rotation.x = currentRot.y - currentOpen * 0.12
-  group.scale.setScalar(currentScale)
+  group.scale.setScalar(currentScale * popFactor(t))
   renderer.render(scene, camera)
 }
 
@@ -208,6 +230,7 @@ watch(
     targetRot.y = 0
     await nextTick()
     if (started) buildScene()
+    triggerPop()
   },
 )
 
@@ -319,32 +342,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <RouterLink
-        v-if="book.latest"
-        :to="`/questions/${book.latest.id}`"
-        class="detail__recent"
-        :aria-label="`查看最近一道错题：${book.latest.excerpt}`"
-      >
-        <div class="detail__recent-head">
-          <span>最近一道题</span>
-          <time :datetime="book.latest.created_at">{{ recentTime }}</time>
-        </div>
-        <div class="detail__stem">
-          <MarkdownRenderer :content="book.latest.excerpt" />
-        </div>
-        <div class="detail__recent-foot">
-          <ul v-if="book.latest.tags.length" class="detail__tags" aria-label="知识点">
-            <li v-for="tag in book.latest.tags" :key="tag.id">
-              <span class="tag tag--point">{{ tag.name }}</span>
-            </li>
-          </ul>
-          <StatusChip
-            class="detail__status"
-            :label="masteryStatusLabel(book.latest.mastery_status)"
-            v-bind="statusChipSpec(book.latest.mastery_status)"
-          />
-        </div>
-      </RouterLink>
+      <div v-if="book.latest" class="detail__recent">
+        <p class="detail__recent-label">最近一道题</p>
+        <QuestionEntryRow :question="book.latest" />
+      </div>
 
       <div v-else class="detail__empty">
         <p>这本错题本还没有题目。</p>
@@ -371,6 +372,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface-subtle);
+  animation: calm-fade-in 0.26s ease both;
 }
 
 .detail__visual {
@@ -532,69 +534,14 @@ onBeforeUnmount(() => {
 }
 
 .detail__recent {
-  display: block;
   margin-top: 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: inherit;
-  transition: border-color 0.15s ease;
 }
 
-.detail__recent:hover {
-  border-color: var(--color-border-strong);
-}
-
-.detail__recent:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.detail__recent-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+.detail__recent-label {
+  margin: 0 0 8px;
   color: var(--color-text-3);
   font-size: 12px;
-}
-
-.detail__recent-head time {
-  font-family: var(--font-mono);
-}
-
-.detail__stem {
-  max-height: 48px;
-  margin: 8px 0 10px;
-  overflow: hidden;
-  color: var(--color-text-1);
-  font-size: 15px;
-  line-height: 24px;
-}
-
-.detail__stem :deep(p) {
-  margin: 0;
-}
-
-.detail__recent-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.detail__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.detail__status {
-  flex: none;
+  line-height: 18px;
 }
 
 .detail__empty {

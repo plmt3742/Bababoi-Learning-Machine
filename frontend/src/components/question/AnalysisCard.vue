@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import type { Analysis } from '../../api/types'
 import MarkdownRenderer from '../common/MarkdownRenderer.vue'
-import StatusChip from '../common/StatusChip.vue'
 import { difficultyLabel } from '../../utils/question'
 
 const props = withDefaults(
@@ -12,14 +11,12 @@ const props = withDefaults(
     failed?: boolean
     canceled?: boolean
     reanalyzing?: boolean
-    taskLabel?: string
   }>(),
   {
     pending: false,
     failed: false,
     canceled: false,
     reanalyzing: false,
-    taskLabel: '',
   },
 )
 
@@ -30,75 +27,16 @@ const knowledgePoints = computed(() => props.analysis?.knowledge_points ?? [])
 </script>
 
 <template>
-  <section class="paper analysis-card" aria-labelledby="analysis-title">
-    <div class="paper__head">
-      <div class="paper__title-group">
-        <span class="ai-badge" aria-hidden="true">AI</span>
-        <h2 id="analysis-title">AI 分析</h2>
-        <StatusChip v-if="analysis" label="分析完成" tone="success" mark="check" />
-        <StatusChip v-else-if="failed" label="分析失败" tone="danger" mark="cross" />
-        <StatusChip v-else-if="canceled" label="分析已取消" tone="muted" mark="ring" />
-        <StatusChip v-else-if="pending" label="分析中" tone="primary" mark="dot" pulse />
-      </div>
-      <span v-if="taskLabel" class="paper__meta">{{ taskLabel }}</span>
-    </div>
+  <div class="analysis">
+    <p v-if="pending" class="analysis-note">
+      AI 正在分析这道题，完成后会自动更新考点、错误原因与解题摘要。
+    </p>
 
-    <div class="paper__body">
-      <p v-if="pending" class="analysis-note">
-        AI 正在分析这道题，完成后会自动更新考点、错误原因与解题摘要。
-      </p>
-
-      <p v-else-if="failed" class="analysis-note analysis-note--error">
+    <template v-else-if="failed">
+      <p class="analysis-note analysis-note--error">
         分析任务没有成功完成，请在右侧「处理进度」中重试，或直接查看原题与答案。
       </p>
-
-      <p v-else-if="canceled" class="analysis-note analysis-note--quiet">
-        分析任务已取消，可点击「重新分析」重新开始。
-      </p>
-
-      <p v-else-if="!analysis" class="analysis-note analysis-note--quiet">暂无分析结果。</p>
-
-      <template v-else>
-        <dl class="analysis-meta">
-          <div>
-            <dt>考点类型</dt>
-            <dd>{{ analysis.topic_type || '—' }}</dd>
-          </div>
-          <div>
-            <dt>难度</dt>
-            <dd>{{ difficultyText }}</dd>
-          </div>
-          <div>
-            <dt>知识点</dt>
-            <dd v-if="knowledgePoints.length" class="point-tags">
-              <span v-for="point in knowledgePoints" :key="point" class="tag tag--point">
-                {{ point }}
-              </span>
-            </dd>
-            <dd v-else>—</dd>
-          </div>
-        </dl>
-
-        <div v-if="analysis.error_reasons.length" class="analysis-block">
-          <h3>错误原因</h3>
-          <ol class="reasons">
-            <li v-for="(reason, index) in analysis.error_reasons" :key="index">
-              <MarkdownRenderer :content="reason" compact />
-            </li>
-          </ol>
-        </div>
-
-        <div v-if="analysis.solution_summary" class="analysis-block">
-          <h3>解题摘要</h3>
-          <div class="solution">
-            <MarkdownRenderer :content="analysis.solution_summary" />
-          </div>
-        </div>
-
-        <p class="ai-foot">由 AI 生成，请结合教材推导核对。</p>
-      </template>
-
-      <div v-if="!analysis && !pending" class="analysis-actions">
+      <div class="analysis-actions">
         <button
           class="btn btn--outline btn--sm"
           type="button"
@@ -109,108 +47,200 @@ const knowledgePoints = computed(() => props.analysis?.knowledge_points ?? [])
           {{ reanalyzing ? '提交中…' : '重新分析' }}
         </button>
       </div>
-    </div>
-  </section>
+    </template>
+
+    <template v-else-if="canceled">
+      <p class="analysis-note analysis-note--quiet">分析任务已取消，可重新开始。</p>
+      <div class="analysis-actions">
+        <button
+          class="btn btn--outline btn--sm"
+          type="button"
+          :disabled="reanalyzing"
+          :aria-busy="reanalyzing"
+          @click="emit('reanalyze')"
+        >
+          {{ reanalyzing ? '提交中…' : '重新分析' }}
+        </button>
+      </div>
+    </template>
+
+    <template v-else-if="!analysis">
+      <p class="analysis-note analysis-note--quiet">暂无分析结果。</p>
+      <div class="analysis-actions">
+        <button
+          class="btn btn--outline btn--sm"
+          type="button"
+          :disabled="reanalyzing"
+          :aria-busy="reanalyzing"
+          @click="emit('reanalyze')"
+        >
+          {{ reanalyzing ? '提交中…' : '重新分析' }}
+        </button>
+      </div>
+    </template>
+
+    <template v-else>
+      <div class="analysis-layout">
+        <div class="analysis-facts">
+          <div class="fact">
+            <span class="fact__label">考点类型</span>
+            <p class="fact__value">{{ analysis.topic_type || '—' }}</p>
+          </div>
+          <div class="fact">
+            <span class="fact__label">难度</span>
+            <p class="fact__value">{{ difficultyText }}</p>
+          </div>
+          <div class="fact">
+            <span class="fact__label">知识点</span>
+            <div v-if="knowledgePoints.length" class="fact__tags">
+              <span v-for="point in knowledgePoints" :key="point" class="fact__tag">{{
+                point
+              }}</span>
+            </div>
+            <p v-else class="fact__value">—</p>
+          </div>
+        </div>
+
+        <div class="analysis-notes">
+          <div v-if="analysis.error_reasons.length" class="analysis-block">
+            <p class="analysis-block__label">错误原因<span aria-hidden="true">Error</span></p>
+            <ol class="reasons">
+              <li v-for="(reason, index) in analysis.error_reasons" :key="index">
+                <MarkdownRenderer :content="reason" compact />
+              </li>
+            </ol>
+          </div>
+
+          <div v-if="analysis.solution_summary" class="analysis-block">
+            <p class="analysis-block__label">解题摘要<span aria-hidden="true">Summary</span></p>
+            <div class="solution">
+              <MarkdownRenderer :content="analysis.solution_summary" />
+            </div>
+          </div>
+
+          <p class="ai-foot">由 AI 生成，请结合教材推导核对。</p>
+        </div>
+      </div>
+    </template>
+  </div>
 </template>
 
 <style scoped>
-.analysis-card {
+.analysis {
   min-width: 0;
 }
 
-.ai-badge {
+.analysis-layout {
   display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-  background: var(--color-primary-softer);
-  color: var(--color-primary-active);
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.analysis-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding-right: 22px;
+  border-right: 1px solid var(--color-border);
+}
+
+.fact {
+  min-width: 0;
+}
+
+.fact__label {
+  display: block;
+  color: var(--color-text-3);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: 10px;
+  line-height: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fact__value {
+  margin: 3px 0 0;
+  color: var(--color-text-1);
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 650;
-  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.fact__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.fact__tag {
+  padding: 0 7px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.analysis-notes {
+  min-width: 0;
 }
 
 .analysis-note {
-  padding: 10px var(--space-3);
-  border: 1px solid var(--color-primary-soft);
-  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  border-left: 2px solid var(--color-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: var(--color-primary-softer);
   color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
+  font-size: 13px;
+  line-height: 21px;
   text-wrap: pretty;
 }
 
 .analysis-note--error {
-  border-color: var(--color-danger-border);
+  border-left-color: var(--color-danger);
   background: var(--color-danger-soft);
 }
 
 .analysis-note--quiet {
-  border-color: var(--color-border);
-  background: var(--color-bg);
+  border-left-color: var(--color-border-strong);
+  background: var(--color-surface-subtle);
   color: var(--color-text-3);
 }
 
 .analysis-actions {
-  margin-top: var(--space-3);
+  margin-top: 12px;
 }
 
-.analysis-meta {
-  display: grid;
-  grid-template-columns: 0.9fr 0.7fr 1.4fr;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+.analysis-block + .analysis-block {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
 }
 
-.analysis-meta > div {
-  min-width: 0;
-  padding: 12px 14px;
-  border-left: 1px solid var(--color-border);
-}
-
-.analysis-meta > div:first-child {
-  border-left: 0;
-}
-
-.analysis-meta dt {
-  color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-}
-
-.analysis-meta dd {
-  margin-top: 2px;
-  color: var(--color-text-1);
-  font-size: 15px;
-  line-height: 24px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.point-tags {
+.analysis-block__label {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 4px;
-}
-
-.analysis-block {
-  margin-top: var(--space-5);
-}
-
-.analysis-block h3 {
+  align-items: baseline;
+  gap: 8px;
   margin-bottom: 9px;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
+  color: var(--color-text-1);
+  font-size: 13px;
+  line-height: 22px;
   font-weight: 650;
-  letter-spacing: 0.02em;
+}
+
+.analysis-block__label span {
+  color: var(--color-text-3);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .reasons {
@@ -225,9 +255,9 @@ const knowledgePoints = computed(() => props.analysis?.knowledge_points ?? [])
 
 .reasons li {
   position: relative;
-  padding-left: 27px;
+  padding-left: 28px;
   color: var(--color-text-2);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 24px;
 }
 
@@ -238,14 +268,16 @@ const knowledgePoints = computed(() => props.analysis?.knowledge_points ?? [])
   top: 0;
   left: 0;
   color: var(--color-primary);
-  font-family: var(--font-math);
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
   line-height: 24px;
+  letter-spacing: 0.04em;
 }
 
 .reasons :deep(.markdown-renderer) {
   color: var(--color-text-2);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 24px;
 }
 
@@ -254,48 +286,43 @@ const knowledgePoints = computed(() => props.analysis?.knowledge_points ?? [])
 }
 
 .solution {
-  padding: 12px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-subtle);
+  padding: 12px 16px;
+  border-left: 2px solid var(--color-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-primary-softer);
   color: var(--color-text-2);
 }
 
 .solution :deep(.markdown-renderer) {
   color: var(--color-text-2);
-  font-size: var(--text-base);
-  line-height: var(--text-base-leading);
+  font-size: 14px;
+  line-height: 25px;
 }
 
 .ai-foot {
-  margin-top: var(--space-5);
-  padding-top: 11px;
+  margin-top: 18px;
+  padding-top: 10px;
   border-top: 1px solid var(--color-border);
   color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
 }
 
-@media (max-width: 767px) {
-  .analysis-card .paper__head {
-    padding: 12px var(--space-4);
-  }
-
-  .analysis-card .paper__body {
-    padding: var(--space-4);
-  }
-
-  .analysis-meta {
+@media (max-width: 900px) {
+  .analysis-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 
-  .analysis-meta > div {
-    border-left: 0;
-    border-top: 1px solid var(--color-border);
-  }
-
-  .analysis-meta > div:first-child {
-    border-top: 0;
+  .analysis-facts {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 14px 28px;
+    padding: 0 0 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
   }
 }
 </style>

@@ -7,12 +7,14 @@ import AppIcon from '../components/AppIcon.vue'
 import MetricCard from '../components/MetricCard.vue'
 import PasswordResetModal from '../components/PasswordResetModal.vue'
 import StatusTag from '../components/StatusTag.vue'
+import { isDemoMode } from '../mock/demo'
 import { useAdminData } from '../stores/adminData'
 import type { PasswordApproveResult, PasswordRequest } from '../types'
 
 type TabKey = 'pending' | 'approved' | 'rejected'
 
 const data = useAdminData()
+const demoMode = isDemoMode()
 
 const activeTab = ref<TabKey>('pending')
 const approveVisible = ref(false)
@@ -145,6 +147,11 @@ function statusLabel(status: PasswordRequest['status']): string {
       />
       <MetricCard label="平均处理时长" value="—" hint="接口未提供" icon="clock" />
     </section>
+
+    <div v-if="!demoMode" class="adm-warning-box">
+      <AppIcon name="shield" :size="15" />
+      <span>真实后端当前只提供申请列表只读；学生申请入口与审批/临时密码写操作待 BE-030 接入。</span>
+    </div>
 
     <div class="adm-info-box">
       <AppIcon name="shield" :size="15" />

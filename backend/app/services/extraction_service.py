@@ -379,7 +379,7 @@ def extract_from_image(
     """返回 `{"image_path", "questions": [ExtractedQuestion], "warnings": [str],
     "cached": bool, "extracted_at": datetime}`。
 
-    两跳（BE-024 / 05 §6.8）：第 1 跳只转录（图 → 文本 + chapter），第 2 跳只结构化
+    两跳（BE-024 / 05 §6.8）：第 1 跳只转录（图 → 文本），第 2 跳只结构化
     （文本 → 现有 ExtractedQuestion 形状）。对外仍是同一个端点、同一次 HTTP。
     `force_refresh=True` 跳过缓存读，成功后覆盖写回（给"重新识别"一个出口）；
     连续强刷受冷却限制（429 `VISION_REFRESH_COOLDOWN`，额度在调用模型前占用，失败也计），
@@ -444,12 +444,9 @@ def extract_from_image(
         call_timeout_s=call_timeout_s,
     )
 
-    chapter = transcript["chapter"]
     chosen = subject.strip() if subject and subject.strip() else None
     items = structure["questions"]
     for item in items:
-        # 硬约束 1：chapter 只认第 1 跳（页眉不是题目，第 2 跳看不到）
-        item.chapter = chapter
         if chosen:
             # 17 号 §三 规则 1：用户已经选了学科，就别让模型猜的值覆盖它
             item.subject = chosen

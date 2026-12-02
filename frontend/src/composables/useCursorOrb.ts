@@ -43,11 +43,40 @@ interface Shard {
   life: number
 }
 
+interface BodyDrop {
+  ang: number
+  dist: number
+  r: number
+  speed: number
+  life: number
+  decay: number
+}
+
+interface BodyState {
+  el: HTMLElement
+  phase: number
+  hover: number
+  scale: number
+  scaleV: number
+  drops: BodyDrop[]
+}
+
+interface LiquidBody {
+  state: BodyState
+  cx: number
+  cy: number
+  r: number
+}
+
+const BODY_RES = 0.72
+const BODY_BLEND = 26
+const BODY_ALPHA = 0.1
+const BODY_WOBBLE = [0.03, 0.019, 0.011] as const
+
 const R = 92
 const FIELD_REACH = 34
 const EDGE_REACH = 32
 const CAP_R = 13
-const CAP_HALF = 34
 // Fillet width of the smooth union; the visible neck radius is about a quarter of it.
 const BLEND = 30
 // Half-width of the anti-aliased boundary, in CSS px.
@@ -145,6 +174,17 @@ export function useCursorOrb(
   const sticks = new Map<string, Capsule>()
   const surfaces: Element[] = []
   const shards: Shard[] = []
+  const bodyEls: HTMLElement[] = []
+  const bodyStates = new Map<HTMLElement, BodyState>()
+  let bodiesKey = ''
+  let bodyClock = 0
+  let dropClock = 0
+  let fieldCanvas: HTMLCanvasElement | null = null
+  let fieldCtx2: CanvasRenderingContext2D | null = null
+  let fieldData: ImageData | null = null
+  let fieldArr: Float32Array | null = null
+  let fieldW = 0
+  let fieldH = 0
   let shatter = 0
   let prevMode: CursorOrbMode = 'idle'
   let surfaceKey = ''
@@ -168,6 +208,28 @@ export function useCursorOrb(
     const canvas = readCanvas()
     if (!canvas) return
     const scope = canvas.parentElement ?? document.body
+    const foundBodies = [...scope.querySelectorAll<HTMLElement>('[data-orb-body]')]
+    const foundKey = foundBodies.map((el) => el.className).join('|')
+    if (foundKey !== bodiesKey) {
+      bodiesKey = foundKey
+      bodyEls.length = 0
+      bodyEls.push(...foundBodies)
+      const keep = new Set(foundBodies)
+      for (const el of [...bodyStates.keys()]) {
+        if (!keep.has(el)) bodyStates.delete(el)
+      }
+      foundBodies.forEach((el, index) => {
+        if (bodyStates.has(el)) return
+        bodyStates.set(el, {
+          el,
+          phase: index * 2.1 + 0.6,
+          hover: 0,
+          scale: 1,
+          scaleV: 0,
+          drops: [],
+        })
+      })
+    }
     const next: Element[] = []
     scope.querySelectorAll(surfaceSelector).forEach((el) => {
       if (!el.closest('.cursor-orb')) next.push(el)
@@ -274,6 +336,131 @@ export function useCursorOrb(
     }
   }
 
+  interface EdgeMirror {
+    x: number
+    y: number
+    r: number
+    blend: number
+  }
+
+  function edgeMirrors(rx: number, ry: number, r: number): EdgeMirror[] {
+    const reach = EDGE_REACH + 96
+    const nearOf = (gap: number): number => smoothstep(clamp(1 - gap / reach, 0, 1))
+    const left = { gap: rx - r, x: -rx, y: ry, near: 0 }
+    const right = { gap: vw - rx - r, x: 2 * vw - rx, y: ry, near: 0 }
+    const top = { gap: ry - r, x: rx, y: -ry, near: 0 }
+    const bottom = { gap: vh - ry - r, x: rx, y: 2 * vh - ry, near: 0 }
+    const edges = [left, right, top, bottom]
+    for (const edge of edges) edge.near = edge.gap < reach ? nearOf(edge.gap) : 0
+
+    const out: EdgeMirror[] = []
+    for (const edge of edges) {
+      if (edge.near < 0.02) continue
+      out.push({ x: edge.x, y: edge.y, r: r * (0.92 + 0.18 * edge.near), blend: 22 + 78 * edge.near })
+    }
+
+    const corners = [
+      { a: left, b: top, x: -rx, y: -ry },
+      { a: left, b: bottom, x: -rx, y: 2 * vh - ry },
+      { a: right, b: top, x: 2 * vw - rx, y: -ry },
+      { a: right, b: bottom, x: 2 * vw - rx, y: 2 * vh - ry },
+    ]
+    for (const corner of corners) {
+      const near = Math.min(corner.a.near, corner.b.near)
+      if (near < 0.02) continue
+      out.push({ x: corner.x, y: corner.y, r: r * (0.92 + 0.18 * near), blend: 22 + 78 * near })
+    }
+    return out
+  }
+
+  function collectCardRects(box: DOMRect): CardRect[] {
+    const rects: CardRect[] = []
+    for (const el of surfaces) {
+      const r = el.getBoundingClientRect()
+      rects.push({
+        l: r.left - box.left,
+        t: r.top - box.top,
+        r: r.right - box.left,
+        b: r.bottom - box.top,
+      })
+    }
+    return rects
+  }
+
+  function trackCapsules(
+    rx: number,
+    ry: number,
+    rOrb: number,
+    cardRects: CardRect[],
+    dt: number,
+  ): Capsule[] {
+    const targets = new Map<string, Capsule>()
+
+    for (let i = 0; i < cardRects.length; i++) {
+      const card = cardRects[i]!
+      const left = card.l
+      const top = card.t
+      const right = card.r
+      const bottom = card.b
+
+      const sd = Math.hypot(
+        Math.max(left - rx, 0, rx - right),
+        Math.max(top - ry, 0, ry - bottom),
+      )
+      const gap = sd - rOrb
+      if (gap > FIELD_REACH) continue
+
+      const near = smoothstep(clamp(1 - gap / FIELD_REACH, 0, 1))
+      const capR = CAP_R * near
+      if (capR < 1) continue
+
+      const cx = clamp(rx, left, right)
+      const cy = clamp(ry, top, bottom)
+      const bandHalf = (d: number): number => {
+        const c2 = rOrb * rOrb - d * d
+        return clamp((c2 > 0 ? Math.sqrt(c2) : 0) * 0.38, 20, 42)
+      }
+      const addVertical = (side: string, x: number): void => {
+        const half = bandHalf(Math.abs(x - rx))
+        const y1 = Math.max(top, cy - half)
+        const y2 = Math.min(bottom, cy + half)
+        if (y2 - y1 > 1) targets.set(`${i}:${side}`, { ax: x, ay: y1, bx: x, by: y2, r: capR })
+      }
+      const addHorizontal = (side: string, y: number): void => {
+        const half = bandHalf(Math.abs(y - ry))
+        const x1 = Math.max(left, cx - half)
+        const x2 = Math.min(right, cx + half)
+        if (x2 - x1 > 1) targets.set(`${i}:${side}`, { ax: x1, ay: y, bx: x2, by: y, r: capR })
+      }
+      if (rx <= left) addVertical('l', left)
+      else if (rx >= right) addVertical('r', right)
+      if (ry <= top) addHorizontal('t', top)
+      else if (ry >= bottom) addHorizontal('b', bottom)
+    }
+
+    const easeK = 1 - Math.exp(-dt / 0.075)
+    for (const [key, s] of sticks) {
+      const t = targets.get(key)
+      s.r += ((t ? t.r : 0) - s.r) * easeK
+      if (t) {
+        s.ax += (t.ax - s.ax) * easeK
+        s.ay += (t.ay - s.ay) * easeK
+        s.bx += (t.bx - s.bx) * easeK
+        s.by += (t.by - s.by) * easeK
+      }
+      if (!t && s.r < 0.5) sticks.delete(key)
+    }
+    for (const [key, t] of targets) {
+      if (!sticks.has(key)) sticks.set(key, { ax: t.ax, ay: t.ay, bx: t.bx, by: t.by, r: 0 })
+    }
+
+    const capsules: Capsule[] = []
+    for (const s of sticks.values()) {
+      if (s.r > 0.5) capsules.push({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, r: s.r })
+    }
+    return capsules
+  }
+
   function draw(now: number): void {
     const canvas = readCanvas()
     const ctx = canvas?.getContext('2d')
@@ -287,11 +474,13 @@ export function useCursorOrb(
     if (dt <= 0.0001) return
 
     if (canvas.width !== vw || canvas.height !== vh) resize()
-    if (!enabled) return
-
     if (now - lastScan > 1000) {
       lastScan = now
       scanSurfaces()
+    }
+    if (!enabled) {
+      if (bodyEls.length) drawLiquid(ctx, now, dt, false, R * 0.94, [])
+      return
     }
 
     const box = canvas.getBoundingClientRect()
@@ -380,118 +569,17 @@ export function useCursorOrb(
     const rx = st.x
     const ry = st.y
     shatter = Math.max(0, shatter - dt / 0.5)
-    const rOrb = R * st.scale * breathe * (1 - 0.22 * shatter)
+    const rRaw = R * st.scale * breathe * (1 - 0.22 * shatter)
+    const rOrb = rRaw
+    const mirrors = edgeMirrors(rx, ry, rRaw)
 
-    const cardRects: CardRect[] = []
-    for (const el of surfaces) {
-      const r = el.getBoundingClientRect()
-      cardRects.push({
-        l: r.left - box.left,
-        t: r.top - box.top,
-        r: r.right - box.left,
-        b: r.bottom - box.top,
-      })
+    if (bodyEls.length) {
+      drawLiquid(ctx, now, dt, true, rOrb, mirrors)
+      return
     }
 
-    const targets = new Map<string, Capsule>()
-
-    for (let i = 0; i < cardRects.length; i++) {
-      const card = cardRects[i]
-      const left = card.l
-      const top = card.t
-      const right = card.r
-      const bottom = card.b
-
-      const sd = Math.hypot(
-        Math.max(left - rx, 0, rx - right),
-        Math.max(top - ry, 0, ry - bottom),
-      )
-      const gap = sd - rOrb
-      if (gap > FIELD_REACH) continue
-
-      const near = smoothstep(clamp(1 - gap / FIELD_REACH, 0, 1))
-      const capR = CAP_R * near
-      if (capR < 1) continue
-
-      const cx = clamp(rx, left, right)
-      const cy = clamp(ry, top, bottom)
-      // A short bump centred on the closest point, so the band reads as a droplet
-      // on the edge instead of a long strip running along the whole border.
-      const bandHalf = (d: number): number => {
-        const c2 = rOrb * rOrb - d * d
-        return clamp((c2 > 0 ? Math.sqrt(c2) : 0) * 0.38, 20, 42)
-      }
-      const addVertical = (side: string, x: number): void => {
-        const half = bandHalf(Math.abs(x - rx))
-        const y1 = Math.max(top, cy - half)
-        const y2 = Math.min(bottom, cy + half)
-        if (y2 - y1 > 1) targets.set(`${i}:${side}`, { ax: x, ay: y1, bx: x, by: y2, r: capR })
-      }
-      const addHorizontal = (side: string, y: number): void => {
-        const half = bandHalf(Math.abs(y - ry))
-        const x1 = Math.max(left, cx - half)
-        const x2 = Math.min(right, cx + half)
-        if (x2 - x1 > 1) targets.set(`${i}:${side}`, { ax: x1, ay: y, bx: x2, by: y, r: capR })
-      }
-      if (rx <= left) addVertical('l', left)
-      else if (rx >= right) addVertical('r', right)
-      if (ry <= top) addHorizontal('t', top)
-      else if (ry >= bottom) addHorizontal('b', bottom)
-    }
-
-    const nearestEdge = [
-      { gap: rx - rOrb, side: 'l' },
-      { gap: vw - rx - rOrb, side: 'r' },
-      { gap: ry - rOrb, side: 't' },
-      { gap: vh - ry - rOrb, side: 'b' },
-    ].sort((a, b) => a.gap - b.gap)[0]
-
-    if (nearestEdge.gap < EDGE_REACH) {
-      const near = smoothstep(clamp(1 - nearestEdge.gap / EDGE_REACH, 0, 1))
-      const capR = CAP_R * near
-      if (capR >= 1) {
-        if (nearestEdge.side === 'l' || nearestEdge.side === 'r') {
-          const x = nearestEdge.side === 'l' ? 0 : vw
-          targets.set(`vp:${nearestEdge.side}`, {
-            ax: x,
-            ay: ry - CAP_HALF,
-            bx: x,
-            by: ry + CAP_HALF,
-            r: capR,
-          })
-        } else {
-          const y = nearestEdge.side === 't' ? 0 : vh
-          targets.set(`vp:${nearestEdge.side}`, {
-            ax: rx - CAP_HALF,
-            ay: y,
-            bx: rx + CAP_HALF,
-            by: y,
-            r: capR,
-          })
-        }
-      }
-    }
-
-    const easeK = 1 - Math.exp(-dt / 0.075)
-    for (const [key, s] of sticks) {
-      const t = targets.get(key)
-      s.r += ((t ? t.r : 0) - s.r) * easeK
-      if (t) {
-        s.ax += (t.ax - s.ax) * easeK
-        s.ay += (t.ay - s.ay) * easeK
-        s.bx += (t.bx - s.bx) * easeK
-        s.by += (t.by - s.by) * easeK
-      }
-      if (!t && s.r < 0.5) sticks.delete(key)
-    }
-    for (const [key, t] of targets) {
-      if (!sticks.has(key)) sticks.set(key, { ax: t.ax, ay: t.ay, bx: t.bx, by: t.by, r: 0 })
-    }
-
-    const capsules: Capsule[] = []
-    for (const s of sticks.values()) {
-      if (s.r > 0.5) capsules.push({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, r: s.r })
-    }
+    const cardRects = collectCardRects(box)
+    const capsules = trackCapsules(rx, ry, rOrb, cardRects, dt)
 
     const intro = Math.min(1, (now - startedAt) / 900)
     const depthPulse = active === 'generating' ? 1 + 0.42 * wave : active === 'thinking' ? 1 + 0.3 * wave : 1
@@ -557,7 +645,12 @@ export function useCursorOrb(
       return false
     }
 
-    const paint = (target: CanvasRenderingContext2D, share: number, cardOnly: boolean): void => {
+    const paint = (
+      target: CanvasRenderingContext2D,
+      share: number,
+      cardOnly: boolean,
+      mirrors: EdgeMirror[],
+    ): void => {
       const img = target.createImageData(fw, fh)
       const data = img.data
       for (let y = 0; y < fh; y++) {
@@ -571,6 +664,11 @@ export function useCursorOrb(
           // Signed distance to the disc, smooth-unioned with every sticky band:
           // one liquid surface with a filleted neck, not two discs butted together.
           let d = Math.sqrt(dx * dx + dy * dy) - rOrb
+          for (const m of mirrors) {
+            const mx = px - m.x
+            const my = py - m.y
+            d = smin(d, Math.sqrt(mx * mx + my * my) - m.r, m.blend)
+          }
           for (const cap of capsules) {
             d = smin(d, segDist(px, py, cap.ax, cap.ay, cap.bx, cap.by) - cap.r, BLEND)
           }
@@ -588,10 +686,350 @@ export function useCursorOrb(
       target.putImageData(img, x0, y0)
     }
 
-    paint(ctx, 1, false)
+    paint(ctx, 1, false, mirrors)
     if (topCtx) {
-      paint(topCtx, CARD_SHARE, true)
+      paint(topCtx, CARD_SHARE, true, mirrors)
       drawShards(topCtx, st.color)
+    }
+  }
+
+  function dropRadius(drop: BodyDrop): number {
+    return drop.r * (0.72 + 0.28 * drop.life) * clamp(drop.life / 0.1, 0, 1)
+  }
+
+  function bodyRadius(body: LiquidBody, nx: number, ny: number): number {
+    const state = body.state
+    const x2 = nx * nx
+    const y2 = ny * ny
+    const x3 = x2 * nx
+    const y3 = y2 * ny
+    const s2 = 2 * nx * ny
+    const c2 = x2 - y2
+    const s3 = 3 * ny - 4 * y3
+    const c3 = 4 * x3 - 3 * nx
+    const s5 = 16 * y3 * y2 - 20 * y3 + 5 * ny
+    const c5 = 16 * x3 * x2 - 20 * x3 + 5 * nx
+    const p1 = Math.cos(bodyClock * 0.7 + state.phase)
+    const p2 = Math.cos(-bodyClock * 0.45 + state.phase * 2.1)
+    const p3 = Math.cos(bodyClock * 0.3 + state.phase * 3.3)
+    const q1 = Math.sin(bodyClock * 0.7 + state.phase)
+    const q2 = Math.sin(-bodyClock * 0.45 + state.phase * 2.1)
+    const q3 = Math.sin(bodyClock * 0.3 + state.phase * 3.3)
+    const w =
+      BODY_WOBBLE[0] * (s3 * p1 + c3 * q1) +
+      BODY_WOBBLE[1] * (s5 * p2 + c5 * q2) +
+      BODY_WOBBLE[2] * (s2 * p3 + c2 * q3)
+    const gain = 1 - 0.55 * state.hover
+    return body.r * state.scale * (1 + gain * w)
+  }
+
+  /**
+   * 页面上的液体圆（[data-orb-body]）和光球共用一套材质与同一个距离场：
+   * 光球靠近时和圆并成一块，不再用一条页面专属的球。
+   */
+  function drawLiquid(
+    ctx: CanvasRenderingContext2D,
+    now: number,
+    dt: number,
+    pointerOn: boolean,
+    rOrb: number,
+    mirrors: EdgeMirror[],
+  ): void {
+    const canvas = readCanvas()
+    if (!canvas) return
+    const cw = canvas.width
+    const ch = canvas.height
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, cw, ch)
+    bodyClock += dt
+
+    const box = canvas.getBoundingClientRect()
+    const bodies: LiquidBody[] = []
+    for (const el of bodyEls) {
+      const state = bodyStates.get(el)
+      if (!state) continue
+      const rect = el.getBoundingClientRect()
+      const r = rect.width / 2
+      if (r < 2) continue
+      const cx = rect.left - box.left + r
+      const cy = rect.top - box.top + r
+      const near =
+        pointerOn && Math.hypot(st.tx - cx, st.ty - cy) <= r * state.scale
+      const selected = el.classList.contains('is-selected')
+      const target = near || el.classList.contains('is-hover') ? 1 : 0
+      state.hover += (target - state.hover) * (1 - Math.exp(-dt / 0.09))
+      const targetScale = 1 + 0.055 * Math.max(state.hover, selected ? 1 : 0)
+      if (!pointerOn) {
+        state.scale = 1
+        state.scaleV = 0
+      } else {
+        state.scaleV += (150 * (targetScale - state.scale) - 8.5 * state.scaleV) * dt
+        state.scale += state.scaleV * dt
+      }
+      bodies.push({ state, cx, cy, r })
+    }
+    if (!bodies.length) return
+
+    if (pointerOn) {
+      dropClock += dt
+      if (dropClock > 1.05) {
+        dropClock = 0
+        for (const body of bodies) {
+          const state = body.state
+          if (state.hover > 0.5 || state.el.classList.contains('is-selected')) continue
+          if (state.drops.length >= 2) continue
+          state.drops.push({
+            ang: Math.random() * Math.PI * 2,
+            dist: Math.random() * 8,
+            r: 20 + Math.random() * 14,
+            speed: 30 + Math.random() * 16,
+            life: 1,
+            decay: 1 / (7.5 + Math.random() * 2),
+          })
+        }
+      }
+    }
+
+    const intro = Math.min(1, (now - startedAt) / 900)
+    const orbOn = pointerOn && st.presence > 0.02
+    const alpha = clamp(st.alpha * intro * st.presence * (1 - shatter), 0, 1)
+    const baseAlpha = Math.max(alpha, BODY_ALPHA * intro)
+    const cardRects = pointerOn ? collectCardRects(box) : []
+    const capsules = pointerOn ? trackCapsules(st.x, st.y, rOrb, cardRects, dt) : []
+
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    const grow = (x: number, y: number, rr: number): void => {
+      minX = Math.min(minX, x - rr)
+      minY = Math.min(minY, y - rr)
+      maxX = Math.max(maxX, x + rr)
+      maxY = Math.max(maxY, y + rr)
+    }
+    for (const body of bodies) {
+      grow(body.cx, body.cy, body.r * 1.2 + 60)
+      for (const drop of body.state.drops) {
+        const dx = body.cx + Math.cos(drop.ang) * drop.dist
+        const dy = body.cy + Math.sin(drop.ang) * drop.dist
+        grow(dx, dy, drop.r + BODY_BLEND + 20)
+      }
+    }
+    if (orbOn) grow(st.x, st.y, rOrb + BODY_BLEND + 20)
+    for (const m of mirrors) grow(m.x, m.y, m.r + m.blend + 20)
+    for (const cap of capsules) {
+      grow(Math.min(cap.ax, cap.bx), Math.min(cap.ay, cap.by), cap.r + BODY_BLEND + 16)
+      grow(Math.max(cap.ax, cap.bx), Math.max(cap.ay, cap.by), cap.r + BODY_BLEND + 16)
+    }
+    minX = Math.max(0, Math.floor(minX))
+    minY = Math.max(0, Math.floor(minY))
+    maxX = Math.min(cw, Math.ceil(maxX))
+    maxY = Math.min(ch, Math.ceil(maxY))
+    const bw = maxX - minX
+    const bh = maxY - minY
+    if (bw <= 0 || bh <= 0) return
+
+    const fw = Math.max(1, Math.round(bw * BODY_RES))
+    const fh = Math.max(1, Math.round(bh * BODY_RES))
+    if (!fieldCanvas) {
+      fieldCanvas = document.createElement('canvas')
+      fieldCtx2 = fieldCanvas.getContext('2d')
+    }
+    if (!fieldCtx2) return
+    if (fw !== fieldW || fh !== fieldH) {
+      fieldW = fw
+      fieldH = fh
+      fieldArr = new Float32Array(fw * fh)
+      fieldCanvas.width = fw
+      fieldCanvas.height = fh
+      fieldData = fieldCtx2.createImageData(fw, fh)
+    }
+    if (!fieldArr || !fieldData) return
+    const arr = fieldArr
+    arr.fill(1e9)
+
+    for (const body of bodies) {
+      const rr = bodyRadius(body, 1, 0) * 1.1 + BODY_BLEND + 14
+      const bx0 = Math.max(0, Math.floor((body.cx - rr - minX) * BODY_RES))
+      const by0 = Math.max(0, Math.floor((body.cy - rr - minY) * BODY_RES))
+      const bx1 = Math.min(fw, Math.ceil((body.cx + rr - minX) * BODY_RES))
+      const by1 = Math.min(fh, Math.ceil((body.cy + rr - minY) * BODY_RES))
+      for (let j = by0; j < by1; j++) {
+        const py = minY + (j + 0.5) / BODY_RES
+        for (let i = bx0; i < bx1; i++) {
+          const px = minX + (i + 0.5) / BODY_RES
+          const dx = px - body.cx
+          const dy = py - body.cy
+          const len = Math.sqrt(dx * dx + dy * dy) + 1e-6
+          const rad = bodyRadius(body, dx / len, dy / len)
+          const idx = j * fw + i
+          arr[idx] = smin(arr[idx] ?? 1e9, len - rad, BODY_BLEND)
+        }
+      }
+      for (const drop of body.state.drops) {
+        const dx = body.cx + Math.cos(drop.ang) * drop.dist
+        const dy = body.cy + Math.sin(drop.ang) * drop.dist
+        const dr = dropRadius(drop)
+        const rr2 = dr + BODY_BLEND + 10
+        const ex0 = Math.max(0, Math.floor((dx - rr2 - minX) * BODY_RES))
+        const ey0 = Math.max(0, Math.floor((dy - rr2 - minY) * BODY_RES))
+        const ex1 = Math.min(fw, Math.ceil((dx + rr2 - minX) * BODY_RES))
+        const ey1 = Math.min(fh, Math.ceil((dy + rr2 - minY) * BODY_RES))
+        for (let j = ey0; j < ey1; j++) {
+          const py = minY + (j + 0.5) / BODY_RES
+          for (let i = ex0; i < ex1; i++) {
+            const px = minX + (i + 0.5) / BODY_RES
+            const dd = Math.hypot(px - dx, py - dy) - dr
+            const idx = j * fw + i
+            arr[idx] = smin(arr[idx] ?? 1e9, dd, BODY_BLEND)
+          }
+        }
+      }
+    }
+
+    if (orbOn) {
+      const rr = rOrb + BODY_BLEND + 14
+      const ox0 = Math.max(0, Math.floor((st.x - rr - minX) * BODY_RES))
+      const oy0 = Math.max(0, Math.floor((st.y - rr - minY) * BODY_RES))
+      const ox1 = Math.min(fw, Math.ceil((st.x + rr - minX) * BODY_RES))
+      const oy1 = Math.min(fh, Math.ceil((st.y + rr - minY) * BODY_RES))
+      for (let j = oy0; j < oy1; j++) {
+        const py = minY + (j + 0.5) / BODY_RES
+        for (let i = ox0; i < ox1; i++) {
+          const px = minX + (i + 0.5) / BODY_RES
+          const dd = Math.hypot(px - st.x, py - st.y) - rOrb
+          const idx = j * fw + i
+          arr[idx] = smin(arr[idx] ?? 1e9, dd, BODY_BLEND)
+        }
+      }
+    }
+
+    for (const m of mirrors) {
+      const rr = m.r + m.blend + 14
+      const mx0 = Math.max(0, Math.floor((m.x - rr - minX) * BODY_RES))
+      const my0 = Math.max(0, Math.floor((m.y - rr - minY) * BODY_RES))
+      const mx1 = Math.min(fw, Math.ceil((m.x + rr - minX) * BODY_RES))
+      const my1 = Math.min(fh, Math.ceil((m.y + rr - minY) * BODY_RES))
+      for (let j = my0; j < my1; j++) {
+        const py = minY + (j + 0.5) / BODY_RES
+        for (let i = mx0; i < mx1; i++) {
+          const px = minX + (i + 0.5) / BODY_RES
+          const dd = Math.hypot(px - m.x, py - m.y) - m.r
+          const idx = j * fw + i
+          arr[idx] = smin(arr[idx] ?? 1e9, dd, m.blend)
+        }
+      }
+    }
+
+    for (const cap of capsules) {
+      const rr = cap.r + BODY_BLEND + 10
+      const cx0 = Math.max(0, Math.floor((Math.min(cap.ax, cap.bx) - rr - minX) * BODY_RES))
+      const cy0 = Math.max(0, Math.floor((Math.min(cap.ay, cap.by) - rr - minY) * BODY_RES))
+      const cx1 = Math.min(fw, Math.ceil((Math.max(cap.ax, cap.bx) + rr - minX) * BODY_RES))
+      const cy1 = Math.min(fh, Math.ceil((Math.max(cap.ay, cap.by) + rr - minY) * BODY_RES))
+      for (let j = cy0; j < cy1; j++) {
+        const py = minY + (j + 0.5) / BODY_RES
+        for (let i = cx0; i < cx1; i++) {
+          const px = minX + (i + 0.5) / BODY_RES
+          const dd = segDist(px, py, cap.ax, cap.ay, cap.bx, cap.by) - cap.r
+          const idx = j * fw + i
+          arr[idx] = smin(arr[idx] ?? 1e9, dd, BODY_BLEND)
+        }
+      }
+    }
+
+    const data = fieldData.data
+    data.fill(0)
+    const data32 = new Uint32Array(data.buffer)
+    const cr = st.color[0] | 0
+    const cg = st.color[1] | 0
+    const cb = st.color[2] | 0
+    const color = (255 << 24) | (cb << 16) | (cg << 8) | cr
+    const denom = Math.max(rOrb, ...bodies.map((body) => body.r))
+
+    for (let j = 0; j < fh; j++) {
+      const py = minY + (j + 0.5) / BODY_RES
+      for (let i = 0; i < fw; i++) {
+        const idx = j * fw + i
+        const d = arr[idx] ?? 1e9
+        if (d > 1.2) {
+          data32[idx] = 0
+          continue
+        }
+        const px = minX + (i + 0.5) / BODY_RES
+        const cov = clamp(0.5 - d, 0, 1)
+        let a = baseAlpha
+        for (const body of bodies) {
+          const boost = 0.1 * Math.max(body.state.hover, body.state.el.classList.contains('is-selected') ? 1 : 0)
+          if (boost <= 0.002) continue
+          const reach = body.r * body.state.scale + 34
+          const dist = Math.hypot(px - body.cx, py - body.cy)
+          if (dist > reach) continue
+          a += boost * clamp((reach - dist) / 34, 0, 1)
+        }
+        const dens = 0.78 + 0.22 * clamp(-d / denom, 0, 1)
+        const a8 = Math.min(255, Math.round(a * cov * dens * 255))
+        data32[idx] = a8 === 0 ? 0 : (a8 << 24) | (color & 0xffffff)
+      }
+    }
+
+    fieldCtx2.putImageData(fieldData, 0, 0)
+    ctx.imageSmoothingEnabled = true
+    ctx.drawImage(fieldCanvas, minX, minY, bw, bh)
+
+    const top = options.topCanvas?.value ?? null
+    const topCtx = top?.getContext('2d') ?? null
+    if (top && topCtx) {
+      if (top.width !== cw || top.height !== ch) {
+        top.width = cw
+        top.height = ch
+      }
+      topCtx.clearRect(0, 0, cw, ch)
+      if (cardRects.length) {
+        const topImg = topCtx.createImageData(fw, fh)
+        const src = fieldData.data
+        const dst = topImg.data
+        for (let j = 0; j < fh; j++) {
+          const py = minY + (j + 0.5) / BODY_RES
+          for (let i = 0; i < fw; i++) {
+            const px = minX + (i + 0.5) / BODY_RES
+            let on = false
+            for (const card of cardRects) {
+              if (px < card.l || px > card.r || py < card.t || py > card.b) continue
+              const ix = clamp(px, card.l + 10, card.r - 10)
+              const iy = clamp(py, card.t + 10, card.b - 10)
+              const mx = px - ix
+              const my = py - iy
+              if (mx * mx + my * my <= 100) {
+                on = true
+                break
+              }
+            }
+            if (!on) continue
+            const idx = (j * fw + i) * 4
+            const a = src[idx + 3] ?? 0
+            dst[idx] = src[idx] ?? 0
+            dst[idx + 1] = src[idx + 1] ?? 0
+            dst[idx + 2] = src[idx + 2] ?? 0
+            dst[idx + 3] = Math.round(a * CARD_SHARE)
+          }
+        }
+        topCtx.putImageData(topImg, minX, minY)
+      }
+    }
+
+    for (const body of bodies) {
+      const state = body.state
+      if (!pointerOn) continue
+      for (let i = state.drops.length - 1; i >= 0; i--) {
+        const drop = state.drops[i]!
+        drop.dist += drop.speed * dt
+        drop.life -= drop.decay * dt
+        const x = body.cx + Math.cos(drop.ang) * drop.dist
+        const y = body.cy + Math.sin(drop.ang) * drop.dist
+        const outside = x < 0 || y < 0 || x > cw || y > ch
+        if (drop.life <= 0 || outside) state.drops.splice(i, 1)
+      }
     }
   }
 

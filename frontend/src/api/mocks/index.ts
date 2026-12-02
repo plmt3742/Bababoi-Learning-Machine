@@ -53,6 +53,7 @@ const DEFAULT_AI_MODEL = 'deepseek-flash'
 const MIN_API_KEY_LENGTH = 8
 
 let mockImageSequence = 1
+const mockSubjectDirectory = new Set<string>()
 
 const SEGMENT_INDEXES: GenerationTargetIndex[] = [1, 2, 3]
 const SEGMENT_DIFFICULTIES: Record<GenerationTargetIndex, Difficulty> = {
@@ -76,6 +77,38 @@ const genericAnalysis: Analysis = {
   knowledge_points: ['基础概念'],
   error_reasons: ['等待 AI 分析真实错误原因'],
   solution_summary: '此处为 Mock 数据；接入真实后端后会返回结构化分析。',
+}
+
+function buildMockAnalysis(question: Question): {
+  subject: string
+  question_type: QuestionType
+  analysis: Analysis
+  answer: string
+  explanation: string
+} {
+  if (/单调|极值|f\(x\)/.test(question.content_md)) {
+    return {
+      subject: '高等数学',
+      question_type: 'solve',
+      analysis: {
+        topic_type: '导数与极值',
+        difficulty: 'medium',
+        knowledge_points: ['导数', '极值', '单调性'],
+        error_reasons: ['求导后没有判断两侧符号', '极值点与最值点混淆'],
+        solution_summary: '先求导，再解驻点，最后用导数符号判断单调区间与极值。',
+      },
+      answer: String.raw`单调递增区间 $(1,+\infty)$，单调递减区间 $(-\infty,1)$；极小值 $f(1)=-4$。`,
+      explanation: String.raw`$f'(x)=2x-2$。令 $f'(x)=0$ 得 $x=1$；$x<1$ 时 $f'(x)<0$，$x>1$ 时 $f'(x)>0$，所以 $x=1$ 处取极小值 $f(1)=-4$。`,
+    }
+  }
+
+  return {
+    subject: '高等数学',
+    question_type: 'solve',
+    analysis: genericAnalysis,
+    answer: '这是一道待整理的错题，答案由 AI 分析任务补充。',
+    explanation: '这是一段 Mock 解析；接入真实后端后会返回完整的推导过程。',
+  }
 }
 
 interface GeneratedTemplate {
@@ -419,7 +452,6 @@ function toListItem(question: Question): QuestionListItem {
   return {
     id: question.id,
     subject: question.subject,
-    chapter: question.chapter,
     question_type: question.question_type,
     excerpt: makeExcerpt(question.content_md),
     mastery_status: question.mastery_status,
@@ -445,12 +477,10 @@ function buildDetail(
 }
 
 function withPracticeStats(item: GeneratedQuestion, state: MockState): GeneratedQuestion {
-  const records = state.practiceRecords.filter(
-    (record) => record.generated_question_id === item.id,
-  )
+  const records = state.practiceRecords.filter((record) => record.generated_question_id === item.id)
   const lastPracticedAt = records.length
-    ? ([...records].sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1)
-        ?.created_at ?? null)
+    ? ([...records].sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1)?.created_at ??
+      null)
     : null
 
   return {
@@ -530,9 +560,7 @@ function buildRecentTrend(records: PracticeRecord[]): StatsTrendPoint[] {
 
   const today = shanghaiDayKey(Date.now())
   if (!today) return []
-  const start = new Date(
-    Date.parse(`${today}T00:00:00Z`) - (TREND_DAY_COUNT - 1) * 86_400_000,
-  )
+  const start = new Date(Date.parse(`${today}T00:00:00Z`) - (TREND_DAY_COUNT - 1) * 86_400_000)
     .toISOString()
     .slice(0, 10)
 
@@ -644,7 +672,7 @@ function toAnalysis(value: unknown): Analysis | null {
 }
 
 function buildFallbackTemplates(question: Question): GeneratedTemplate[] {
-  const label = question.chapter ?? question.subject
+  const label = question.subject
   const excerpt = makeExcerpt(question.content_md, 36)
   const fallbackOptions: QuestionOption[] = [
     { label: 'A', content_md: '选项 A' },
@@ -793,10 +821,19 @@ function scheduleTaskProgress(task: Task, state: MockState, question?: Question)
     if (!question) return
 
     if (task.stage === 'analysis') {
-      if (!question.analysis) {
-        question.analysis = genericAnalysis
-        question.updated_at = nowIso()
+      const demo = buildMockAnalysis(question)
+      if (!question.analysis) question.analysis = demo.analysis
+      if (!(question.answer_md || '').trim()) question.answer_md = demo.answer
+      if (!(question.explanation_md || '').trim()) question.explanation_md = demo.explanation
+      if (!question.subject.trim() || question.subject === '待分析') {
+        question.subject = demo.subject
+        question.question_type = demo.question_type
       }
+      question.tags = ensureTags(state, [
+        ...question.tags.map((tag) => tag.name),
+        ...demo.analysis.knowledge_points,
+      ])
+      question.updated_at = nowIso()
       return
     }
 
@@ -816,9 +853,7 @@ interface SegmentTarget {
   difficulty: Difficulty
 }
 
-type SegmentTargetResult =
-  | { ok: true; targets: SegmentTarget[] }
-  | { ok: false; error: string }
+type SegmentTargetResult = { ok: true; targets: SegmentTarget[] } | { ok: false; error: string }
 
 function defaultSegmentTargets(): SegmentTarget[] {
   return SEGMENT_INDEXES.map((index) => ({
@@ -1118,7 +1153,6 @@ export function setupMocks(): void {
           content_md: String.raw`求函数 $f(x)=x^3-3x^2+2$ 的极值。`,
           question_type: 'solve',
           subject: '高等数学',
-          chapter: '导数与极值',
           difficulty: 'medium',
           options: null,
           blanks: null,
@@ -1130,7 +1164,6 @@ export function setupMocks(): void {
           content_md: String.raw`设 $A=\begin{pmatrix}2&1\\1&2\end{pmatrix}$，则 $A$ 的特征值为 ___ 和 ___。`,
           question_type: 'blank',
           subject: '线性代数',
-          chapter: '矩阵特征值',
           difficulty: 'medium',
           options: null,
           blanks: [
@@ -1146,7 +1179,6 @@ export function setupMocks(): void {
           content_md: String.raw`一质点沿直线做匀加速运动，初速度为 $2\ \mathrm{m/s}$，加速度为 $1\ \mathrm{m/s^2}$，则 $t=3\ \mathrm{s}$ 时的速度为（ ）。`,
           question_type: 'choice',
           subject: '大学物理',
-          chapter: '匀加速直线运动',
           difficulty: 'easy',
           options: [
             { label: 'A', content_md: '$3\\ \\mathrm{m/s}$' },
@@ -1213,6 +1245,64 @@ export function setupMocks(): void {
     ]
   })
 
+  adapter.onGet('/subjects').reply((config) => {
+    if (!authorizedUser(config, state)) return unauthorized()
+
+    const counts = new Map<string, number>()
+    for (const question of state.questions) {
+      counts.set(question.subject, (counts.get(question.subject) ?? 0) + 1)
+    }
+    const names = new Set([...mockSubjectDirectory, ...counts.keys(), '待分类'])
+    return [
+      200,
+      {
+        items: [...names]
+          .filter((name) => name && name !== '全部错题')
+          .map((name) => ({
+            name,
+            question_count: counts.get(name) ?? 0,
+            system: name === '待分析' || name === '待分类',
+          })),
+      },
+    ]
+  })
+
+  adapter.onPost('/subjects').reply((config) => {
+    if (!authorizedUser(config, state)) return unauthorized()
+
+    const body = readBody<{ name?: unknown }>(config)
+    const name = typeof body?.name === 'string' ? body.name.trim() : ''
+    if (!name || name.length > 32) {
+      return apiError(400, 'VALIDATION_ERROR', '学科名需要 1–32 个字符')
+    }
+    if (name === '待分析' || name === '待分类' || name === '全部错题') {
+      return apiError(400, 'VALIDATION_ERROR', '系统书目不能手动新建')
+    }
+    if (mockSubjectDirectory.has(name) || state.questions.some((q) => q.subject === name)) {
+      return apiError(409, 'VALIDATION_ERROR', '这个错题本已经存在')
+    }
+    mockSubjectDirectory.add(name)
+    return [200, { name, question_count: 0, system: false }]
+  })
+
+  adapter.onDelete(/^\/subjects\/[^/]+$/).reply((config) => {
+    if (!authorizedUser(config, state)) return unauthorized()
+
+    const name = decodeURIComponent((config.url ?? '').split('/').pop() ?? '')
+    if (name === '待分析' || name === '待分类') {
+      return apiError(400, 'VALIDATION_ERROR', '系统书目不能删除')
+    }
+    const moved = state.questions.filter((q) => q.subject === name).length
+    if (!mockSubjectDirectory.has(name) && moved === 0) {
+      return apiError(404, 'NOT_FOUND', '错题本不存在')
+    }
+    for (const question of state.questions) {
+      if (question.subject === name) question.subject = '待分类'
+    }
+    mockSubjectDirectory.delete(name)
+    return [200, { moved }]
+  })
+
   adapter.onPost('/questions').reply((config) => {
     if (!authorizedUser(config, state)) return unauthorized()
 
@@ -1232,7 +1322,6 @@ export function setupMocks(): void {
     const question: Question = {
       id: state.nextQuestionId,
       subject: body.subject.trim(),
-      chapter: body.chapter?.trim() || null,
       source_type: body.source_type === 'image' ? 'image' : 'text',
       content_md: body.content_md,
       answer_md: body.answer_md ?? null,
@@ -1293,8 +1382,6 @@ export function setupMocks(): void {
 
     if (typeof body.subject === 'string' && body.subject.trim())
       question.subject = body.subject.trim()
-    if (typeof body.chapter === 'string') question.chapter = body.chapter.trim() || null
-    if (body.chapter === null) question.chapter = null
     if (typeof body.content_md === 'string' && body.content_md.trim()) {
       question.content_md = body.content_md
     }

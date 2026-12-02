@@ -42,6 +42,8 @@ ADR = Architecture Decision Record（架构决策记录）。用来记录**不�
 | ADR-009 | 管理端进入 11.29 演示 | Accepted | 2026-11-27 |
 | ADR-010 | 范围边界：角色 / 题型 / 学科 / 学段 | Accepted | 2026-11-27 |
 | ADR-011 | 解析与答案中的 Mermaid 图形渲染 | Accepted | 2026-11-28 |
+| ADR-012 | 错题本书目目录与「待分类」 | Accepted | 2026-12-02 |
+| ADR-013 | 章节（chapter）字段下线 | Accepted | 2026-12-02 |
 
 ## 写 ADR 的最小结构
 

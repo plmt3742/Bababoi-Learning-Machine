@@ -24,6 +24,8 @@ from app.models import (
 )
 from app.schemas.admin import (
     AdminOverview,
+    AdminQuestion,
+    AdminQuestionDetail,
     AdminSystem,
     AdminTask,
     AdminTaskDetail,
@@ -122,6 +124,76 @@ def get_user(
     if user is None or user.role != "student":
         raise ApiError(ErrorCode.NOT_FOUND, "用户不存在", 404)
     return admin_serializers.build_user_detail(session, user, utcnow())
+
+
+# --- 内容治理 ---------------------------------------------------------------
+
+
+@router.get("/questions", response_model=Page[AdminQuestion])
+def list_questions(
+    q: str | None = Query(default=None, max_length=100),
+    status: Literal["active", "hidden", "all"] = "all",
+    flagged: bool | None = None,
+    page: int = 1,
+    page_size: int = 20,
+    session: Session = Depends(get_session),
+) -> Page[AdminQuestion]:
+    page, page_size = _paging(page, page_size)
+    conditions = [Question.deleted_at.is_(None)]
+    if status == "active":
+        conditions.append(Question.status != "hidden")
+    elif status == "hidden":
+        conditions.append(Question.status == "hidden")
+    if flagged is True:
+        conditions.append(Question.flagged_at.is_not(None))
+    elif flagged is False:
+        conditions.append(Question.flagged_at.is_(None))
+
+    keyword = (q or "").strip()
+    if keyword:
+        matches = [
+            _like(cast(Question.id, String), keyword),
+            _like(Question.content_md, keyword),
+            _like(Question.subject, keyword),
+        ]
+        if keyword.isdigit():
+            matches.append(Question.id == int(keyword))
+        user_ids = session.scalars(
+            select(User.id).where(_like(User.username, keyword))
+        ).all()
+        if user_ids:
+            matches.append(Question.user_id.in_(user_ids))
+        conditions.append(or_(*matches))
+
+    total = int(
+        session.scalar(select(func.count()).select_from(Question).where(*conditions)) or 0
+    )
+    rows = session.scalars(
+        select(Question)
+        .where(*conditions)
+        .order_by(Question.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return Page[AdminQuestion](
+        items=admin_serializers.build_questions(session, list(rows)),
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/questions/{question_id}", response_model=AdminQuestionDetail)
+def get_question(
+    question_id: int, session: Session = Depends(get_session)
+) -> AdminQuestionDetail:
+    question = session.get(Question, question_id)
+    if question is None or question.deleted_at is not None:
+        raise ApiError(ErrorCode.NOT_FOUND, "错题不存在", 404)
+    username = session.scalar(select(User.username).where(User.id == question.user_id)) or ""
+    return admin_serializers.build_question_detail(
+        session, question, username, utcnow()
+    )
 
 
 # --- 任务 -------------------------------------------------------------------

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+from datetime import UTC, datetime, timedelta
 
 from PIL import Image
 from sqlalchemy import select, text
@@ -26,7 +27,6 @@ def _upload_image(client, token: str) -> str:
 def _choice_payload(**overrides) -> dict:
     payload = {
         "subject": "高等数学",
-        "chapter": "导数与极值",
         "content_md": "求函数 $f(x)=x^3-3x+1$ 的极值。",
         "question_type": "choice",
         "answer_md": "极大值 $f(-1)=3$",
@@ -83,6 +83,7 @@ def test_create_returns_question_and_queued_task(client) -> None:
     assert [t["name"] for t in question["tags"]] == ["导数", "极值"]
     assert question["options"][0]["label"] == "A"
     assert "password_hash" not in question
+    assert "chapter" not in question
 
     detail = client.get(
         f"/api/v1/questions/{question['id']}", headers=auth_headers(token)
@@ -92,6 +93,18 @@ def test_create_returns_question_and_queued_task(client) -> None:
     assert detail["tasks"][0]["status"] == "queued"
     assert detail["tasks"][0]["id"] == body["task_id"]
     assert detail["generated_questions"] == []
+
+
+def test_create_ignores_legacy_chapter_field(client) -> None:
+    """章节已下线：老客户端/旧草稿继续发 chapter 也不报错，但不会落库或再回传。"""
+    token = register_user(client)["access_token"]
+    body = _create(client, token, {**_choice_payload(), "chapter": "导数与极值"})
+
+    assert "chapter" not in body["question"]
+    detail = client.get(
+        f"/api/v1/questions/{body['question']['id']}", headers=auth_headers(token)
+    ).json()
+    assert "chapter" not in detail
 
 
 def test_create_rejects_type_rule_violations(client) -> None:
@@ -162,6 +175,39 @@ def test_list_sorts_oldest_first_on_request(client) -> None:
 
     bad = client.get("/api/v1/questions?sort=bogus", headers=headers)
     assert bad.status_code == 400
+
+
+def test_list_filters_by_created_range(client) -> None:
+    """首页按天窗口取数：created_from / created_to 按 UTC 时刻过滤。"""
+    token = register_user(client)["access_token"]
+    for index in range(3):
+        _create(client, token, _choice_payload(content_md=f"时间窗口 {index}"))
+    headers = auth_headers(token)
+
+    now = datetime.now(UTC)
+    inside = client.get(
+        "/api/v1/questions",
+        params={
+            "created_from": (now - timedelta(hours=1)).isoformat(),
+            "created_to": (now + timedelta(hours=1)).isoformat(),
+        },
+        headers=headers,
+    ).json()
+    assert inside["total"] == 3
+
+    before = client.get(
+        "/api/v1/questions",
+        params={"created_to": (now - timedelta(hours=1)).isoformat()},
+        headers=headers,
+    ).json()
+    assert before["total"] == 0
+
+    after = client.get(
+        "/api/v1/questions",
+        params={"created_from": (now + timedelta(hours=1)).isoformat()},
+        headers=headers,
+    ).json()
+    assert after["total"] == 0
 
 
 def test_list_filters_by_subject_tag_mastery_and_keyword(client) -> None:

@@ -92,14 +92,15 @@ function extractMath(source: string): ExtractedMarkdown {
     }
 
     const tex = source.slice(contentStart, closingIndex).trim()
-    const isInlineMultiline = !display && /[\r\n]/.test(tex)
 
-    if (!tex || isInlineMultiline) {
+    if (!tex) {
       text += char
       index += 1
       continue
     }
 
+    // 行内公式里出现换行（分段函数、矩阵）时也要渲染；丢掉这些片段只会把
+    // 整段 LaTeX 源码原样漏到页面上。
     const placeholder = `${MATH_PLACEHOLDER_PREFIX}${math.length}`
     math.push({ placeholder, tex, display })
     text += display ? `\n\n${placeholder}\n\n` : placeholder

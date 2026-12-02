@@ -7,6 +7,7 @@ from app.models.draft import Draft
 from app.models.generation import GeneratedQuestion, GenerationTask
 from app.models.question import Question, QuestionTag, Tag
 from app.models.records import AiCallLog, PracticeRecord
+from app.models.subject import Subject
 from app.models.user import User
 from app.models.vision import VisionJob
 
@@ -23,6 +24,7 @@ __all__ = [
     "VisionExtractCache",
     "VisionJob",
     "PracticeRecord",
+    "Subject",
     "AiCallLog",
     "AdminAuditLog",
     "PasswordResetRequest",

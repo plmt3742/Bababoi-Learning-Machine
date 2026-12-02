@@ -209,8 +209,6 @@ def test_from_image_returns_editable_items(client, db, token_and_user) -> None:
     assert "answer_md" not in solve and "explanation_md" not in solve
     # 17 号对齐清单 §三 规则 1：请求带了 subject 就一律用请求值，模型猜的（mock 第 2 条写"线性代数"）被覆盖
     assert {q["subject"] for q in body["questions"]} == {"高等数学"}
-    # 硬约束 1：chapter 只认第 1 跳（页眉）——第 2 跳 mock 里各自写了不同章节，必须被覆盖
-    assert {q["chapter"] for q in body["questions"]} == {"复习题六"}
     # 初判难度留在第 2 跳：好值透出、非法档位降级成 None
     assert solve["difficulty"] == "medium"
     assert blank["difficulty"] is None, "非法档位必须降级成 None，而不是把整条题目丢掉"

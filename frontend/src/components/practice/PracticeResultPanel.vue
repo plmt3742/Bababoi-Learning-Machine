@@ -46,7 +46,7 @@ const nextStepText = computed(() => {
   if (total.value === 0) return '本轮没有练习记录。'
   if (correctCount.value === total.value) {
     return props.mixed
-      ? '到期题目全部答对，掌握度已按原题分别同步。'
+      ? '本轮题目全部答对，掌握度已按原题分别同步。'
       : '全部答对，可以回到错题本继续下一道，或再练一轮加深记忆。'
   }
   if (correctCount.value === 0) {
@@ -112,6 +112,7 @@ function questionTypeFor(result: PracticeResultItem): string {
           v-for="(result, index) in results"
           :key="result.generated_question_id"
           class="result-list__item"
+          :style="{ '--result-index': index }"
         >
           <span class="result-list__index">{{ displayIndex(index) }}</span>
           <span class="result-list__title">
@@ -160,6 +161,7 @@ function questionTypeFor(result: PracticeResultItem): string {
 .result {
   overflow: hidden;
   min-width: 0;
+  animation: calm-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .result__head {
@@ -264,6 +266,8 @@ function questionTypeFor(result: PracticeResultItem): string {
   gap: var(--space-3);
   padding: 10px 0;
   border-bottom: 1px solid var(--color-border);
+  animation: calm-fade-in 0.3s ease both;
+  animation-delay: calc(var(--result-index, 0) * 35ms);
 }
 
 .result-list__item:last-child {

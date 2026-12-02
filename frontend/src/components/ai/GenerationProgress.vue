@@ -347,161 +347,191 @@ function handleRetry(taskId: number): void {
   <section class="progress-card" aria-labelledby="progress-title">
     <div class="progress-card__head">
       <h2 id="progress-title">处理进度</h2>
+      <span class="progress-card__en" aria-hidden="true">Progress</span>
       <StatusChip v-bind="overallTag" />
     </div>
 
-    <ol class="flow">
-      <li
-        v-for="step in steps"
-        :key="step.key"
-        class="flow__item"
-        :class="`flow__item--${step.state}`"
-      >
-        <span class="flow__mark" :class="`flow__mark--${step.state}`" aria-hidden="true">
-          <component
-            :is="stepIcon(step.state)"
-            class="icon"
-            :class="{ 'flow__icon--spin': step.state === 'running' }"
-          />
-        </span>
-        <div class="flow__body">
-          <span class="flow__title">{{ step.title }}</span>
-          <span class="flow__meta">{{ step.meta }}</span>
-        </div>
-      </li>
-    </ol>
+    <div class="progress-card__body">
+      <ol class="flow">
+        <li
+          v-for="step in steps"
+          :key="step.key"
+          class="flow__item"
+          :class="`flow__item--${step.state}`"
+        >
+          <span class="flow__mark" :class="`flow__mark--${step.state}`" aria-hidden="true">
+            <component
+              :is="stepIcon(step.state)"
+              class="icon"
+              :class="{ 'flow__icon--spin': step.state === 'running' }"
+            />
+          </span>
+          <div class="flow__body">
+            <span class="flow__title">{{ step.title }}</span>
+            <span class="flow__meta">{{ step.meta }}</span>
+          </div>
+        </li>
+      </ol>
 
-    <div v-for="task in blockingFailedTasks" :key="task.id" class="progress-error" role="alert">
-      <p class="progress-error__title">
-        {{ task.stage === 'analysis' ? 'AI 分析失败' : '相似题生成失败' }}
-        <span v-if="task.error_code" class="progress-error__code">{{ task.error_code }}</span>
+      <div v-for="task in blockingFailedTasks" :key="task.id" class="progress-error" role="alert">
+        <p class="progress-error__title">
+          {{ task.stage === 'analysis' ? 'AI 分析失败' : '相似题生成失败' }}
+          <span v-if="task.error_code" class="progress-error__code">{{ task.error_code }}</span>
+        </p>
+        <p class="progress-error__text">{{ taskErrorMessage(task.error_code) }}</p>
+        <button
+          class="btn btn--quiet btn--sm"
+          type="button"
+          :disabled="retryingTaskId !== null"
+          @click="handleRetry(task.id)"
+        >
+          {{ retryingTaskId === task.id ? '重试中…' : '重试' }}
+        </button>
+      </div>
+
+      <div v-if="errorMessage" class="progress-error" role="alert">
+        <p class="progress-error__title">
+          进度刷新失败
+          <span v-if="errorCode" class="progress-error__code">{{ errorCode }}</span>
+        </p>
+        <p class="progress-error__text">{{ errorMessage }}</p>
+        <button class="btn btn--quiet btn--sm" type="button" @click="emit('refresh')">
+          重试刷新
+        </button>
+      </div>
+
+      <p class="progress-note">{{ progressNote }}</p>
+
+      <p class="progress-count">
+        已生成 <strong>{{ generatedCount }}</strong> / 3 道相似题
       </p>
-      <p class="progress-error__text">{{ taskErrorMessage(task.error_code) }}</p>
-      <button
-        class="btn btn--quiet btn--sm"
-        type="button"
-        :disabled="retryingTaskId !== null"
-        @click="handleRetry(task.id)"
-      >
-        {{ retryingTaskId === task.id ? '重试中…' : '重试' }}
-      </button>
-    </div>
 
-    <div v-if="errorMessage" class="progress-error" role="alert">
-      <p class="progress-error__title">
-        进度刷新失败
-        <span v-if="errorCode" class="progress-error__code">{{ errorCode }}</span>
-      </p>
-      <p class="progress-error__text">{{ errorMessage }}</p>
-      <button class="btn btn--quiet btn--sm" type="button" @click="emit('refresh')">
-        重试刷新
-      </button>
-    </div>
+      <div class="progress-cta">
+        <button
+          v-if="generatedCount > 0"
+          class="btn btn--primary btn--block"
+          type="button"
+          @click="emit('practice')"
+        >
+          去练习 · {{ generatedCount }} 道相似题
+          <IconArrowRight class="icon" />
+        </button>
+        <button
+          v-else-if="generationPending"
+          class="btn btn--primary btn--block"
+          type="button"
+          disabled
+        >
+          {{ quizState === 'running' ? '生成中…' : '等待生成…' }}
+        </button>
+        <button
+          v-else-if="primaryFailure"
+          class="btn btn--danger btn--block"
+          type="button"
+          :disabled="retryingTaskId !== null"
+          @click="handleRetry(primaryFailure.id)"
+        >
+          {{ retryingTaskId === primaryFailure.id ? '重试中…' : '重试' }}
+        </button>
+        <button
+          v-else-if="analysisState === 'canceled'"
+          class="btn btn--primary btn--block"
+          type="button"
+          :disabled="reanalyzing"
+          :aria-busy="reanalyzing"
+          @click="emit('reanalyze')"
+        >
+          {{ reanalyzing ? '提交中…' : '重新分析' }}
+        </button>
+        <button
+          v-else-if="quizState === 'canceled'"
+          class="btn btn--primary btn--block"
+          type="button"
+          @click="emit('generate')"
+        >
+          重新生成
+        </button>
+        <button
+          v-else
+          class="btn btn--primary btn--block"
+          type="button"
+          :disabled="!analysisReady"
+          :title="analysisReady ? undefined : 'AI 分析完成后即可生成相似题'"
+          @click="emit('generate')"
+        >
+          生成相似题
+        </button>
+      </div>
 
-    <p class="progress-note">{{ progressNote }}</p>
-
-    <p class="progress-count">
-      已生成 <strong>{{ generatedCount }}</strong> / 3 道相似题
-    </p>
-
-    <div class="progress-cta">
-      <button
-        v-if="generatedCount > 0"
-        class="btn btn--primary btn--block"
-        type="button"
-        @click="emit('practice')"
-      >
-        去练习 · {{ generatedCount }} 道相似题
-        <IconArrowRight class="icon" />
-      </button>
-      <button
-        v-else-if="generationPending"
-        class="btn btn--primary btn--block"
-        type="button"
-        disabled
-      >
-        {{ quizState === 'running' ? '生成中…' : '等待生成…' }}
-      </button>
-      <button
-        v-else-if="primaryFailure"
-        class="btn btn--danger btn--block"
-        type="button"
-        :disabled="retryingTaskId !== null"
-        @click="handleRetry(primaryFailure.id)"
-      >
-        {{ retryingTaskId === primaryFailure.id ? '重试中…' : '重试' }}
-      </button>
-      <button
-        v-else-if="analysisState === 'canceled'"
-        class="btn btn--primary btn--block"
-        type="button"
-        :disabled="reanalyzing"
-        :aria-busy="reanalyzing"
-        @click="emit('reanalyze')"
-      >
-        {{ reanalyzing ? '提交中…' : '重新分析' }}
-      </button>
-      <button
-        v-else-if="quizState === 'canceled'"
-        class="btn btn--primary btn--block"
-        type="button"
-        @click="emit('generate')"
-      >
-        重新生成
-      </button>
-      <button
-        v-else
-        class="btn btn--primary btn--block"
-        type="button"
-        :disabled="!analysisReady"
-        :title="analysisReady ? undefined : 'AI 分析完成后即可生成相似题'"
-        @click="emit('generate')"
-      >
-        生成相似题
-      </button>
-    </div>
-
-    <div v-if="polling || showRefreshAction" class="progress-subactions">
-      <button v-if="polling" class="btn btn--quiet btn--sm" type="button" @click="emit('stop')">
-        暂停自动刷新
-      </button>
-      <button
-        v-else
-        class="btn btn--quiet btn--sm"
-        type="button"
-        :disabled="loading"
-        @click="emit('refresh')"
-      >
-        <IconRefresh class="icon" />
-        刷新一次
-      </button>
+      <div v-if="polling || showRefreshAction" class="progress-subactions">
+        <button v-if="polling" class="btn btn--quiet btn--sm" type="button" @click="emit('stop')">
+          暂停自动刷新
+        </button>
+        <button
+          v-else
+          class="btn btn--quiet btn--sm"
+          type="button"
+          :disabled="loading"
+          @click="emit('refresh')"
+        >
+          <IconRefresh class="icon" />
+          刷新一次
+        </button>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
 .progress-card {
-  padding: 17px var(--space-5) var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  min-width: 0;
 }
 
 .progress-card__head {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: 8px;
+  padding: 0 0 10px 11px;
+}
+
+.progress-card__head::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 0;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--color-primary);
 }
 
 .progress-card__head h2 {
-  font-size: var(--text-base);
-  line-height: 24px;
+  flex: none;
+  font-size: 15px;
+  line-height: 22px;
   font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.progress-card__en {
+  flex: none;
+  color: var(--color-text-3);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .progress-card__head .tag {
   flex: none;
+  margin-left: auto;
+}
+
+.progress-card__body {
+  padding: 0;
 }
 
 .flow {
@@ -638,12 +668,13 @@ function handleRetry(taskId: number): void {
 
 .progress-note {
   margin-top: var(--space-4);
-  padding: 10px var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
+  padding: 9px 12px;
+  border-left: 2px solid var(--color-border-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 19px;
   text-wrap: pretty;
 }
 
@@ -665,6 +696,11 @@ function handleRetry(taskId: number): void {
 
 .progress-cta .btn {
   min-height: 44px;
+}
+
+.progress-cta .btn .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .progress-subactions {
@@ -689,9 +725,13 @@ function handleRetry(taskId: number): void {
   }
 }
 
-@media (max-width: 767px) {
-  .progress-card {
-    padding: 15px var(--space-4) var(--space-4);
+@media (min-width: 901px) and (max-width: 1100px) {
+  .progress-card__head {
+    gap: 6px;
+  }
+
+  .progress-card__en {
+    display: none;
   }
 }
 </style>

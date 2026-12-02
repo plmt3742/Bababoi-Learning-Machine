@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
+import { Message } from '@arco-design/web-vue'
+import '@arco-design/web-vue/es/message/style/css.js'
+import { createSubject, deleteSubject } from '../../api/subjects'
+import { normalizeApiError } from '../../api/errors'
 import { buildNotebook, type NotebookHandle } from '../../utils/notebook'
 import type { ShelfBook } from '../../utils/questionBooks'
 
@@ -14,7 +18,83 @@ const emit = defineEmits<{
   select: [key: string]
   'update:view': [view: 'shelf' | 'list']
   search: []
+  created: [name: string]
+  deleted: [payload: { key: string; moved: number }]
 }>()
+
+const managing = ref(false)
+const newSubject = ref('')
+const addError = ref('')
+const adding = ref(false)
+const deleteTarget = ref<ShelfBook | null>(null)
+const deleteVisible = ref(false)
+const deleting = ref(false)
+const manageError = ref('')
+
+function toggleManage(): void {
+  managing.value = !managing.value
+  addError.value = ''
+  manageError.value = ''
+  deleteTarget.value = null
+}
+
+async function addSubject(): Promise<void> {
+  const name = newSubject.value.trim()
+  if (!name) {
+    addError.value = '请输入学科名'
+    return
+  }
+  if (name.length > 32) {
+    addError.value = '学科名最多 32 个字符'
+    return
+  }
+  if (props.books.some((book) => book.key === name)) {
+    addError.value = '这个错题本已经存在'
+    return
+  }
+  adding.value = true
+  addError.value = ''
+  try {
+    await createSubject(name)
+    newSubject.value = ''
+    Message.success(`已新增《${name}》`)
+    emit('created', name)
+  } catch (cause) {
+    addError.value = normalizeApiError(cause).message
+  } finally {
+    adding.value = false
+  }
+}
+
+function askDelete(book: ShelfBook): void {
+  if (book.system) return
+  manageError.value = ''
+  deleteTarget.value = book
+  deleteVisible.value = true
+}
+
+async function confirmDelete(): Promise<boolean> {
+  const target = deleteTarget.value
+  if (!target || deleting.value) return false
+  deleting.value = true
+  manageError.value = ''
+  try {
+    const result = await deleteSubject(target.key)
+    Message.success(
+      result.moved > 0
+        ? `已删除《${target.title}》，${result.moved} 道题移到「待分类」`
+        : `已删除《${target.title}》`,
+    )
+    emit('deleted', { key: target.key, moved: result.moved })
+    deleteTarget.value = null
+    return true
+  } catch (cause) {
+    manageError.value = normalizeApiError(cause).message
+    return false
+  } finally {
+    deleting.value = false
+  }
+}
 
 const rowRef = ref<HTMLDivElement | null>(null)
 const viewRef = ref<HTMLDivElement | null>(null)
@@ -234,7 +314,8 @@ function animate(): void {
     instance.group.rotation.y += (targetY - instance.group.rotation.y) * Math.min(1, dt * 7)
     instance.group.rotation.z += (wobble - instance.group.rotation.z) * Math.min(1, dt * 10)
     instance.group.position.y += (targetLift - instance.group.position.y) * Math.min(1, dt * 8)
-    const scale = instance.group.scale.x + (targetScale - instance.group.scale.x) * Math.min(1, dt * 9)
+    const scale =
+      instance.group.scale.x + (targetScale - instance.group.scale.x) * Math.min(1, dt * 9)
     instance.group.scale.setScalar(scale)
     instance.renderer.render(instance.scene, instance.camera)
   }
@@ -259,6 +340,15 @@ let railDrag: {
   history: { t: number; s: number }[]
 } | null = null
 
+/**
+ * 内容不足一屏时滑块停在正中；此时仍可左右拖动，但只是回弹动画，
+ * 不会挪动书架（没东西可滚），松手后自动回到中间。
+ */
+const FREE_DRAG_RATIO = 1
+let freeOffset = 0
+let freeRaf = 0
+let freeDrag: { id: number; startX: number; startOffset: number } | null = null
+
 function railBaseWidth(width: number): number {
   return Math.min(width, Math.max(20, width * RAIL_THUMB_RATIO))
 }
@@ -273,7 +363,14 @@ function updateRail(): void {
   const baseW = railBaseWidth(railW)
   const thumbW = Math.min(railW, baseW * railStretch)
   const travel = Math.max(0, railW - baseW)
-  const center = (max > 0 ? (row.scrollLeft / max) * travel : 0) + baseW / 2
+  if (max > 0) {
+    freeOffset = 0
+  } else {
+    const limit = Math.max(0, (railW - thumbW) / 2) * FREE_DRAG_RATIO
+    freeOffset = Math.min(limit, Math.max(-limit, freeOffset))
+  }
+  // 内容不足一屏（无法滚动）时滑块停在轨道正中，而不是贴在左端。
+  const center = max > 0 ? (row.scrollLeft / max) * travel + baseW / 2 : railW / 2 + freeOffset
   const x = Math.max(0, Math.min(railW - thumbW, center - thumbW / 2))
   rail.style.setProperty('--thumb-w', `${thumbW}px`)
   rail.style.setProperty('--thumb-x', `${x}px`)
@@ -407,7 +504,18 @@ function onRailDown(event: PointerEvent): void {
   scrollTarget = row.scrollLeft
 
   const { rect, thumbW, travel, max } = railMetrics()
-  if (max <= 0 || travel <= 0) return
+  if (max <= 0 || travel <= 0) {
+    if (max <= 0) {
+      if (freeRaf) {
+        cancelAnimationFrame(freeRaf)
+        freeRaf = 0
+      }
+      freeDrag = { id: event.pointerId, startX: event.clientX, startOffset: freeOffset }
+      rail.setPointerCapture(event.pointerId)
+      rail.dataset.drag = 'true'
+    }
+    return
+  }
   const thumbRect = thumb.getBoundingClientRect()
   const onThumb = event.clientX >= thumbRect.left && event.clientX <= thumbRect.right
   railDrag = {
@@ -430,6 +538,17 @@ function onRailDown(event: PointerEvent): void {
 
 function onRailMove(event: PointerEvent): void {
   const row = rowRef.value
+  if (freeDrag && event.pointerId === freeDrag.id && row) {
+    const rail = railRef.value
+    if (!rail) return
+    const railW = rail.clientWidth
+    const thumbW = Math.min(railW, railBaseWidth(railW) * railStretch)
+    const limit = Math.max(0, (railW - thumbW) / 2) * FREE_DRAG_RATIO
+    const next = freeDrag.startOffset + (event.clientX - freeDrag.startX)
+    freeOffset = Math.min(limit, Math.max(-limit, next))
+    updateRail()
+    return
+  }
   if (!railDrag || !row || event.pointerId !== railDrag.id) return
   const { rect, travel, max } = railMetrics()
   let next: number
@@ -463,7 +582,25 @@ function onRailMove(event: PointerEvent): void {
   updateFades()
 }
 
+function settleFree(): void {
+  freeRaf = 0
+  if (Math.abs(freeOffset) < 0.4) {
+    freeOffset = 0
+    updateRail()
+    return
+  }
+  freeOffset *= 0.78
+  updateRail()
+  freeRaf = requestAnimationFrame(settleFree)
+}
+
 function onRailUp(event: PointerEvent): void {
+  if (freeDrag && event.pointerId === freeDrag.id) {
+    freeDrag = null
+    delete railRef.value?.dataset.drag
+    if (!freeRaf) freeRaf = requestAnimationFrame(settleFree)
+    return
+  }
   if (!railDrag || event.pointerId !== railDrag.id) return
   if (event.type === 'pointerup') {
     const now = performance.now()
@@ -558,6 +695,12 @@ function teardownSlider(): void {
   rail?.removeEventListener('keydown', onRailKey)
   frame?.removeEventListener('wheel', onWheel)
   window.removeEventListener('resize', onResize)
+  if (freeRaf) {
+    cancelAnimationFrame(freeRaf)
+    freeRaf = 0
+  }
+  freeDrag = null
+  freeOffset = 0
 }
 
 function replayIntro(): void {
@@ -625,6 +768,27 @@ onBeforeUnmount(() => {
       <span class="shelf__no" aria-hidden="true">01</span>
       <h2 id="question-shelf-title">选择错题本</h2>
       <div class="shelf__tools">
+        <button
+          class="shelf__manage-btn"
+          type="button"
+          :aria-expanded="managing"
+          aria-controls="question-shelf-manage"
+          @click="toggleManage"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 7h9M17 7h3M4 17h4M12 17h8" />
+            <circle cx="15" cy="7" r="2" />
+            <circle cx="10" cy="17" r="2" />
+          </svg>
+          管理
+        </button>
         <button class="icon-btn" type="button" aria-label="搜索错题" @click="emit('search')">
           <svg
             viewBox="0 0 24 24"
@@ -680,6 +844,56 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+
+    <a-modal
+      v-model:visible="managing"
+      title="管理错题本"
+      width="min(640px, calc(100vw - 32px))"
+      align-center
+      :footer="false"
+      @cancel="deleteTarget = null"
+    >
+      <div id="question-shelf-manage" class="shelf-manage">
+        <div class="shelf-manage__head">
+          <p>新增学科会立即出现在书架；删除书目只把题目移到「待分类」，不会删题。</p>
+          <span class="shelf-manage__count">{{ books.length }} 本</span>
+        </div>
+
+        <form class="shelf-manage__add" @submit.prevent="addSubject">
+          <input
+            v-model="newSubject"
+            type="text"
+            maxlength="32"
+            placeholder="新增学科，例如 数据结构"
+            :disabled="adding"
+          />
+          <button class="btn btn--primary btn--sm" type="submit" :disabled="adding">
+            {{ adding ? '新增中…' : '新增学科' }}
+          </button>
+        </form>
+        <p v-if="addError" class="shelf-manage__error">{{ addError }}</p>
+
+        <ul class="shelf-manage__list">
+          <li v-for="book in books" :key="book.key" :class="{ 'is-system': book.system }">
+            <span
+              class="shelf-manage__swatch"
+              :style="{ background: book.cover, borderColor: book.accent }"
+              aria-hidden="true"
+            ></span>
+            <div class="shelf-manage__meta">
+              <span class="shelf-manage__name">{{ book.title }}</span>
+              <span class="shelf-manage__stat">
+                {{ book.count }} 道 · 待复习 {{ book.due }} · {{ book.rate }}% 掌握
+              </span>
+            </div>
+            <span v-if="book.system" class="shelf-manage__badge">系统</span>
+            <button v-else class="shelf-manage__delete" type="button" @click="askDelete(book)">
+              删除
+            </button>
+          </li>
+        </ul>
+      </div>
+    </a-modal>
 
     <svg class="shelf__defs" width="0" height="0" aria-hidden="true" focusable="false">
       <defs>
@@ -817,12 +1031,39 @@ onBeforeUnmount(() => {
         <span>{{ hoveredBook.count }} 道</span>
       </div>
       <div class="book-tip__stats">
-        <span>待复习 <b>{{ hoveredBook.due }}</b></span>
-        <span>掌握率 <b>{{ hoveredBook.rate }}%</b></span>
-        <span>已掌握 <b>{{ hoveredBook.mastered }}</b></span>
+        <span
+          >待复习 <b>{{ hoveredBook.due }}</b></span
+        >
+        <span
+          >掌握率 <b>{{ hoveredBook.rate }}%</b></span
+        >
+        <span
+          >已掌握 <b>{{ hoveredBook.mastered }}</b></span
+        >
       </div>
       <span class="book-tip__last">最近录入 · {{ hoveredBook.last }}</span>
     </div>
+
+    <a-modal
+      v-model:visible="deleteVisible"
+      align-center
+      title="删除这个错题本？"
+      ok-text="删除书目"
+      cancel-text="取消"
+      :ok-loading="deleting"
+      :ok-button-props="{ status: 'danger' }"
+      :cancel-button-props="{ disabled: deleting }"
+      :mask-closable="!deleting"
+      :closable="!deleting"
+      :on-before-ok="confirmDelete"
+      @cancel="deleteTarget = null"
+    >
+      <p class="shelf-manage__modal-text">
+        删除《{{ deleteTarget?.title }}》后，这本书里的
+        <b>{{ deleteTarget?.count }}</b> 道错题会移到「待分类」，题目不会被删除。
+      </p>
+      <p v-if="manageError" class="shelf-manage__error">{{ manageError }}</p>
+    </a-modal>
 
     <div v-if="view === 'list'" class="shelf__list" role="group" aria-label="错题本列表">
       <button
@@ -989,6 +1230,175 @@ onBeforeUnmount(() => {
 .seg__btn svg {
   width: 14px;
   height: 14px;
+}
+
+.shelf__manage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.shelf__manage-btn:hover,
+.shelf__manage-btn[aria-expanded='true'] {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-softer);
+  color: var(--color-primary);
+}
+
+.shelf__manage-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.shelf-manage {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.shelf-manage__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.shelf-manage__head h3 {
+  margin: 0;
+  color: var(--color-text-1);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.shelf-manage__head p {
+  margin: 0;
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 19px;
+}
+
+.shelf-manage__count {
+  flex: none;
+  color: var(--color-text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.shelf-manage__add {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.shelf-manage__add input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-1);
+  font-size: 13px;
+}
+
+.shelf-manage__add input:focus {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft);
+  outline-offset: 1px;
+}
+
+.shelf-manage__error {
+  margin: 8px 0 0;
+  color: var(--color-danger-text);
+  font-size: 12px;
+}
+
+.shelf-manage__list {
+  max-height: 360px;
+  margin: 14px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.shelf-manage__list li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto 44px;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.shelf-manage__swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid;
+  border-radius: 3px;
+}
+
+.shelf-manage__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shelf-manage__name {
+  overflow: hidden;
+  color: var(--color-text-1);
+  font-size: 13px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shelf-manage__stat {
+  color: var(--color-text-3);
+  font-size: 11px;
+}
+
+.shelf-manage__badge {
+  padding: 1px 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  color: var(--color-text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.shelf-manage__delete {
+  border: 0;
+  background: none;
+  color: var(--color-text-3);
+  font-size: 12px;
+  text-align: right;
+  cursor: pointer;
+}
+
+.shelf-manage__delete:hover {
+  color: var(--color-danger-text);
+}
+
+.shelf-manage__modal-text {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 21px;
+}
+
+.shelf-manage__modal-text b {
+  color: var(--color-text-1);
 }
 
 .shelf__list {
@@ -1428,7 +1838,6 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 
 .book__name svg {
   width: 13px;

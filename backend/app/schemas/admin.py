@@ -105,6 +105,50 @@ class PasswordRequest(CamelModel):
     used_at: str | None
 
 
+# --- 内容治理 ---------------------------------------------------------------
+
+
+class AdminGeneratedQuestion(CamelModel):
+    id: int
+    content_md: str
+    answer_md: str | None
+    explanation_md: str | None
+    question_type: str | None
+    difficulty: str | None
+    target_index: int | None
+    validation_status: str
+    validation_score: float | None = None
+    model: str | None
+    prompt_version: str | None
+
+
+class AdminQuestion(CamelModel):
+    id: int
+    excerpt: str
+    username: str
+    subject: str
+    type: str
+    status: str  # active | hidden
+    flagged: bool
+    flag_reason: str | None
+    created_at: str
+    generated: int
+    practice: int
+    analysis: str
+    has_image: bool
+
+
+class QuestionModerationRequest(BaseModel):
+    hidden: bool | None = None
+    flagged: bool | None = None
+    reason: str | None = None
+
+
+class QuestionModerationResult(BaseModel):
+    question: AdminQuestion
+    audit_id: int
+
+
 # --- 任务 -------------------------------------------------------------------
 
 
@@ -190,6 +234,20 @@ class AuditLog(CamelModel):
     before: dict[str, Any] | None
     after: dict[str, Any] | None
     error_message: str | None
+
+
+class AdminQuestionDetail(AdminQuestion):
+    content_md: str
+    answer_md: str | None
+    explanation_md: str | None
+    source_type: str
+    options: Any | None
+    blanks: Any | None
+    tags: list[str]
+    image_path: str | None
+    generated_questions: list[AdminGeneratedQuestion]
+    tasks: list[AdminTask]
+    recent_audit: list[AuditLog]
 
 
 # --- 告警 -------------------------------------------------------------------
