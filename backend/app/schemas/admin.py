@@ -7,7 +7,7 @@
 """
 from __future__ import annotations
 
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -106,11 +106,14 @@ class PasswordRequest(CamelModel):
 
 
 class ApprovePasswordRequest(BaseModel):
-    """审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。"""
+    """审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。
+
+    `delivery_channel` 与前端 `PasswordResetModal.vue` 的下拉一致（审计里不各写各的）。
+    """
 
     reason: str = Field(min_length=1, max_length=255)
     verified: bool = False
-    delivery_channel: str = Field(default="", max_length=16)
+    delivery_channel: Literal["wechat", "phone", "email", "other"] = "wechat"
 
 
 class RejectPasswordRequest(BaseModel):

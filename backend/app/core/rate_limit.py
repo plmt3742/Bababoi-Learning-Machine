@@ -45,6 +45,16 @@ def validate_rate_limit_config() -> None:
             settings.register_rate_window_s,
         ),
         (
+            "PASSWORD_RESET_IP_RATE_LIMIT",
+            settings.password_reset_ip_rate_limit,
+            settings.password_reset_ip_rate_window_s,
+        ),
+        (
+            "PASSWORD_RESET_USER_RATE_LIMIT",
+            settings.password_reset_user_rate_limit,
+            settings.password_reset_user_rate_window_s,
+        ),
+        (
             "ADMIN_LOGIN_IP_RATE_LIMIT",
             settings.admin_login_ip_rate_limit,
             settings.admin_login_ip_rate_window_s,
@@ -57,6 +67,14 @@ def validate_rate_limit_config() -> None:
         f"{settings.login_rate_limit}/{settings.login_rate_window_s} seconds",
         f"{settings.login_ip_rate_limit}/{settings.login_ip_rate_window_s} seconds",
         f"{settings.register_rate_limit}/{settings.register_rate_window_s} seconds",
+        (
+            f"{settings.password_reset_ip_rate_limit}/"
+            f"{settings.password_reset_ip_rate_window_s} seconds"
+        ),
+        (
+            f"{settings.password_reset_user_rate_limit}/"
+            f"{settings.password_reset_user_rate_window_s} seconds"
+        ),
         (
             f"{settings.admin_login_ip_rate_limit}/"
             f"{settings.admin_login_ip_rate_window_s} seconds"

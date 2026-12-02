@@ -1073,11 +1073,16 @@
         "type": "object"
       },
       "ApprovePasswordRequest": {
-        "description": "审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。",
+        "description": "审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。\n\n`delivery_channel` 与前端 `PasswordResetModal.vue` 的下拉一致（审计里不各写各的）。",
         "properties": {
           "delivery_channel": {
-            "default": "",
-            "maxLength": 16,
+            "default": "wechat",
+            "enum": [
+              "wechat",
+              "phone",
+              "email",
+              "other"
+            ],
             "title": "Delivery Channel",
             "type": "string"
           },

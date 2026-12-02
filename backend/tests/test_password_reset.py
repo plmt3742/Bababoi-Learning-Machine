@@ -80,19 +80,34 @@ def test_submit_creates_pending_and_duplicate_is_idempotent(client, db):
 
 
 def test_submit_is_rate_limited_per_username(client, db):
-    register_user(client, username="stu02")
-    for _ in range(3):
-        assert _submit(client, "stu02").status_code == 202
-    blocked = _submit(client, "stu02")
+    # 用户名桶按「任何输入」计数（含不存在的用户名），否则限流就是枚举器
+    for _ in range(5):
+        assert _submit(client, "ghost_same").status_code == 202
+    blocked = _submit(client, "ghost_same")
     assert blocked.status_code == 429
     assert blocked.json()["detail"]["code"] == "AUTH_RATE_LIMITED"
 
 
 def test_submit_is_rate_limited_per_ip(client, db):
-    for i in range(10):
+    for i in range(30):
         assert _submit(client, f"ghost_{i}").status_code == 202
     blocked = _submit(client, "ghost_last")
     assert blocked.status_code == 429
+
+
+def test_duplicate_pending_does_not_consume_quota(client, db):
+    """已有 pending 时重复提交是幂等 202，且不该吃掉用户名额度（连点不误导）。"""
+    from sqlalchemy import func
+
+    register_user(client, username="stu_dup")
+    assert _submit(client, "stu_dup").status_code == 202
+    for _ in range(10):
+        assert _submit(client, "stu_dup").status_code == 202
+    session = db()
+    try:
+        assert session.scalar(select(func.count()).select_from(PasswordResetRequest)) == 1
+    finally:
+        session.close()
 
 
 def test_pending_unique_index_blocks_concurrent_insert(tmp_path):
@@ -304,6 +319,40 @@ def test_regenerate_only_after_approve(client, db):
     )
     assert new_login.status_code == 200
     assert _user(db, "stu09").token_version == 2
+
+
+def test_regenerate_after_used_is_409(client, db):
+    """学生改完密码后旧单已兑现，不能再重发临时密码顶掉刚设好的新密码。"""
+    register_user(client, username="stu_used")
+    _submit(client, "stu_used")
+    row = _only_request(db)
+    headers = admin_headers(client, db)
+    temp_password = _approve(client, headers, row.id).json()["temporary_password"]
+
+    login = client.post(
+        "/api/v1/auth/login", json={"username": "stu_used", "password": temp_password}
+    )
+    token = login.json()["access_token"]
+    changed = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": temp_password, "new_password": "settled-pass-1"},
+        headers=auth_headers(token),
+    )
+    assert changed.status_code == 204
+    assert _only_request(db).used_at is not None
+
+    resp = client.post(
+        f"{ADMIN_REQUESTS}/{row.id}/regenerate-temp-password", headers=headers
+    )
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "RESET_REQUEST_STATE_INVALID"
+    assert "已兑现" in resp.json()["detail"]["message"]
+
+    # 学生刚设的密码仍然有效，没有被顶掉
+    ok = client.post(
+        "/api/v1/auth/login", json={"username": "stu_used", "password": "settled-pass-1"}
+    )
+    assert ok.status_code == 200
 
 
 # --- 过期门禁 ---------------------------------------------------------------

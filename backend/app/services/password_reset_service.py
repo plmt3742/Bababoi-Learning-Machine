@@ -17,6 +17,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import hash_password
@@ -31,17 +32,32 @@ _TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz234567
 TEMP_PASSWORD_TTL = timedelta(hours=24)
 
 # 申请按 IP + 用户名两层限速。**不存在用户名也计数**——只对存在的账号计数，
-# 限流本身就成了账号枚举器。额度 10/h/IP、3/h/用户名：正常手误够用，批量刷被挡。
+# 限流本身就成了账号枚举器。额度在 settings（全班共用 NAT 时 10/h 会被第 11 个
+# 忘记密码的学生打满）；重复提交「已有 pending」不记账（连点不该吃额度）。
 password_reset_ip_limiter = SlidingWindowLimiter(
-    "10/3600 seconds",
+    f"{settings.password_reset_ip_rate_limit}/{settings.password_reset_ip_rate_window_s} seconds",
     code=ErrorCode.AUTH_RATE_LIMITED,
     message="申请过于频繁，请稍后再试",
 )
 password_reset_user_limiter = SlidingWindowLimiter(
-    "3/3600 seconds",
+    f"{settings.password_reset_user_rate_limit}/{settings.password_reset_user_rate_window_s} seconds",
     code=ErrorCode.AUTH_RATE_LIMITED,
     message="申请过于频繁，请稍后再试",
 )
+
+# pending 唯一索引冲突在两种方言下的报错形态不同：
+# SQLite 报列名（UNIQUE constraint failed: password_reset_requests.user_id），
+# MySQL 报索引名（Duplicate entry ... for key '...uq_password_reset_requests_pending_user'）。
+# 只吞这一种；其它完整性错误照常抛，别让学生以为提交成功、队列里其实没有。
+_PENDING_CONFLICT_MARKERS = (
+    "uq_password_reset_requests_pending_user",
+    "password_reset_requests.user_id",
+)
+
+
+def _is_pending_conflict(exc: IntegrityError) -> bool:
+    message = str(exc.orig)
+    return any(marker in message for marker in _PENDING_CONFLICT_MARKERS)
 
 
 def generate_temp_password() -> str:
@@ -57,12 +73,13 @@ def submit(
     username_key = data.username.strip().casefold()
     password_reset_ip_limiter.check("password-reset-ip", ip)
     password_reset_user_limiter.check("password-reset-user", username_key)
-    password_reset_ip_limiter.record("password-reset-ip", ip)
-    password_reset_user_limiter.record("password-reset-user", username_key)
 
     user = session.scalar(select(User).where(User.username == data.username))
     if user is None:
-        return  # 未命中不建单；对外不区分
+        # 未命中不建单，但**要记账**：不记的话攻击者可以无限提交做账号枚举/刷接口
+        password_reset_ip_limiter.record("password-reset-ip", ip)
+        password_reset_user_limiter.record("password-reset-user", username_key)
+        return
     pending = session.scalar(
         select(PasswordResetRequest.id).where(
             PasswordResetRequest.user_id == user.id,
@@ -70,8 +87,10 @@ def submit(
         )
     )
     if pending is not None:
-        return  # 已有 pending：幂等 202，不重复建单
+        return  # 已有 pending：幂等 202，不重复建单，也**不吃额度**（连点不该被限流）
 
+    password_reset_ip_limiter.record("password-reset-ip", ip)
+    password_reset_user_limiter.record("password-reset-user", username_key)
     session.add(
         PasswordResetRequest(
             user_id=user.id,
@@ -84,9 +103,12 @@ def submit(
     )
     try:
         session.commit()
-    except IntegrityError:
-        # 并发重复提交：pending 唯一索引兜底，对外仍是幂等 202
+    except IntegrityError as exc:
+        # 并发重复提交：pending 唯一索引兜底，对外仍是幂等 202；
+        # 其它完整性错误照常抛（吞掉的话学生会以为提交成功、队列里其实没有）
         session.rollback()
+        if not _is_pending_conflict(exc):
+            raise
 
 
 def _load_pair(
@@ -218,8 +240,22 @@ def reject(
 def regenerate(
     session: Session, admin: User, request_id: int, request: Request | None = None
 ) -> tuple[PasswordResetRequest, str, datetime, int]:
-    """重发临时密码：只对 approved 有效；旧临时密码随 password_hash 覆盖立即失效。"""
+    """重发临时密码：只对未兑现的 approved 有效；旧临时密码随 password_hash 覆盖立即失效。"""
     row, user = _load_pair(session, admin, request_id)
+    if row.status != "approved":
+        raise ApiError(
+            ErrorCode.RESET_REQUEST_STATE_INVALID,
+            "只有已通过的申请可以重发临时密码",
+            409,
+        )
+    if row.used_at is not None:
+        # 学生已经改完密码：再发临时密码会把新密码顶掉、再踢一次所有设备，
+        # 而列表还显示「已兑现」——状态与事实相反。旧单不能反复兑现。
+        raise ApiError(
+            ErrorCode.RESET_REQUEST_STATE_INVALID,
+            "该申请已兑现，如需重置请让学生重新申请",
+            409,
+        )
 
     now = utcnow()
     expires = now + TEMP_PASSWORD_TTL
@@ -229,13 +265,14 @@ def regenerate(
         .where(
             PasswordResetRequest.id == request_id,
             PasswordResetRequest.status == "approved",
+            PasswordResetRequest.used_at.is_(None),
         )
         .values(expires_at=expires)
     )
     if claimed.rowcount == 0:
         raise ApiError(
             ErrorCode.RESET_REQUEST_STATE_INVALID,
-            "只有已通过的申请可以重发临时密码",
+            "该申请已兑现，如需重置请让学生重新申请",
             409,
         )
 
