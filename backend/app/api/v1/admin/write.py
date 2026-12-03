@@ -332,13 +332,13 @@ def export_audit_csv(
 @router.post("/alerts/{alert_key}/ack", response_model=AlertItem)
 def ack_alert(
     alert_key: str,
-    body: AlertAckRequest,
     request: Request,
+    body: AlertAckRequest | None = None,
     admin: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> AlertItem:
     return admin_write_service.ack_alert(
-        session, admin, alert_key, note=body.note, request=request
+        session, admin, alert_key, note=body.note if body else None, request=request
     )
 
 

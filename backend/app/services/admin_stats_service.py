@@ -387,7 +387,11 @@ def build_overview(session: Session, now: datetime | None = None) -> AdminOvervi
         .join(User, GenerationTask.user_id == User.id)
         .outerjoin(Question, GenerationTask.question_id == Question.id)
         .where(GenerationTask.status == "failed")
-        .order_by(GenerationTask.created_at.desc())
+        .order_by(
+            func.coalesce(
+                GenerationTask.finished_at, GenerationTask.created_at
+            ).desc()
+        )
         .limit(5)
     ).all()
     pending_requests = session.scalars(
@@ -448,7 +452,10 @@ def build_system(session: Session, now: datetime | None = None) -> AdminSystem:
         session,
         select(func.count()).select_from(GenerationTask).where(
             GenerationTask.status == "failed",
-            GenerationTask.created_at >= now - timedelta(hours=24),
+            func.coalesce(
+                GenerationTask.finished_at, GenerationTask.created_at
+            )
+            >= now - timedelta(hours=24),
         ),
     )
 

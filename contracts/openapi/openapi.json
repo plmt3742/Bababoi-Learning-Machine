@@ -5162,11 +5162,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AlertAckRequest"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AlertAckRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {

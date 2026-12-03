@@ -571,6 +571,15 @@ def test_alert_ack_unack_and_audit(client, db):
     again = client.get(ALERTS, headers=headers).json()
     assert next(a for a in again if a["id"] == "tasks_failed")["status"] == "acknowledged"
 
+    # 契约允许省略 body：默认 note 为空
+    no_body = client.post(f"{ALERTS}/tasks_failed/ack", headers=headers)
+    assert no_body.status_code == 200, no_body.text
+    session = db()
+    try:
+        assert session.get(AdminAlertAck, "tasks_failed").note is None
+    finally:
+        session.close()
+
     unack = client.post(f"{ALERTS}/tasks_failed/unack", headers=headers)
     assert unack.status_code == 204
     assert "alert.unack" in _audit_actions(db)
