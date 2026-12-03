@@ -5371,11 +5371,38 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/csv": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "UTF-8 BOM CSV，最多 1000 行",
+            "headers": {
+              "Content-Disposition": {
+                "description": "附件文件名",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Total-Count": {
+                "description": "匹配总数（截断前）",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Truncated": {
+                "description": "是否截断到 1000 行",
+                "schema": {
+                  "enum": [
+                    "true",
+                    "false"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {

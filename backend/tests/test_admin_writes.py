@@ -1,6 +1,8 @@
 """ADM-005/007/008/011：管理端写操作与审计。"""
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import select, update
 
@@ -438,6 +440,80 @@ def test_alert_ack_invalidated_by_new_event(client, db):
     )
     assert retriggered["status"] == "active"
     assert retriggered["acknowledgedBy"] is None
+
+
+def test_alert_ack_invalidated_by_task_failing_after_ack(client, db):
+    """任务创建早于 ack、却在 ack 之后才失败：失败事件按 finished_at 计。"""
+    register_user(client, username="stu_late_fail")
+    headers = admin_headers(client, db)
+    session = db()
+    try:
+        uid = session.scalar(select(User.id).where(User.username == "stu_late_fail"))
+        question = Question(
+            user_id=uid,
+            subject="高等数学",
+            source_type="text",
+            content_md="题",
+            question_type="solve",
+        )
+        session.add(question)
+        session.flush()
+        session.add_all(
+            [
+                GenerationTask(
+                    question_id=question.id,
+                    user_id=uid,
+                    stage="quiz",
+                    status="failed",
+                    error_code="AI_TIMEOUT",
+                    finished_at=utcnow(),
+                )
+                for _ in range(3)
+            ]
+        )
+        late = GenerationTask(
+            question_id=question.id,
+            user_id=uid,
+            stage="quiz",
+            status="running",
+            created_at=utcnow() - timedelta(minutes=20),
+        )
+        session.add(late)
+        session.commit()
+        late_id = late.id
+    finally:
+        session.close()
+
+    assert (
+        next(
+            a
+            for a in client.get(ALERTS, headers=headers).json()
+            if a["id"] == "tasks_failed"
+        )["status"]
+        == "active"
+    )
+    ack = client.post(f"{ALERTS}/tasks_failed/ack", json={}, headers=headers)
+    assert ack.status_code == 200
+    assert ack.json()["status"] == "acknowledged"
+
+    # ack 之后才失败：created_at 虽早于 ack，finished_at 晚于 ack，旧确认必须失效
+    session = db()
+    try:
+        task = session.get(GenerationTask, late_id)
+        task.status = "failed"
+        task.error_code = "AI_TIMEOUT"
+        task.finished_at = utcnow()
+        session.commit()
+    finally:
+        session.close()
+
+    alert = next(
+        a
+        for a in client.get(ALERTS, headers=headers).json()
+        if a["id"] == "tasks_failed"
+    )
+    assert alert["status"] == "active"
+    assert alert["current"] == 4  # 20 分钟前创建、刚失败的任务也要进窗口
 
 
 def test_alert_ack_unack_and_audit(client, db):

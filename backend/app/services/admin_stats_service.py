@@ -278,18 +278,19 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
             target=target,
         )
 
-    # 最近 15 分钟失败任务
+    # 最近 15 分钟失败任务：失败事件发生在 finished_at，任务可能创建很久之后才失败
     since = now - timedelta(minutes=15)
+    failure_at = func.coalesce(GenerationTask.finished_at, GenerationTask.created_at)
     failed = session.execute(
-        select(GenerationTask.created_at, GenerationTask.id)
+        select(failure_at, GenerationTask.id)
         .where(
             GenerationTask.status == "failed",
-            GenerationTask.created_at >= since,
+            failure_at >= since,
         )
-        .order_by(GenerationTask.created_at)
+        .order_by(failure_at)
     ).all()
     if len(failed) >= ALERT_THRESHOLDS["tasks_failed"]:
-        earliest = to_display(failed[0].created_at, seconds=False)
+        earliest = to_display(failed[0][0], seconds=False)
         alerts.append(
             make(
                 "tasks_failed",
@@ -300,7 +301,7 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
                 current=len(failed),
                 threshold=ALERT_THRESHOLDS["tasks_failed"],
                 target=AlertTarget(type="task", label="任务中心", to="/tasks?status=failed"),
-                latest_event_at=failed[-1].created_at,
+                latest_event_at=failed[-1][0],
             )
         )
 

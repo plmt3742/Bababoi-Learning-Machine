@@ -277,7 +277,32 @@ def reveal_ai_log_raw(
 # --- 审计导出（ADM-008） ----------------------------------------------------
 
 
-@router.get("/audit/export.csv")
+@router.get(
+    "/audit/export.csv",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "UTF-8 BOM CSV，最多 1000 行",
+            "content": {
+                "text/csv": {"schema": {"type": "string", "format": "binary"}}
+            },
+            "headers": {
+                "X-Total-Count": {
+                    "description": "匹配总数（截断前）",
+                    "schema": {"type": "integer"},
+                },
+                "X-Truncated": {
+                    "description": "是否截断到 1000 行",
+                    "schema": {"type": "string", "enum": ["true", "false"]},
+                },
+                "Content-Disposition": {
+                    "description": "附件文件名",
+                    "schema": {"type": "string"},
+                },
+            },
+        }
+    },
+)
 def export_audit_csv(
     request: Request,
     q: str | None = Query(default=None, max_length=64),

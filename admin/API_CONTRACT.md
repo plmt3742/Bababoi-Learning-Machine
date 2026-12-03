@@ -416,7 +416,7 @@ Alerts are **derived from real data**; acknowledgement state is stored in `admin
 ]
 ```
 
-Derive at least: `tasks_failed`, `password_pending`, `ai_latency` (P95 > 45s in 1h),
+Derive at least: `tasks_failed` (window/latest event use `finished_at`, fallback `created_at`), `password_pending`, `ai_latency` (P95 > 45s in 1h),
 `ai_error_rate` (>10% error+invalid in 1h). If a condition is no longer true, omit the alert.
 An ack only covers the current incident: if a newer event arrives after `acknowledged_at`
 (new failed task, pending request, or bad AI call), status returns to `active`.
