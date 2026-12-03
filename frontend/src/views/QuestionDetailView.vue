@@ -19,6 +19,11 @@ import MarkdownRenderer from '../components/common/MarkdownRenderer.vue'
 import QuestionSourceImage from '../components/question/QuestionSourceImage.vue'
 import HomeMascot from '../components/home/HomeMascot.vue'
 import { clearOrbStatus, setOrbStatus, type OrbStatus } from '../composables/useOrbStatus'
+import {
+  buildQuestionTrailCrumbs,
+  clearNavTrail,
+  setNavTrail,
+} from '../composables/useNavTrail'
 import StatusChip from '../components/common/StatusChip.vue'
 import GenerationProgress from '../components/ai/GenerationProgress.vue'
 import GenerationSegments from '../components/ai/GenerationSegments.vue'
@@ -348,6 +353,7 @@ async function loadQuestion(): Promise<void> {
     notFound.value = true
     errorMessage.value = ''
     question.value = null
+    clearNavTrail()
     return
   }
 
@@ -385,6 +391,7 @@ async function loadQuestion(): Promise<void> {
       errorCode.value = apiError.code
       question.value = null
     }
+    clearNavTrail()
   } finally {
     if (token === loadToken) loading.value = false
   }
@@ -609,6 +616,7 @@ watch(
 watch(questionId, () => void loadQuestion(), { immediate: true })
 watch(question, (value) => {
   selectedSubject.value = value?.subject ?? ''
+  if (value) setNavTrail(buildQuestionTrailCrumbs(value, { currentQuestion: true }))
 })
 
 onBeforeUnmount(() => {
