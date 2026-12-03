@@ -117,6 +117,70 @@ export function masteryStatusForResults(
   return 'reviewing'
 }
 
+export interface DueMasteryGroup {
+  parentId: number
+  status: MasteryStatus
+}
+
+export interface DueMasterySyncResult {
+  synced: number
+  failedParentId: number | null
+  error: unknown
+}
+
+/** One due round can contain several generated questions of the same parent. */
+export function buildDueMasteryGroups(
+  results: ReadonlyArray<PracticeResultItem>,
+  dueItems: ReadonlyArray<{
+    generated_question: { id: number }
+    parent: { id: number }
+  }>,
+): DueMasteryGroup[] {
+  const parentByGenerated = new Map(
+    dueItems.map((item) => [item.generated_question.id, item.parent.id]),
+  )
+  const grouped = new Map<number, PracticeResultItem[]>()
+
+  for (const result of results) {
+    const parentId = parentByGenerated.get(result.generated_question_id)
+    if (parentId === undefined) continue
+    const list = grouped.get(parentId) ?? []
+    list.push(result)
+    grouped.set(parentId, list)
+  }
+
+  return [...grouped].map(([parentId, items]) => ({
+    parentId,
+    status: masteryStatusForResults(items),
+  }))
+}
+
+/** Sequential by design: stop at the first failure so the UI can retry the rest. */
+export async function applyDueMasteryGroups(
+  groups: ReadonlyArray<DueMasteryGroup>,
+  update: (parentId: number, status: MasteryStatus) => Promise<unknown>,
+): Promise<DueMasterySyncResult> {
+  let synced = 0
+
+  for (const group of groups) {
+    try {
+      await update(group.parentId, group.status)
+      synced += 1
+    } catch (error) {
+      return { synced, failedParentId: group.parentId, error }
+    }
+  }
+
+  return { synced, failedParentId: null, error: null }
+}
+
+/** A repeated submission is already recorded; advance instead of blocking the round. */
+export function resolvePracticeSubmitOutcome(
+  errorCode: string | null | undefined,
+): 'advance' | 'retry' {
+  return errorCode === 'PRACTICE_DUPLICATE' ? 'advance' : 'retry'
+}
+
 export const DUE_REVIEW_DAYS: Record<MasteryStatus, number> = {
   unmastered: 1,
   reviewing: 3,

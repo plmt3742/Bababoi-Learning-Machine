@@ -24,9 +24,12 @@ import type {
   StatsOverview,
 } from '../api/types'
 import {
+  applyDueMasteryGroups,
+  buildDueMasteryGroups,
   formatPracticeClock,
   masteryStatusForResults,
   parsePracticeId,
+  resolvePracticeSubmitOutcome,
   type PracticeResultItem,
 } from '../utils/practice'
 import { fillRecentSevenDays, formatAccuracy, summarizeTrend } from '../utils/stats'
@@ -61,7 +64,6 @@ const dueTotal = ref(0)
 const dueLoading = ref(false)
 const dueRefreshing = ref(false)
 const dueError = ref('')
-const dueUnavailable = ref(false)
 const dueMode = ref(false)
 const dueSessionQuestions = ref<GeneratedQuestion[]>([])
 const dueSyncedParents = ref(0)
@@ -217,19 +219,17 @@ async function loadDuePractice(mode: 'initial' | 'refresh' = 'initial'): Promise
   try {
     const result = await getDuePractice({ limit: 20 })
     if (token !== dueToken) return
-    dueUnavailable.value = false
     dueItems.value = result.items
     dueTotal.value = result.total
   } catch (cause) {
     if (token !== dueToken) return
     const apiError = normalizeApiError(cause)
-    if (apiError.status === 404) {
-      dueUnavailable.value = true
-      dueItems.value = []
-      dueTotal.value = 0
-    } else {
-      dueError.value = apiError.message
-    }
+    dueItems.value = []
+    dueTotal.value = 0
+    dueError.value =
+      apiError.status === 404
+        ? '待复习队列暂不可用（当前后端尚未提供该接口）'
+        : apiError.message
   } finally {
     if (token === dueToken) {
       dueLoading.value = false
@@ -350,20 +350,8 @@ async function syncMastery(): Promise<void> {
 async function syncDueMastery(): Promise<void> {
   if (!dueMode.value || results.value.length === 0 || masterySyncing.value) return
 
-  const parentByGenerated = new Map(
-    dueItems.value.map((item) => [item.generated_question.id, item.parent.id]),
-  )
-  const grouped = new Map<number, PracticeResultItem[]>()
-
-  for (const result of results.value) {
-    const parentId = parentByGenerated.get(result.generated_question_id)
-    if (parentId === undefined) continue
-    const list = grouped.get(parentId) ?? []
-    list.push(result)
-    grouped.set(parentId, list)
-  }
-
-  if (grouped.size === 0) return
+  const groups = buildDueMasteryGroups(results.value, dueItems.value)
+  if (groups.length === 0) return
 
   const token = ++masteryToken
   masterySyncing.value = true
@@ -371,18 +359,17 @@ async function syncDueMastery(): Promise<void> {
   dueSyncedParents.value = 0
 
   try {
-    let synced = 0
-    for (const [parentId, items] of grouped) {
-      await updateQuestion(parentId, { mastery_status: masteryStatusForResults(items) })
-      if (token !== masteryToken) return
-      synced += 1
-    }
-    masterySynced.value = true
-    dueSyncedParents.value = synced
-  } catch (cause) {
+    const outcome = await applyDueMasteryGroups(groups, (parentId, status) =>
+      updateQuestion(parentId, { mastery_status: status }),
+    )
     if (token !== masteryToken) return
-    masteryError.value = normalizeApiError(cause).message
-    masterySynced.value = false
+    dueSyncedParents.value = outcome.synced
+    if (outcome.failedParentId !== null) {
+      masteryError.value = normalizeApiError(outcome.error).message
+      masterySynced.value = false
+    } else {
+      masterySynced.value = true
+    }
   } finally {
     if (token === masteryToken) masterySyncing.value = false
   }
@@ -436,7 +423,7 @@ async function handleGrade(isCorrect: boolean, userAnswer: string | null): Promi
     recordAndAdvance(current.id, userAnswer, isCorrect, durationSeconds)
   } catch (cause) {
     const apiError = normalizeApiError(cause)
-    if (apiError.code === 'PRACTICE_DUPLICATE') {
+    if (resolvePracticeSubmitOutcome(apiError.code) === 'advance') {
       recordAndAdvance(current.id, userAnswer, isCorrect, durationSeconds)
     } else {
       submitError.value = apiError.message
@@ -588,7 +575,7 @@ onBeforeUnmount(() => {
         @refresh="handleHubRefresh"
       />
 
-      <div v-if="statsError" class="hub-alert" role="alert">
+      <div v-if="statsError && stats" class="hub-alert" role="alert">
         <span>学习数据暂不可用：{{ statsError }}</span>
         <button class="btn btn--quiet btn--sm" type="button" @click="loadPracticeStats('refresh')">
           重试
@@ -679,7 +666,7 @@ onBeforeUnmount(() => {
             </div>
 
             <div v-else class="overview-state">
-              <p>练习数据暂不可用。</p>
+              <p>{{ statsError || '练习数据暂不可用。' }}</p>
               <button
                 class="btn btn--quiet btn--sm"
                 type="button"
