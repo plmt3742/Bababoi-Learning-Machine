@@ -9,6 +9,7 @@ import QuestionBookDetail from '../components/question/QuestionBookDetail.vue'
 import QuestionEntryRow from '../components/question/QuestionEntryRow.vue'
 import QuestionWeekBars from '../components/question/QuestionWeekBars.vue'
 import HomeMascot from '../components/home/HomeMascot.vue'
+import { setNavTrail } from '../composables/useNavTrail'
 import { listAllQuestions, listQuestions } from '../api/questions'
 import { listSubjects } from '../api/subjects'
 import { normalizeApiError } from '../api/errors'
@@ -420,6 +421,18 @@ function formatRowTime(value: string): string {
   const pad = (part: number): string => String(part).padStart(2, '0')
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
+
+watch(
+  () => readQueryValue(route.query.subject),
+  (value) => {
+    setNavTrail(
+      value
+        ? [{ key: 'book', label: value, title: `错题本：${value}`, current: true }]
+        : [],
+    )
+  },
+  { immediate: true },
+)
 
 watch([keyword, tag], () => {
   scheduleSearch()

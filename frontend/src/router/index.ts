@@ -39,7 +39,7 @@ const router = createRouter({
           path: 'questions',
           name: 'questions',
           component: () => import('../views/QuestionListView.vue'),
-          meta: { title: '错题本', navKey: 'questions', requiresAuth: true },
+          meta: { title: '错题本', navKey: 'questions', navTrail: true, requiresAuth: true },
         },
         {
           path: 'questions/new',
@@ -63,7 +63,7 @@ const router = createRouter({
           path: 'questions/:id',
           name: 'question-detail',
           component: () => import('../views/QuestionDetailView.vue'),
-          meta: { title: '错题详情', navKey: 'questions', requiresAuth: true },
+          meta: { title: '错题详情', navKey: 'questions', navTrail: true, requiresAuth: true },
         },
         {
           path: 'questions/:id/edit',
@@ -75,7 +75,7 @@ const router = createRouter({
           path: 'practice/:id?',
           name: 'practice',
           component: () => import('../views/PracticeView.vue'),
-          meta: { title: '练习', navKey: 'practice', requiresAuth: true },
+          meta: { title: '练习', navKey: 'practice', navTrail: true, requiresAuth: true },
         },
         {
           path: 'stats',

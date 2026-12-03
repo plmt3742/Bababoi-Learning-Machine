@@ -34,6 +34,11 @@ import {
 } from '../utils/practice'
 import { fillRecentSevenDays, formatAccuracy, summarizeTrend } from '../utils/stats'
 import { clearOrbStatus, setOrbStatus } from '../composables/useOrbStatus'
+import {
+  buildQuestionTrailCrumbs,
+  clearNavTrail,
+  setNavTrail,
+} from '../composables/useNavTrail'
 
 const SESSION_LIMIT = 6
 
@@ -508,6 +513,35 @@ watch(
 )
 
 watch(rawQuestionId, () => void loadPractice(), { immediate: true })
+
+watch(
+  [question, dueMode, totalQuestions],
+  () => {
+    if (dueMode.value) {
+      setNavTrail([
+        {
+          key: 'due',
+          label: '今日待复习',
+          title: `今日待复习 · 本轮 ${totalQuestions.value} 道`,
+          current: true,
+        },
+      ])
+      return
+    }
+
+    if (question.value) {
+      setNavTrail(
+        buildQuestionTrailCrumbs(question.value, {
+          questionTo: `/questions/${question.value.id}`,
+        }),
+      )
+      return
+    }
+
+    clearNavTrail()
+  },
+  { immediate: true },
+)
 
 watchEffect(() => {
   if (!hasQuestionParam.value && !dueMode.value) {

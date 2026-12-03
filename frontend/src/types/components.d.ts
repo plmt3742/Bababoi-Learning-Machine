@@ -64,6 +64,7 @@ declare module 'vue' {
     MathEditor: typeof import('./../components/question/MathEditor.vue')['default']
     MathInserter: typeof import('./../components/question/MathInserter.vue')['default']
     MermaidDiagram: typeof import('./../components/common/MermaidDiagram.vue')['default']
+    NavTrail: typeof import('./../components/layout/NavTrail.vue')['default']
     PageHeader: typeof import('./../components/common/PageHeader.vue')['default']
     PlaceholderPanel: typeof import('./../components/common/PlaceholderPanel.vue')['default']
     PracticeLaunchHero: typeof import('./../components/practice/PracticeLaunchHero.vue')['default']
