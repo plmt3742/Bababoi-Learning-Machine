@@ -34,6 +34,10 @@ const lead = computed(() => {
 })
 
 const canStart = computed(() => !props.dueLoading && !props.dueError && props.dueItems.length > 0)
+
+const subjectScopeText = computed(() =>
+  props.dueTotal > props.dueItems.length ? '学科计数按队首 20 道' : '按掌握度与上次练习排序',
+)
 </script>
 
 <template>
@@ -118,7 +122,7 @@ const canStart = computed(() => !props.dueLoading && !props.dueError && props.du
 
       <p v-else class="launch__panel-state">今天已清空</p>
 
-      <p class="launch__fact">按掌握度与上次练习排序</p>
+      <p class="launch__fact">{{ subjectScopeText }}</p>
     </aside>
   </section>
 </template>
