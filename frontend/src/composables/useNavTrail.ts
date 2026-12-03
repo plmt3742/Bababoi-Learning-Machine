@@ -54,7 +54,8 @@ export function buildQuestionTrailCrumbs(
     limit?: number
   } = {},
 ): NavTrailCrumb[] {
-  const book = question.subject.trim() || '待分类'
+  const rawBook = question.subject.trim()
+  const book = rawBook || '待分类'
   const readable = previewStem(question.content_md, 80)
   const label = previewStem(question.content_md, options.limit ?? 18)
 
@@ -63,7 +64,9 @@ export function buildQuestionTrailCrumbs(
       key: 'book',
       label: book,
       title: `错题本：${book}`,
-      to: { name: 'questions', query: { subject: book } },
+      to: rawBook
+        ? { name: 'questions', query: { subject: rawBook } }
+        : { name: 'questions' },
     },
     {
       key: 'question',

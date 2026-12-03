@@ -39,5 +39,6 @@ describe('buildQuestionTrailCrumbs', () => {
     const [book] = buildQuestionTrailCrumbs({ ...question, subject: '  ' })
 
     expect(book.label).toBe('待分类')
+    expect(book.to).toEqual({ name: 'questions' })
   })
 })
