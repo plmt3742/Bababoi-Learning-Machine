@@ -10,6 +10,11 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const errorCode = ref<string | null>(null)
+  const mustChangePassword = ref(false)
+  // TODO(32 §3.1): UserResponse does not expose this yet. Until R1 lands,
+  // the backend TEMP_PASSWORD_EXPIRED 403 remains the authoritative fallback.
+  const tempPasswordExpiresAt = ref<string | null>(null)
 
   const isAuthenticated = computed(() => token.value !== null)
 
@@ -17,13 +22,20 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = response.access_token
     setAuthToken(response.access_token)
     user.value = response.user
+    mustChangePassword.value =
+      response.must_change_password === true || response.user.must_change_password === true
+    tempPasswordExpiresAt.value = response.user.temp_password_expires_at ?? null
     error.value = null
+    errorCode.value = null
   }
 
   function clearSession(): void {
     token.value = null
     user.value = null
     error.value = null
+    errorCode.value = null
+    mustChangePassword.value = false
+    tempPasswordExpiresAt.value = null
     clearAuthToken()
   }
 
@@ -38,6 +50,7 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (cause) {
       const apiError = normalizeApiError(cause)
       error.value = apiError.message
+      errorCode.value = apiError.code
       throw apiError
     } finally {
       loading.value = false
@@ -55,6 +68,7 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (cause) {
       const apiError = normalizeApiError(cause)
       error.value = apiError.message
+      errorCode.value = apiError.code
       throw apiError
     } finally {
       loading.value = false
@@ -72,11 +86,16 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const currentUser = await authApi.me()
       user.value = currentUser
+      mustChangePassword.value = currentUser.must_change_password === true
+      tempPasswordExpiresAt.value = currentUser.temp_password_expires_at ?? null
       return currentUser
     } catch (cause) {
       const apiError = normalizeApiError(cause)
-      if (apiError.status === 401) clearSession()
-      else error.value = apiError.message
+      if (apiError.status === 401 || apiError.code === 'ACCOUNT_DISABLED') clearSession()
+      else {
+        error.value = apiError.message
+        errorCode.value = apiError.code
+      }
       throw apiError
     } finally {
       loading.value = false
@@ -104,6 +123,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearError(): void {
     error.value = null
+    errorCode.value = null
+  }
+
+  /** FE-040: a 403 PASSWORD_CHANGE_REQUIRED means the session is valid but gated. */
+  function markPasswordChangeRequired(): void {
+    mustChangePassword.value = true
   }
 
   return {
@@ -112,11 +137,15 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     loading,
     error,
+    errorCode,
+    mustChangePassword,
+    tempPasswordExpiresAt,
     login,
     register,
     fetchMe,
     logout,
     restore,
     clearError,
+    markPasswordChangeRequired,
   }
 })

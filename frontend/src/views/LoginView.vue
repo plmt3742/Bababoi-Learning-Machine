@@ -5,6 +5,7 @@ import type { FieldRule, FormInstance } from '@arco-design/web-vue'
 import { IconLock, IconUser } from '@arco-design/web-vue/es/icon'
 import BrandMark from '../components/layout/BrandMark.vue'
 import { useAuthStore } from '../stores/auth'
+import { safeRedirectPath } from '../utils/redirect'
 
 type AuthMode = 'login' | 'register'
 
@@ -15,7 +16,10 @@ const auth = useAuthStore()
 const formRef = ref<FormInstance>()
 const activeKey = ref<AuthMode>('login')
 const passwordChanged = ref(route.query.password_changed === '1')
-const showForgot = ref(false)
+const tempPasswordExpiredNotice = computed(
+  () => route.query.notice === 'temp-password-expired',
+)
+const accountDisabledNotice = computed(() => route.query.notice === 'account-disabled')
 const form = reactive({
   username: '',
   password: '',
@@ -39,17 +43,9 @@ const rules: Record<string, FieldRule[]> = {
   ],
 }
 
-/** Only same-origin absolute paths are allowed, so `?redirect=` cannot be an open redirect. */
-function resolveRedirect(value: unknown): string {
-  if (typeof value !== 'string') return '/'
-  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return '/'
-  return value
-}
-
 function handleTabChange(key: string | number): void {
   activeKey.value = key === 'register' ? 'register' : 'login'
   passwordChanged.value = false
-  showForgot.value = false
   auth.clearError()
   formRef.value?.clearValidate()
 }
@@ -69,7 +65,7 @@ async function handleSubmit(): Promise<void> {
     if (isRegister.value) await auth.register(payload)
     else await auth.login(payload)
 
-    await router.replace(resolveRedirect(route.query.redirect))
+    await router.replace(safeRedirectPath(route.query.redirect))
   } catch {
     // The auth store normalizes the error; the inline error panel renders auth.error.
   }
@@ -108,6 +104,32 @@ async function handleSubmit(): Promise<void> {
         <div v-if="passwordChanged" class="login-view__notice" role="status">
           <span class="login-view__notice-mark" aria-hidden="true"></span>
           <span>密码已更新，请用新密码重新登录。</span>
+        </div>
+      </Transition>
+
+      <Transition name="notice-pop">
+        <div
+          v-if="tempPasswordExpiredNotice && !isRegister"
+          class="login-view__notice login-view__notice--danger"
+          role="alert"
+        >
+          <span class="login-view__notice-mark" aria-hidden="true"></span>
+          <span>
+            临时密码已过期，请
+            <RouterLink class="login-view__inline-link" to="/forgot-password">重新提交申请</RouterLink>
+            。
+          </span>
+        </div>
+      </Transition>
+
+      <Transition name="notice-pop">
+        <div
+          v-if="accountDisabledNotice && !isRegister"
+          class="login-view__notice login-view__notice--danger"
+          role="alert"
+        >
+          <span class="login-view__notice-mark" aria-hidden="true"></span>
+          <span>账号已被禁用，请联系项目管理员处理。</span>
         </div>
       </Transition>
 
@@ -171,31 +193,22 @@ async function handleSubmit(): Promise<void> {
         </a-form-item>
 
         <div v-if="!isRegister" class="login-view__forgot">
-          <button
-            type="button"
-            class="login-view__forgot-link"
-            :aria-expanded="showForgot"
-            aria-controls="login-forgot-note"
-            @click="showForgot = !showForgot"
-          >
+          <RouterLink class="login-view__forgot-link" to="/forgot-password">
             忘记密码？
-          </button>
-          <Transition name="notice-slide">
-            <p
-              v-if="showForgot"
-              id="login-forgot-note"
-              class="login-view__forgot-note"
-              role="note"
-            >
-              忘记密码需要管理员授权：请联系项目管理员核验身份后重置。当前版本不提供邮箱自助重置。
-            </p>
-          </Transition>
+          </RouterLink>
         </div>
 
         <Transition name="notice-pop">
           <div v-if="auth.error" class="login-view__error" role="alert">
             <span class="login-view__error-mark" aria-hidden="true"></span>
-            <span>{{ auth.error }}</span>
+            <span>
+              {{ auth.error }}
+              <template v-if="auth.errorCode === 'TEMP_PASSWORD_EXPIRED'">
+                <RouterLink class="login-view__inline-link" to="/forgot-password">
+                  重新提交密码申请
+                </RouterLink>
+              </template>
+            </span>
           </div>
         </Transition>
 
@@ -346,6 +359,20 @@ async function handleSubmit(): Promise<void> {
   background: currentColor;
 }
 
+.login-view__notice--danger {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}
+
+.login-view__inline-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
 .login-view__forgot {
   display: flex;
   flex-direction: column;
@@ -368,19 +395,6 @@ async function handleSubmit(): Promise<void> {
 
 .login-view__forgot-link:hover {
   color: var(--color-primary-hover);
-}
-
-.login-view__forgot-note {
-  align-self: stretch;
-  padding: 10px var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-  text-align: left;
-  text-wrap: pretty;
 }
 
 .login-view__switch {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { nextTick, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { nextTick, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { changePassword } from '../../api/auth'
 import { normalizeApiError } from '../../api/errors'
 import { useAuthStore } from '../../stores/auth'
@@ -10,6 +10,7 @@ import {
   validateChangePasswordInput,
 } from '../../utils/password'
 import type { ChangePasswordField } from '../../utils/password'
+import { safeRedirectPath } from '../../utils/redirect'
 
 const FIELD_IDS: Record<ChangePasswordField, string> = {
   current_password: 'change-password-current',
@@ -19,6 +20,9 @@ const FIELD_IDS: Record<ChangePasswordField, string> = {
 
 const FIELD_ORDER: ChangePasswordField[] = ['current_password', 'new_password', 'confirm_password']
 
+const props = withDefaults(defineProps<{ forced?: boolean }>(), { forced: false })
+
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
@@ -42,6 +46,10 @@ function focusFirstError(): void {
   if (!field) return
   document.getElementById(FIELD_IDS[field])?.focus()
 }
+
+onMounted(() => {
+  if (props.forced) void nextTick(() => document.getElementById(FIELD_IDS.current_password)?.focus())
+})
 
 async function handleSubmit(): Promise<void> {
   if (saving.value || unavailable.value) return
@@ -72,8 +80,12 @@ async function handleSubmit(): Promise<void> {
     form.currentPassword = ''
     form.newPassword = ''
     form.confirmPassword = ''
+    const redirect = safeRedirectPath(route.query.redirect, '')
     auth.logout()
-    await router.replace({ name: 'login', query: { password_changed: '1' } })
+    await router.replace({
+      name: 'login',
+      query: { password_changed: '1', ...(redirect ? { redirect } : {}) },
+    })
   } catch (cause) {
     const apiError = normalizeApiError(cause)
 
@@ -99,7 +111,12 @@ async function handleSubmit(): Promise<void> {
 <template>
   <div class="change-password">
     <p class="change-password__intro">
-      输入当前密码即可修改为新密码。修改成功后当前登录会退出，请用新密码重新登录。忘记当前密码请联系项目管理员授权重置。
+      <template v-if="forced">
+        当前使用管理员发放的临时密码。请在这里设置自己的新密码；修改成功后需要用新密码重新登录。
+      </template>
+      <template v-else>
+        输入当前密码即可修改为新密码。修改成功后当前登录会退出，请用新密码重新登录。忘记当前密码请提交密码申请等待管理员授权重置。
+      </template>
     </p>
 
     <div v-if="unavailable" class="change-password__alert" role="status">

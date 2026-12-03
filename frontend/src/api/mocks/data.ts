@@ -284,6 +284,8 @@ export function createMockState(): MockState {
         password: 'password123',
         email: 'student01@example.com',
         created_at: '2026-10-20T08:00:00Z',
+        role: 'student',
+        must_change_password: false,
       },
     ],
     questions,
