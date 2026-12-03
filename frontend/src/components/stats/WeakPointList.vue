@@ -31,7 +31,13 @@ function rank(index: number): string {
             </span>
 
             <span class="weak__meta">
-              <span class="tag tag--unmastered">错 {{ point.wrong_count }} 次</span>
+              <span class="weak__wrong">
+                <small>错误</small>
+                <span class="weak__wrong-value">
+                  <b>{{ point.wrong_count }}</b
+                  ><span>次</span>
+                </span>
+              </span>
               <span class="weak__meta-line">
                 练习 {{ point.total_count }} 次 · 正确率
                 {{ formatAccuracy(point.accuracy, point.total_count) }}
@@ -173,14 +179,47 @@ function rank(index: number): string {
   display: flex;
   align-items: flex-end;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
   padding-left: 16px;
   border-left: 1px solid var(--color-border);
 }
 
-.weak__meta .tag {
-  height: 24px;
+.weak__wrong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.weak__wrong small {
+  color: var(--color-text-3);
+  font-size: 10px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.weak__wrong-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  color: var(--color-danger-text);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.weak__wrong-value b {
+  font-size: 21px;
+  line-height: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.weak__wrong-value span {
+  color: var(--color-text-3);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 400;
 }
 
 .weak__meta-line {

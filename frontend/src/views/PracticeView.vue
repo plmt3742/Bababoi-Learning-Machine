@@ -29,17 +29,8 @@ import {
   parsePracticeId,
   type PracticeResultItem,
 } from '../utils/practice'
-import {
-  fillRecentSevenDays,
-  formatAccuracy,
-  summarizeTrend,
-} from '../utils/stats'
+import { fillRecentSevenDays, formatAccuracy, summarizeTrend } from '../utils/stats'
 import { clearOrbStatus, setOrbStatus } from '../composables/useOrbStatus'
-import {
-  buildQuestionTrailCrumbs,
-  clearNavTrail,
-  setNavTrail,
-} from '../composables/useNavTrail'
 
 const SESSION_LIMIT = 6
 
@@ -139,7 +130,9 @@ const dueRoundCount = computed(() => Math.min(SESSION_LIMIT, dueItems.value.leng
 const trendPoints = computed(() => fillRecentSevenDays(stats.value?.recent_trend ?? []))
 const week = computed(() => summarizeTrend(trendPoints.value))
 const topWeak = computed(() => stats.value?.weak_knowledge_points[0] ?? null)
-const weekAccuracyText = computed(() => formatAccuracy(week.value.accuracy, week.value.practiceCount))
+const weekAccuracyText = computed(() =>
+  formatAccuracy(week.value.accuracy, week.value.practiceCount),
+)
 
 const hubBusy = computed(() => statsRefreshing.value || dueRefreshing.value)
 const hubLoading = computed(() => statsLoading.value || dueLoading.value)
@@ -529,35 +522,6 @@ watch(
 
 watch(rawQuestionId, () => void loadPractice(), { immediate: true })
 
-watch(
-  [question, dueMode, totalQuestions, hasQuestionParam],
-  () => {
-    if (dueMode.value) {
-      setNavTrail([
-        {
-          key: 'due',
-          label: '今日待复习',
-          title: `今日待复习 · 本轮 ${totalQuestions.value} 道`,
-          current: true,
-        },
-      ])
-      return
-    }
-
-    if (question.value) {
-      setNavTrail(
-        buildQuestionTrailCrumbs(question.value, {
-          questionTo: `/questions/${question.value.id}`,
-        }),
-      )
-      return
-    }
-
-    if (!hasQuestionParam.value) clearNavTrail()
-  },
-  { immediate: true },
-)
-
 watchEffect(() => {
   if (!hasQuestionParam.value && !dueMode.value) {
     clearOrbStatus('practice')
@@ -579,9 +543,7 @@ watchEffect(() => {
       mode: 'success',
       label: '本轮练习完成',
       description: `共 ${results.value.length} 题 · 答对 ${correctCount.value} · 正确率 ${
-        results.value.length > 0
-          ? Math.round((correctCount.value / results.value.length) * 100)
-          : 0
+        results.value.length > 0 ? Math.round((correctCount.value / results.value.length) * 100) : 0
       }%`,
       progress: 100,
     })
@@ -628,11 +590,7 @@ onBeforeUnmount(() => {
 
       <div v-if="statsError" class="hub-alert" role="alert">
         <span>学习数据暂不可用：{{ statsError }}</span>
-        <button
-          class="btn btn--quiet btn--sm"
-          type="button"
-          @click="loadPracticeStats('refresh')"
-        >
+        <button class="btn btn--quiet btn--sm" type="button" @click="loadPracticeStats('refresh')">
           重试
         </button>
       </div>
@@ -676,11 +634,7 @@ onBeforeUnmount(() => {
               </li>
             </ol>
             <div class="due-actions">
-              <button
-                class="btn btn--outline btn--sm"
-                type="button"
-                @click="startDuePractice"
-              >
+              <button class="btn btn--outline btn--sm" type="button" @click="startDuePractice">
                 开始本轮 · {{ dueRoundCount }} 题
               </button>
             </div>
@@ -688,58 +642,54 @@ onBeforeUnmount(() => {
 
           <div v-else class="due-empty">
             <span>今天没有待复习题目。可以先从错题本挑一道，练完会重新进入队列。</span>
-            <RouterLink class="btn btn--quiet btn--sm" to="/questions">
-              去错题本
-            </RouterLink>
+            <RouterLink class="btn btn--quiet btn--sm" to="/questions"> 去错题本 </RouterLink>
           </div>
         </section>
 
         <section class="block" aria-labelledby="practice-overview-title">
-            <SectionHead
-              index="02"
-              title="练习概览"
-              title-id="practice-overview-title"
-              meta="近 7 天"
-            />
-            <div class="paper overview-card">
-              <template v-if="stats">
-                <div class="overview-card__chart">
-                  <HomePulseChart :points="trendPoints" />
-                </div>
-                <div class="overview-card__body">
-                  <p class="overview-card__lead">
-                    <b>{{ week.practiceCount }}</b> 次练习
-                    <span aria-hidden="true">·</span>
-                    正确率 {{ weekAccuracyText }}
-                  </p>
-                  <p v-if="topWeak" class="overview-card__weak">
-                    优先复习 <b>{{ topWeak.name }}</b> · 错 {{ topWeak.wrong_count }} 次
-                  </p>
-                  <p v-else class="overview-card__weak">完成练习后，这里会给出优先复习的知识点。</p>
-                  <RouterLink class="overview-card__link" to="/stats">
-                    查看完整统计 →
-                  </RouterLink>
-                </div>
-              </template>
-
-              <div v-else-if="statsLoading" class="overview-skeleton" aria-hidden="true">
-                <span class="sk sk--bars" />
-                <span class="sk sk--line" />
-                <span class="sk sk--line sk--line--short" />
+          <SectionHead
+            index="02"
+            title="练习概览"
+            title-id="practice-overview-title"
+            meta="近 7 天"
+          />
+          <div class="paper overview-card">
+            <template v-if="stats">
+              <div class="overview-card__chart">
+                <HomePulseChart :points="trendPoints" />
               </div>
-
-              <div v-else class="overview-state">
-                <p>练习数据暂不可用。</p>
-                <button
-                  class="btn btn--quiet btn--sm"
-                  type="button"
-                  @click="loadPracticeStats('initial')"
-                >
-                  重新读取
-                </button>
+              <div class="overview-card__body">
+                <p class="overview-card__lead">
+                  <b>{{ week.practiceCount }}</b> 次练习
+                  <span aria-hidden="true">·</span>
+                  正确率 {{ weekAccuracyText }}
+                </p>
+                <p v-if="topWeak" class="overview-card__weak">
+                  优先复习 <b>{{ topWeak.name }}</b> · 错 {{ topWeak.wrong_count }} 次
+                </p>
+                <p v-else class="overview-card__weak">完成练习后，这里会给出优先复习的知识点。</p>
+                <RouterLink class="overview-card__link" to="/stats"> 查看完整统计 → </RouterLink>
               </div>
+            </template>
+
+            <div v-else-if="statsLoading" class="overview-skeleton" aria-hidden="true">
+              <span class="sk sk--bars" />
+              <span class="sk sk--line" />
+              <span class="sk sk--line sk--line--short" />
             </div>
-          </section>
+
+            <div v-else class="overview-state">
+              <p>练习数据暂不可用。</p>
+              <button
+                class="btn btn--quiet btn--sm"
+                type="button"
+                @click="loadPracticeStats('initial')"
+              >
+                重新读取
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
     </template>
 
