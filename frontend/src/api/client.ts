@@ -20,7 +20,20 @@ const apiClient = axios.create({
 
 export type UnauthorizedHandler = (error: ApiError) => void
 
+/**
+ * FE-040: business endpoints answer 403 when a temporary password must be
+ * changed or has expired. These are session-state transitions, not generic
+ * request failures, so main.ts registers handlers that keep/kill the token and
+ * route the user to the right screen.
+ */
+export interface AuthGateHandlers {
+  onPasswordChangeRequired?: () => void
+  onTempPasswordExpired?: () => void
+  onAccountDisabled?: () => void
+}
+
 let unauthorizedHandler: UnauthorizedHandler | null = null
+let authGateHandlers: AuthGateHandlers | null = null
 let fallbackRedirectScheduled = false
 
 /**
@@ -29,6 +42,34 @@ let fallbackRedirectScheduled = false
  */
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
   unauthorizedHandler = handler
+}
+
+export function setAuthGateHandlers(handlers: AuthGateHandlers | null): void {
+  authGateHandlers = handlers
+}
+
+function handleAuthGate(apiError: ApiError, url: string | undefined): void {
+  if (apiError.status !== 403) return
+
+  if (apiError.code === 'PASSWORD_CHANGE_REQUIRED') {
+    authGateHandlers?.onPasswordChangeRequired?.()
+    return
+  }
+
+  if (apiError.code === 'TEMP_PASSWORD_EXPIRED') {
+    // Login already reports this error inline; clearing the token and
+    // re-routing from inside the login request would wipe the form.
+    if (url && isAuthEndpoint(url) && url.endsWith('/auth/login')) return
+    clearAuthToken()
+    authGateHandlers?.onTempPasswordExpired?.()
+    return
+  }
+
+  if (apiError.code === 'ACCOUNT_DISABLED') {
+    if (url && isAuthEndpoint(url) && url.endsWith('/auth/login')) return
+    clearAuthToken()
+    authGateHandlers?.onAccountDisabled?.()
+  }
 }
 
 function isAuthEndpoint(url: string | undefined): boolean {
@@ -65,6 +106,8 @@ apiClient.interceptors.response.use(
       if (unauthorizedHandler) unauthorizedHandler(apiError)
       else redirectToLoginFallback()
     }
+
+    handleAuthGate(apiError, url)
 
     return Promise.reject(apiError)
   },

@@ -19,6 +19,12 @@ const router = createRouter({
       meta: { title: '登录' },
     },
     {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: () => import('../views/ForgotPasswordView.vue'),
+      meta: { title: '找回密码' },
+    },
+    {
       path: '/',
       component: AppShell,
       children: [
@@ -103,7 +109,29 @@ router.beforeEach((to) => {
     }
   }
 
+  // FE-040: /auth/me is exempt from the temporary-password gate, so an expired
+  // temporary password must be detected here before the change-password form.
+  if (auth.isAuthenticated && auth.tempPasswordExpired) {
+    auth.logout()
+    return { name: 'login', query: { notice: 'temp-password-expired' } }
+  }
+
   if (auth.isAuthenticated && to.name === 'login') {
+    return auth.mustChangePassword
+      ? { name: 'settings', query: { password: 'change' } }
+      : { name: 'home' }
+  }
+
+  // FE-040: while a temporary password is active the backend only allows
+  // /auth/me, /auth/change-password and /auth/logout. Send every authenticated
+  // page to the password section of settings, keeping the token alive.
+  if (auth.isAuthenticated && auth.mustChangePassword) {
+    if (to.name === 'settings') return true
+    return { name: 'settings', query: { password: 'change' } }
+  }
+
+  // A signed-in account has no use for the public recovery form.
+  if (auth.isAuthenticated && to.name === 'forgot-password') {
     return { name: 'home' }
   }
 

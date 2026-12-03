@@ -47,9 +47,16 @@ function fallbackCodeForStatus(status: number): string {
   if (status === 403) return 'FORBIDDEN'
   if (status === 404) return 'NOT_FOUND'
   if (status === 409) return 'CONFLICT'
+  if (status === 413) return 'UPLOAD_TOO_LARGE'
   if (status === 429) return 'RATE_LIMITED'
   if (status >= 500) return 'INTERNAL_ERROR'
   return 'REQUEST_FAILED'
+}
+
+/** 413 often comes from nginx without the JSON envelope, so keep a human message. */
+function fallbackMessageForStatus(status: number, message: string): string {
+  if (status === 413) return '图片太大，请压缩或裁剪后重试'
+  return message || FALLBACK_MESSAGE
 }
 
 export function normalizeApiError(error: unknown): ApiError {
@@ -94,7 +101,7 @@ export function normalizeApiError(error: unknown): ApiError {
     return new ApiError(
       status,
       fallbackCodeForStatus(status),
-      error.message || FALLBACK_MESSAGE,
+      fallbackMessageForStatus(status, error.message),
       requestId,
     )
   }

@@ -17,6 +17,7 @@ import type {
   ImageUploadResult,
   LoginPayload,
   MasteryStatus,
+  PasswordResetSubmitPayload,
   PreferenceSettings,
   PracticeRecord,
   PracticeRecordCreate,
@@ -353,6 +354,9 @@ function toPublicUser(user: MockUser): User {
     username: user.username,
     email: user.email,
     created_at: user.created_at,
+    role: user.role,
+    must_change_password: user.must_change_password,
+    temp_password_expires_at: user.temp_password_expires_at ?? null,
   }
 }
 
@@ -361,6 +365,7 @@ function authResponse(user: MockUser): AuthResponse {
     access_token: issueToken(user),
     token_type: 'bearer',
     user: toPublicUser(user),
+    must_change_password: user.must_change_password,
   }
 }
 
@@ -964,6 +969,8 @@ export function setupMocks(): void {
       password: body.password,
       email: body.email?.trim() || null,
       created_at: nowIso(),
+      role: 'student',
+      must_change_password: false,
     }
     state.nextUserId += 1
     state.users.push(user)
@@ -985,6 +992,15 @@ export function setupMocks(): void {
     }
 
     return [200, authResponse(user)]
+  })
+
+  // FE-040：公开密码申请在 mock 下也返回固定 202，不区分账号是否存在。
+  adapter.onPost('/auth/password-reset-requests').reply((config) => {
+    const body = readBody<PasswordResetSubmitPayload>(config)
+    if (!body || typeof body.username !== 'string' || body.username.trim().length < 3) {
+      return apiError(400, 'VALIDATION_ERROR', '请填写用户名')
+    }
+    return [202, { message: '如果账号存在，申请已提交' }]
   })
 
   adapter.onGet('/auth/me').reply((config) => {
