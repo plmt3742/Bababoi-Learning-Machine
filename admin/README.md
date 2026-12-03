@@ -10,7 +10,7 @@
 - 前端是独立 Vue 3 + Vite + TS + Arco 应用，保留 Calm Academic 视觉。
 - 所有页面已从 mock 数据切到真实 API 层；`src/mock/data.ts` 已删除。
 - 管理员登录、总览、用户、密码申请、内容、任务、AI 日志、审计、告警、系统健康均已接线。
-- 后端 ADM-002 地基已合（#123）：`users.role`、`require_admin`、管理员登录与审计基础；只读端点 #124 已合，写端点与完整 `/api/v1/admin/*` 联调未完成。关闭演示模式后，未实现端点仍会 404，这不是前端回退。
+- 后端 ADM-002 地基已合（#123）：`users.role`、`require_admin`、管理员登录与审计基础；只读端点 #124、密码审批 #145、内容治理（`/admin/questions` + moderation）已合。前端已接线的 8 个端点（用户禁用/强制下线、任务重试/取消、AI raw、审计 CSV、告警 ack/unack）已由 PR #149 实现，当前 CI 绿但分支 CONFLICTING，待解冲突合并；合并前这些按钮仍可能 404。逐项验收见 `../docs/agent/32-frontend-backend-requirements-20261203.md` §4。
 - 本地演示模式会拦截 `/api/v1/admin/*`，可直接看完整页面；数据只在内存里，刷新会重置。
 - 前端 `pnpm typecheck` 与 `pnpm build` 通过；真实 E2E 待后端写端点完成后进行。
 
@@ -112,5 +112,5 @@ admin/
 ## 已知未完成
 
 - 后端只读/写端点（overview/users/tasks/ai-logs/audit/system 等）见 #124 等，仍在合入；真实端到端联调未完成。
-- 密码申请审批、内容审核、告警确认等写端点待后端。
+- 密码申请审批、内容审核已可用；用户禁用/强制下线、任务重试/取消、AI raw、审计 CSV、告警确认由 PR #149 实现，待合并（32 号单 §4）。
 - 部分后端合同没有的聚合指标在页面上显示 `—`，不编造数字。

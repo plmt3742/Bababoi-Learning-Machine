@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 status: active
 read_when: 每天开工领取任务；每天收工更新状态；周会同步进度
 ---
@@ -37,6 +37,7 @@ ID:
 > 2026-11-13 同步：main 已合 #60/#61/#63/#64/#62/#58/#65/#68/#69/#70 与 #67（`be4dcf8`）；待合 #66（文档）、缓存（分支已就绪，待开 PR）。
 > 2026-11-14 同步：staging 已上线 `http://47.107.30.226`（宿主机 nginx + api 容器，真 Key 已切并跑通真图识图）；#71 已合 `7ab9cf9`；待合 #66、部署 PR #72。
 > 2026-11-15 同步：main 已合 #71（识图缓存）、#73（BYOK）、#66（16/17 归档）；staging 已写入 `SETTINGS_ENCRYPTION_KEY`，待重建镜像启用 BYOK；部署脚手架 #72 已合（`bbdb7e1`）。
+> 2026-12-03 晚同步：**前端完整性收口**——FE-040 找回密码/强制改密、403 密码门禁/账号禁用、413 上传文案、BYOK 503 降级已落地，`pnpm lint/typecheck/test/build` 全绿；后端剩余需求（`/auth/me` 到期时间、统计时长、生成题练习字段、`/practice/due` 学科聚合）见 `32-frontend-backend-requirements-20261203.md`，新增 BE-033~034；管理端 8 个写端点已由 PR #149 实现待合并。
 > 2026-12-03 同步：**管理端内容治理接通真实后端**——`GET /admin/questions`、详情、hide/restore/flag/unflag 与迁移 `a7c4e9b2d156` 已落地；隐藏题从学生端列表/详情/统计/待复习/书目计数统一排除；管理端趋势图百分比轴固定 0–100；录入页学科下拉改读 `/subjects`（含自建书目），产出页相似题生成改为自动轮询到 3 道完成。
 > 2026-12-02 同步：**章节（chapter）功能全局下线（ADR-013）**——`questions.chapter` 删除（迁移 `f4b8d2c61a90`），创建/更新/详情/列表/打印/草稿/识图出参与提示词全部移除；详情页标题改为学科名、不显示内部错题编号；OpenAPI 与 05/03 文档已同步。
 
@@ -139,10 +140,12 @@ ID:
 | FE-038 | 个人设置重置密码（凭旧密码） | 霹雳马桶 | P1 | 无 | `/settings` 重置密码卡：当前密码 + 新密码 + 确认；至少 8 位且 ≤72 字节、新旧不得相同；成功清会话回登录并提示；404/405 降级 | DONE（前端 #99 已合 `e8a5629`；后端 BE-029 随 #103 已合） |
 | BE-029 | 重置密码接口（凭旧密码） | 人机 | P1 | BE-003 | `POST /auth/change-password`；校验旧密码；更新 bcrypt hash；成功后吊销旧 token（token_version +1）；限流；测试 | 已合（#103，2026-11-21；验旧密码、至少 8 位且 ≤72 字节、新旧不同、失败 5 次/分钟/账号；成功后全设备重新登录） |
 | FE-039 | 登录页忘记密码 + 管理员授权说明 | 霹雳马桶 | P1 | 无 | 登录页「忘记密码？」展开说明；不提交表单；登录/注册切换时收起 | DONE（旧入口保留；新流程见 FE-040） |
-| FE-040 | 忘记密码线上申请 + 强制改密引导 | 霹雳马桶 | P1 | BE-030/ADM-010 | **分两步发**：① 路由守卫 + 拦截器对 `PASSWORD_CHANGE_REQUIRED` 特判（跳改密页、不清 token）先上，零依赖；② `/forgot-password` 页面先做但**不挂登录页入口**（BE-030 前点进去 404），接口上线后再开入口。202 不提示账号是否存在 | TODO（两步，见验收列） |
+| FE-040 | 忘记密码线上申请 + 强制改密引导 | 霹雳马桶 | P1 | BE-030/ADM-010 | 路由守卫 + 拦截器对 `PASSWORD_CHANGE_REQUIRED` 跳改密页且不清 token；`TEMP_PASSWORD_EXPIRED`/`ACCOUNT_DISABLED` 回登录页并提示；`/forgot-password` 提交 202 泛化文案；临时密码用户在 `/settings` 只显示账号/安全区 | DONE（2026-12-03；`ForgotPasswordView`、`utils/passwordReset`、auth guard/拦截器、413/503 降级；lint/typecheck/test 115/build 通过；真实后端手工验证 202/强制改密/过期/403/503） |
 | BE-030 | 线上密码申请 + 审批 + 临时密码（后端） | 人机 | P1 | ADM-002/009 | 公开 202 泛化响应；审批入口拒绝 `role != student`；审批/拒绝/重新生成；24h；审计；吊销 token；不新增姓名/学号；改密回写 `password_reset_requests.used_at` 与清 `must_change_password` 同一事务。**硬门槛**：第一次写 `must_change_password=true` 的 PR 必须同时包含 `get_current_user` 全局门禁 + 三端点白名单（`/auth/me`、`/auth/change-password`、`/auth/logout`）——门禁已在 #124；若 #124 未合则 BE-030 必须一并带上，拆开就是假门禁或空跑 | 已合（#145，2026-12-02；公开申请固定 202 + 管理端审批/拒绝/重发 + 临时密码 24h/强制改密/全踢 + 审计同事务；两轮前端 review 收口 no-store/审计旧值/统一限流记账/`username.strip()`/`reason min_length=4`；全量 410 项测试通过） |
 | BE-031 | 今日待复习队列（#126 / #107 后端） | 人机 | P1 | BE-012 | `GET /practice/due?limit=6&subject=`；未练过优先，unmastered 1d / reviewing 3d / mastered 7d；每原题 1 道生成题；UTC 带 Z；测试 | DONE（#131 已于 2026-11-29 合并；05 v0.6.41） |
-| BE-032 | #105 v0.5 展示字段 + Mermaid prompt | 人机 | P1 | BE-005/BE-013 | `stats/overview` 两个时长字段（与流水同口径）；generated 三个练习字段（UTC Z）；`knowledge-points.mastery_history` 暂缓；分析 prompt 加 `mermaid_v1`；围栏原样往返测试 | 部分完成（围栏回归测试已补；字段/prompt 演示后做，口径见 05 §6.5c） |
+| BE-032 | #105 v0.5 展示字段 + Mermaid prompt | 人机 | P1 | BE-005/BE-013 | `stats/overview` 两个时长字段（与流水同口径）；generated 三个练习字段（UTC Z）；`knowledge-points.mastery_history` 暂缓；分析 prompt 加 `mermaid_v1`；围栏原样往返测试 | 部分完成（围栏回归测试已补；剩余两个时长字段 + 生成题三字段，见 32 §3.2/§3.3） |
+| BE-033 | `/auth/me` 暴露临时密码到期时间 | 人机 | P1 | BE-030 | `UserResponse` 增加 `temp_password_expires_at`（UTC Z，非临时密码为 null）；登录与 `/auth/me` 都返回；前端据此提前提示重新申请；无迁移 | TODO（见 32 §3.1） |
+| BE-034 | `/practice/due` 全量学科分布 | 人机 | P1 | BE-031 | `PracticeDueOut` 增加 `subjects:[{subject,count}]`，在 limit 之前按完整 due 集合聚合；排序 count 降序、subject 升序；前端用它替代前 20 条本地计数 | TODO（见 32 §3.4；若不做则前端标注“前 20 道”） |
 
 ### 1.8 FE-027 收口（2026-11-07）
 

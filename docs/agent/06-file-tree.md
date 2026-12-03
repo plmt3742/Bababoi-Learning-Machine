@@ -176,9 +176,9 @@ BababoiLearningMachine/
 │   │   ├── stores/
 │   │   ├── styles/                # tokens/arco/global
 │   │   ├── types/
-│   │   ├── utils/                 # markdown/sanitize/format/error/notebook（3D 本子）/questionBooks（学科书架聚合）/questionStats（近 7 天柱形与薄弱学科）
-│   │   └── views/                 # 页面（错题本页管理书目；详情页所属错题本切换）
-│   ├── tests/                     # Vitest 单测
+│   │   ├── utils/                 # markdown/sanitize/format/error/password/passwordReset（FE-040 密码申请校验）/notebook（3D 本子）/questionBooks（学科书架聚合）/questionStats（近 7 天柱形与薄弱学科）
+│   │   └── views/                 # 页面（ForgotPasswordView/FE-040 找回密码；错题本页管理书目；详情页所属错题本切换）
+│   ├── tests/                     # Vitest 单测（含 forgot-password/api-errors）
 │   └── e2e/                       # Playwright
 ├── admin/                         # 内部运维台（独立 Vue 3 + Vite + TS + Arco；ADR-005/009）
 │   ├── package.json

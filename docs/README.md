@@ -56,6 +56,7 @@
 | [agent/28-style-safe-ui-handoff-20261128.md](agent/28-style-safe-ui-handoff-20261128.md) | Style-safe UI：原版视觉/logo 约束、小纸资产口径、详情/练习改动、未完成页面与新会话提示词 | 新会话接手 / 继续逐页重构 |
 | [agent/28-admin-console.md](agent/28-admin-console.md) | 管理端规划与后端对接：监控、审计、任务/AI、内容、线上密码申请审批、数据模型/API/分期 | 开发/联调管理端前；评审监控与审计时 |
 | [agent/31-frontend-issue-plan.md](agent/31-frontend-issue-plan.md) | 前端 issue 专项计划：#110/#113 演示前修复、#111/#112/#108 体验增强、#109/#107/#105 功能与依赖决策 | 处理前端评审 issue / 演示前收口 |
+| [agent/32-frontend-backend-requirements-20261203.md](agent/32-frontend-backend-requirements-20261203.md) | 前端 → 后端需求交接：学生端 P1 字段/聚合、管理端 8 个缺失端点、验收与实现顺序 | 后端排期 / 联调 / 判断字段该不该做 |
 
 ### 产品设计
 
@@ -133,3 +134,4 @@
 | 2026-11-11 | 22 补"已确认无问题/安全扫描"；04 新增 FE-032~035 联调任务并同步后端 PR 状态；00 更新当前状态与下一步 | 霹雳马桶 / agent |
 | 2026-11-27 | 新增 28 管理端规划与后端对接、ADR-009（管理端进入 11.29 演示）；同步 ADR-005/README/AGENTS/00/04/06/11/管理端 README 的演示口径 | 霹雳马桶 / agent |
 | 2026-11-28 | #116 review 整改：演示档位/依赖链对齐，密码重置状态机/过期错误码/pending 唯一约束，05 表数 15（含 admin 3 张），26/06/入口文档同步 | 霹雳马桶 / agent |
+| 2026-12-03 | 新增 32 前端 → 后端需求交接；FE-040/强制改密/413/503 前端收口完成 | 霹雳马桶 / agent |

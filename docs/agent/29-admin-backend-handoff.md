@@ -3,7 +3,7 @@
 > 给后端同学：本文是管理端前端的后端实现交接单。
 > 前端代码：`admin/`；实现级字段合同：`admin/API_CONTRACT.md`；前端实际调用：`admin/src/api/admin.ts`。
 > 产品边界：`origin/docs/admin-console-plan` 分支的 `docs/agent/28-admin-console.md`、`docs/adr/ADR-009-admin-in-demo.md`。
-> 当前状态：前端已完成 API 接线；后端 `/api/v1/admin/*` 尚未实现；当前前端登录使用本地演示模式。
+> 当前状态（2026-12-03）：前端已完成 API 接线；后端已实现认证、总览、用户/内容/任务/AI 日志/审计/告警/系统只读端点、密码审批与内容治理。用户禁用/强制下线、任务重试/取消、AI raw、审计 CSV、告警 ack/unack 已由 PR #149 实现（CI 绿、待解冲突合并）；最新合同与验收见 `32-frontend-backend-requirements-20261203.md` §4。本文下方仍保留完整设计说明。
 
 ## 1. 先看什么
 
