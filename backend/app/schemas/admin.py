@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.models import User
@@ -274,6 +274,14 @@ class AiLog(CamelModel):
 
 class AiLogRawRequest(BaseModel):
     reason: str = Field(min_length=2, max_length=255)
+
+    @field_validator("reason")
+    @classmethod
+    def _strip_reason(cls, value: str) -> str:
+        text = value.strip()
+        if len(text) < 2:
+            raise ValueError("原因至少 2 个字符")
+        return text
 
 
 class AiLogRawResult(BaseModel):

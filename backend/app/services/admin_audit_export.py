@@ -19,7 +19,7 @@ from app.utils.search import contains_pattern
 EXPORT_MAX_ROWS = 1000
 
 # Excel/Sheets 会把以这些字符开头的单元格当公式执行；导出的是用户可控的题目/原因
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 def _safe_cell(value: str) -> str:

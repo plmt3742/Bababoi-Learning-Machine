@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from fastapi import Request
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, ErrorCode
@@ -123,6 +124,11 @@ def retry_task(
     session: Session, admin: User, task_id: int, request: Request | None = None
 ) -> tuple[object, int]:
     task, username, content = _task_row(session, task_id)
+    parent = session.get(Question, task.question_id)
+    if parent is None or parent.deleted_at is not None or parent.status == "hidden":
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR, "原题已删除或隐藏，无法重试", 400
+        )
     before = {"status": task.status, "retry_index": task.retry_index}
     # update() 默认同步会话对象：先算好新值，别在 update 之后读 task.retry_index
     new_retry_index = task.retry_index + 1
@@ -258,39 +264,49 @@ def ack_alert(
     if alert is None:
         raise ApiError(ErrorCode.NOT_FOUND, "告警不存在或已恢复", 404)
 
-    ack = session.get(AdminAlertAck, key)
-    before = (
-        None
-        if ack is None
-        else {"acknowledged_by": ack.acknowledged_by, "note": ack.note}
-    )
     cleaned = (note or "").strip() or None
-    if ack is None:
-        ack = AdminAlertAck(
-            alert_key=key,
-            acknowledged_by=admin.username,
-            acknowledged_at=now,
-            note=cleaned,
-        )
-        session.add(ack)
-    else:
-        ack.acknowledged_by = admin.username
-        ack.acknowledged_at = now
-        ack.note = cleaned
 
-    audit_service.record(
-        session,
-        action="alert.ack",
-        request=request,
-        actor=admin,
-        target_type="alert",
-        target_id=key,
-        target_label=alert.title,
-        before=before,
-        after={"acknowledged_by": admin.username, "note": cleaned},
-        reason=cleaned,
-    )
-    session.commit()
+    def sync_ack() -> None:
+        ack = session.get(AdminAlertAck, key)
+        before = (
+            None
+            if ack is None
+            else {"acknowledged_by": ack.acknowledged_by, "note": ack.note}
+        )
+        if ack is None:
+            session.add(
+                AdminAlertAck(
+                    alert_key=key,
+                    acknowledged_by=admin.username,
+                    acknowledged_at=now,
+                    note=cleaned,
+                )
+            )
+        else:
+            ack.acknowledged_by = admin.username
+            ack.acknowledged_at = now
+            ack.note = cleaned
+
+        audit_service.record(
+            session,
+            action="alert.ack",
+            request=request,
+            actor=admin,
+            target_type="alert",
+            target_id=key,
+            target_label=alert.title,
+            before=before,
+            after={"acknowledged_by": admin.username, "note": cleaned},
+            reason=cleaned,
+        )
+        session.commit()
+
+    try:
+        sync_ack()
+    except IntegrityError:
+        # 两个管理员同时首次确认：主键冲突后回滚，重试一次走 update 分支
+        session.rollback()
+        sync_ack()
 
     refreshed = next(
         (

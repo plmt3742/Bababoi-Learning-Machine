@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
+from app.db.base import utcnow
 from app.models import AdminAlertAck, AdminAuditLog, AiCallLog, GenerationTask, Question, User
 from tests.conftest import admin_headers, auth_headers, create_admin, register_user
 
@@ -275,6 +276,12 @@ def test_ai_log_raw_is_capped_and_audited(client, db):
     )
     assert (
         client.post(
+            f"{AI_LOGS}/{ids['ai']}/raw", json={"reason": "  "}, headers=headers
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
             f"{AI_LOGS}/999999/raw", json={"reason": "排查超时"}, headers=headers
         ).status_code
         == 404
@@ -326,6 +333,111 @@ def test_audit_export_csv_with_bom_and_filters(client, db, monkeypatch):
     lines = failed.content.decode("utf-8").strip().splitlines()
     assert lines[0].startswith("\ufeff时间")
     assert len(lines) == 1  # 只有表头，没有 failed 记录
+
+
+def test_task_retry_blocked_when_parent_deleted_or_hidden(client, db):
+    register_user(client, username="stu_parent")
+    ids = _seed_content(db, "stu_parent")
+    headers = admin_headers(client, db)
+
+    session = db()
+    try:
+        question = session.get(Question, ids["question_id"])
+        question.status = "hidden"
+        session.commit()
+    finally:
+        session.close()
+    hidden = client.post(f"{TASKS}/{ids['failed']}/retry", headers=headers)
+    assert hidden.status_code == 400
+    assert "已删除或隐藏" in hidden.json()["detail"]["message"]
+
+    session = db()
+    try:
+        question = session.get(Question, ids["question_id"])
+        question.status = "confirmed"
+        question.deleted_at = utcnow()
+        session.commit()
+    finally:
+        session.close()
+    deleted = client.post(f"{TASKS}/{ids['failed']}/retry", headers=headers)
+    assert deleted.status_code == 400
+
+
+def test_alert_ack_invalidated_by_new_event(client, db):
+    register_user(client, username="stu_alert_retrigger")
+    headers = admin_headers(client, db)
+
+    def add_failed(count: int) -> None:
+        session = db()
+        try:
+            uid = session.scalar(
+                select(User.id).where(User.username == "stu_alert_retrigger")
+            )
+            question = Question(
+                user_id=uid,
+                subject="高等数学",
+                source_type="text",
+                content_md="题",
+                question_type="solve",
+            )
+            session.add(question)
+            session.flush()
+            session.add_all(
+                [
+                    GenerationTask(
+                        question_id=question.id,
+                        user_id=uid,
+                        stage="quiz",
+                        status="failed",
+                        error_code="AI_TIMEOUT",
+                    )
+                    for _ in range(count)
+                ]
+            )
+            session.commit()
+        finally:
+            session.close()
+
+    add_failed(3)
+    assert (
+        next(
+            a
+            for a in client.get(ALERTS, headers=headers).json()
+            if a["id"] == "tasks_failed"
+        )["status"]
+        == "active"
+    )
+    ack = client.post(f"{ALERTS}/tasks_failed/ack", json={}, headers=headers)
+    assert ack.status_code == 200
+    assert ack.json()["status"] == "acknowledged"
+
+    # 旧故障消失
+    session = db()
+    try:
+        uid = session.scalar(
+            select(User.id).where(User.username == "stu_alert_retrigger")
+        )
+        session.execute(
+            update(GenerationTask)
+            .where(GenerationTask.user_id == uid)
+            .values(status="done")
+        )
+        session.commit()
+    finally:
+        session.close()
+    assert not any(
+        a["id"] == "tasks_failed" for a in client.get(ALERTS, headers=headers).json()
+    )
+
+    # 新故障在确认之后发生：旧确认不能把新事件吞掉
+    add_failed(3)
+    retriggered = next(
+        a
+        for a in client.get(ALERTS, headers=headers).json()
+        if a["id"] == "tasks_failed"
+    )
+    assert retriggered["status"] == "active"
+    assert retriggered["acknowledgedBy"] is None
 
 
 def test_alert_ack_unack_and_audit(client, db):
