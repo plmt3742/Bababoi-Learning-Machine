@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { changePassword } from '../../api/auth'
 import { normalizeApiError } from '../../api/errors'
 import { useAuthStore } from '../../stores/auth'
@@ -10,6 +10,7 @@ import {
   validateChangePasswordInput,
 } from '../../utils/password'
 import type { ChangePasswordField } from '../../utils/password'
+import { safeRedirectPath } from '../../utils/redirect'
 
 const FIELD_IDS: Record<ChangePasswordField, string> = {
   current_password: 'change-password-current',
@@ -21,6 +22,7 @@ const FIELD_ORDER: ChangePasswordField[] = ['current_password', 'new_password', 
 
 const props = withDefaults(defineProps<{ forced?: boolean }>(), { forced: false })
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
@@ -78,8 +80,12 @@ async function handleSubmit(): Promise<void> {
     form.currentPassword = ''
     form.newPassword = ''
     form.confirmPassword = ''
+    const redirect = safeRedirectPath(route.query.redirect, '')
     auth.logout()
-    await router.replace({ name: 'login', query: { password_changed: '1' } })
+    await router.replace({
+      name: 'login',
+      query: { password_changed: '1', ...(redirect ? { redirect } : {}) },
+    })
   } catch (cause) {
     const apiError = normalizeApiError(cause)
 

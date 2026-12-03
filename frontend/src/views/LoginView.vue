@@ -5,6 +5,7 @@ import type { FieldRule, FormInstance } from '@arco-design/web-vue'
 import { IconLock, IconUser } from '@arco-design/web-vue/es/icon'
 import BrandMark from '../components/layout/BrandMark.vue'
 import { useAuthStore } from '../stores/auth'
+import { safeRedirectPath } from '../utils/redirect'
 
 type AuthMode = 'login' | 'register'
 
@@ -42,13 +43,6 @@ const rules: Record<string, FieldRule[]> = {
   ],
 }
 
-/** Only same-origin absolute paths are allowed, so `?redirect=` cannot be an open redirect. */
-function resolveRedirect(value: unknown): string {
-  if (typeof value !== 'string') return '/'
-  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return '/'
-  return value
-}
-
 function handleTabChange(key: string | number): void {
   activeKey.value = key === 'register' ? 'register' : 'login'
   passwordChanged.value = false
@@ -71,7 +65,7 @@ async function handleSubmit(): Promise<void> {
     if (isRegister.value) await auth.register(payload)
     else await auth.login(payload)
 
-    await router.replace(resolveRedirect(route.query.redirect))
+    await router.replace(safeRedirectPath(route.query.redirect))
   } catch {
     // The auth store normalizes the error; the inline error panel renders auth.error.
   }

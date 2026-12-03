@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '../components/layout/AppShell.vue'
 import { useAuthStore } from '../stores/auth'
 import { pinia } from '../stores'
+import { resolveAuthGuard } from '../utils/authGuard'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -101,41 +102,21 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuthStore(pinia)
+  const decision = resolveAuthGuard(
+    {
+      isAuthenticated: auth.isAuthenticated,
+      mustChangePassword: auth.mustChangePassword,
+      tempPasswordExpiresAt: auth.tempPasswordExpiresAt,
+    },
+    {
+      name: typeof to.name === 'string' ? to.name : null,
+      fullPath: to.fullPath,
+      requiresAuth: Boolean(to.meta.requiresAuth),
+    },
+  )
 
-  if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return {
-      name: 'login',
-      query: { redirect: to.fullPath },
-    }
-  }
-
-  // FE-040: /auth/me is exempt from the temporary-password gate, so an expired
-  // temporary password must be detected here before the change-password form.
-  if (auth.isAuthenticated && auth.tempPasswordExpired) {
-    auth.logout()
-    return { name: 'login', query: { notice: 'temp-password-expired' } }
-  }
-
-  if (auth.isAuthenticated && to.name === 'login') {
-    return auth.mustChangePassword
-      ? { name: 'settings', query: { password: 'change' } }
-      : { name: 'home' }
-  }
-
-  // FE-040: while a temporary password is active the backend only allows
-  // /auth/me, /auth/change-password and /auth/logout. Send every authenticated
-  // page to the password section of settings, keeping the token alive.
-  if (auth.isAuthenticated && auth.mustChangePassword) {
-    if (to.name === 'settings') return true
-    return { name: 'settings', query: { password: 'change' } }
-  }
-
-  // A signed-in account has no use for the public recovery form.
-  if (auth.isAuthenticated && to.name === 'forgot-password') {
-    return { name: 'home' }
-  }
-
-  return true
+  if (decision.logout) auth.logout()
+  return decision.redirect ?? true
 })
 
 router.afterEach((to) => {

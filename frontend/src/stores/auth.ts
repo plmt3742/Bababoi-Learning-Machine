@@ -4,7 +4,6 @@ import * as authApi from '../api/auth'
 import { clearAuthToken, getAuthToken, setAuthToken } from '../api/authToken'
 import { normalizeApiError } from '../api/errors'
 import type { AuthResponse, LoginPayload, RegisterPayload, User } from '../api/types'
-import { parseApiTime } from '../utils/time'
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(getAuthToken())
@@ -13,14 +12,11 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref<string | null>(null)
   const errorCode = ref<string | null>(null)
   const mustChangePassword = ref(false)
+  // TODO(32 §3.1): UserResponse does not expose this yet. Until R1 lands,
+  // the backend TEMP_PASSWORD_EXPIRED 403 remains the authoritative fallback.
   const tempPasswordExpiresAt = ref<string | null>(null)
 
   const isAuthenticated = computed(() => token.value !== null)
-  const tempPasswordExpired = computed(() => {
-    if (!tempPasswordExpiresAt.value) return false
-    const expiresAt = parseApiTime(tempPasswordExpiresAt.value)
-    return !Number.isNaN(expiresAt.getTime()) && expiresAt.getTime() <= Date.now()
-  })
 
   function applySession(response: AuthResponse): void {
     token.value = response.access_token
@@ -144,7 +140,6 @@ export const useAuthStore = defineStore('auth', () => {
     errorCode,
     mustChangePassword,
     tempPasswordExpiresAt,
-    tempPasswordExpired,
     login,
     register,
     fetchMe,

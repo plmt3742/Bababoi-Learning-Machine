@@ -41,8 +41,15 @@ async function bootstrap(): Promise<void> {
   setAuthGateHandlers({
     onPasswordChangeRequired: () => {
       auth.markPasswordChangeRequired()
-      if (router.currentRoute.value.name === 'settings') return
-      void router.replace({ name: 'settings', query: { password: 'change' } })
+      const current = router.currentRoute.value
+      if (current.name === 'settings') return
+      void router.replace({
+        name: 'settings',
+        query: {
+          password: 'change',
+          ...(current.fullPath && current.fullPath !== '/' ? { redirect: current.fullPath } : {}),
+        },
+      })
     },
     onTempPasswordExpired: () => {
       auth.logout()

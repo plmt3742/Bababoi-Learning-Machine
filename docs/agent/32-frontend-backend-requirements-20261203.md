@@ -46,6 +46,7 @@
   - `views/ForgotPasswordView.vue`、`utils/passwordReset.ts`、`tests/forgot-password.test.ts`：FE-040 找回密码；
   - `api/client.ts`、`stores/auth.ts`、`router/index.ts`、`main.ts`、`views/LoginView.vue`、`views/SettingsView.vue`、`components/settings/ChangePasswordCard.vue`：强制改密/过期/禁用门禁；
   - `api/errors.ts`：nginx 413 文案；
+  - `utils/authGuard.ts`、`utils/redirect.ts`、`tests/auth-guard.test.ts`：门禁决策、过期判断与安全回跳的单测；
   - 本交接单与 04/06/00/11 文档。
 - 不在本 PR：统计/练习改版在 #150（`feat/stats-practice-redesign`），顶栏 NavTrail 在 #151（`feat/nav-hierarchy-trail`），管理端写端点在 #149（`feat/adm-writes-buttons`）。工作区另有导航并行改动，未纳入本 PR。
 - 本文只描述需求，不改后端。
@@ -361,3 +362,4 @@ cd ../admin && pnpm typecheck && pnpm build
 |---|---|---|
 | 2026-12-03 | 新建：综合当前前后端代码，列出学生端 P1 字段/聚合与管理端 8 个端点；记录本次前端完整性处理。补充：管理端 8 端点已由 PR #149 实现，本文改为验收口径 | 霹雳马桶 / agent |
 | 2026-12-03 | 作为独立 PR `feat/frontend-completeness-handoff` 提交；明确与 #149/#150/#151 的边界 | 霹雳马桶 / agent |
+| 2026-12-03 | 按 zhouyuliang0606 review 整改：过期判断改为守卫函数（保留 R1 TODO）、补 `handleAuthGate`/guard/redirect 单测、重命名 401/403 豁免常量、强制改密后保留回跳 | 霹雳马桶 / agent |
