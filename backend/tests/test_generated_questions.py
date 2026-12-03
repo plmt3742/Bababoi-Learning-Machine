@@ -235,3 +235,17 @@ def test_parent_deleted_hides_detail_and_regenerate(client, db):
     regen = client.post(REGEN.format(generated_id), headers=headers)
     assert regen.status_code == 404
     assert regen.json()["detail"]["code"] == "NOT_FOUND"
+
+
+def test_regenerate_normalizes_legacy_difficulty(client, db):
+    student = register_user(client, username="stu_bad_diff")
+    _, generated_id = _seed_generated(
+        db, "stu_bad_diff", target_index=2, difficulty="weird"
+    )
+    resp = client.post(
+        REGEN.format(generated_id),
+        headers=auth_headers(student["access_token"]),
+    )
+    assert resp.status_code == 200, resp.text
+    # target_index=2 的默认档是 medium
+    assert resp.json()["tasks"][0]["difficulty"] == "medium"

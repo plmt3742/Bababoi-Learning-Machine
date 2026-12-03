@@ -52,11 +52,18 @@ def regenerate(
             "历史生成题没有段位，请对原题重新生成整组",
             400,
         )
+    # 历史/脏数据的难度可能不是 easy|medium|hard；非法值按该段默认档跑，
+    # 避免把坏值带进任务 DTO 或 prompt。
+    difficulty = (
+        row.difficulty
+        if row.difficulty in task_service.SEGMENT_DIFFICULTIES
+        else None
+    )
     tasks = task_service.enqueue_generation(
         session,
         user_id,
         row.parent_question_id,
         target_index=row.target_index,
-        difficulty=row.difficulty,
+        difficulty=difficulty,
     )
     return tasks[0]

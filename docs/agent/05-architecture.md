@@ -1349,7 +1349,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
-| 2026-12-03 | v0.7.3 | **BE-015 生成题单题详情 + 重生成**：新增 `GET /generated-questions/{id}`（仅本人、生成题/父题未删除且父题未隐藏，否则 404）与 `POST .../regenerate`（解析 parent+target_index 后复用单段入队，按格替换；父题删除/隐藏/越权 404；NULL 段位的历史行返回 400）；质量反馈随学生端功能移除，不做端点/表；#105 练习聚合字段仍待实现；无迁移；OpenAPI 快照已重导 | 人机 |
+| 2026-12-03 | v0.7.3 | **BE-015 生成题单题详情 + 重生成**：新增 `GET /generated-questions/{id}`（仅本人、生成题/父题未删除且父题未隐藏，否则 404）与 `POST .../regenerate`（解析 parent+target_index 后复用单段入队，按格替换；父题删除/隐藏/越权 404；NULL 段位的历史行返回 400；历史非法难度按该段默认档归一化）；质量反馈随学生端功能移除，不做端点/表；#105 练习聚合字段仍待实现；无迁移；OpenAPI 快照已重导 | 人机 |
 | 2026-12-03 | v0.7.2 | **合并 main 并接通内容治理**：保留 main 的 ADM-006 内容只读端点与 BE-030 密码重置；叠加本分支 hide/restore/flag/unflag（写审计）与 `questions.hidden_at/hidden_reason/flagged_at/flag_reason`（迁移 `a7c4e9b2d156`）；内容列表/详情沿用 main 的批量计数与 `build_questions(rows)` 签名；隐藏题从学生端列表/详情/统计/待复习/书目计数/练习记录创建统一排除；overview `flagged` 改真实计数；管理端趋势图百分比轴固定 0–100；OpenAPI 快照重导 | 霹雳马桶 / agent |
 | 2026-12-02 | v0.7.0 | **章节（chapter）功能全局下线（ADR-013）**：`questions.chapter` 删除（迁移 `f4b8d2c61a90`），创建/更新/详情/列表/打印/草稿/识图出参全部移除；识图两跳不再读取/回写页眉章节（`vision_text_v2` / `vision_structure_v3`，缓存键随版本自然失效）；老客户端继续发 `chapter` 会被忽略而不报错；详情页大标题改为学科名，不显示内部错题编号，AI 考点只留在 02 分析区；OpenAPI 快照已重导 | 霹雳马桶 / agent |
 | 2026-12-01 | v0.6.46 | 错题本页接入设计稿：`GET /questions` 新增 `sort=created_at_asc`（默认 `created_at_desc`，非法值 400），前端书架/详情/最近错题列表同源筛选与排序；新增 `QuestionBookShelf.vue` / `QuestionBookDetail.vue`；无迁移，OpenAPI 快照已重导 | 霹雳马桶 / agent |
