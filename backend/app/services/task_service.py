@@ -38,8 +38,12 @@ def _check_target_index(target_index: int | None) -> None:
 def get_owned_question(session: Session, user_id: int, question_id: int) -> Question:
     """复用 BE-004 的归属校验；这里单独写一份避免 service 间互相 import 太深。"""
     question = session.get(Question, question_id)
-    if question is None or question.deleted_at is not None:
-        raise ApiError(ErrorCode.QUESTION_NOT_FOUND, "错题不存在或已删除", 404)
+    if (
+        question is None
+        or question.deleted_at is not None
+        or question.status == "hidden"
+    ):
+        raise ApiError(ErrorCode.QUESTION_NOT_FOUND, "错题不存在、已删除或已隐藏", 404)
     if question.user_id != user_id:
         raise ApiError(ErrorCode.QUESTION_FORBIDDEN, "无权访问他人错题", 403)
     return question

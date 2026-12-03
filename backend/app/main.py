@@ -13,6 +13,7 @@ from app.api.v1 import (
     admin,
     auth,
     drafts,
+    generated_questions,
     health,
     images,
     practice,
@@ -90,6 +91,7 @@ app.include_router(subjects.router, prefix=settings.api_prefix)
 # images 里也有 /questions/from-image，放在 questions 之后，避免抢走 /questions/{id} 的形状
 app.include_router(images.router, prefix=settings.api_prefix)
 app.include_router(tasks.router, prefix=settings.api_prefix)
+app.include_router(generated_questions.router, prefix=settings.api_prefix)
 app.include_router(practice.router, prefix=settings.api_prefix)
 app.include_router(practice.due_router, prefix=settings.api_prefix)
 app.include_router(drafts.router, prefix=settings.api_prefix)

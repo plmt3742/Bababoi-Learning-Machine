@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 status: active
 read_when: 新建文件/目录前；review 目录结构时；agent 不确定文件该放哪时
 ---
@@ -64,9 +64,10 @@ BababoiLearningMachine/
 │   │   ├── models/                # user / question / subject / generation / records / draft / cache / vision / admin
 │   │   ├── schemas/               # auth / question / subject / image / practice / drafts / stats / settings / vision / admin
 │   │   ├── api/v1/                # health / auth / deps / questions / subjects / tasks / practice / images / drafts / stats / settings / admin/
+│   │   │                          # / generated_questions（单题详情/重生成）
 │   │   │                          # admin/：auth（登录公开）/ read（内容/任务/日志只读）/ write（审批/内容治理）
 │   │   ├── services/              # auth_service / question_service / task_service / task_worker
-│   │   │                          # / vision_job_service / vision_worker
+│   │   │                          # / vision_job_service / vision_worker / generated_question_service
 │   │   │                          # / practice_service + image_service / extraction_service / ai_log
 │   │   │                          # / draft_service / stats_service / audit_service / admin_auth_service
 │   │   │                          # / subject_service（书目目录：新增/计数/删书归待分类）
