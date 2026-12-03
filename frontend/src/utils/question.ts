@@ -80,6 +80,26 @@ export function knowledgePointDescription(name: string): string {
   return KNOWLEDGE_POINT_DESCRIPTIONS[name.trim()] ?? DEFAULT_KNOWLEDGE_DESCRIPTION
 }
 
+/** Readable one-line preview for queue rows; full markdown stays on the detail page. */
+export function questionTextPreview(contentMd: string, limit = 96): string {
+  const plain = contentMd
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\$\$([\s\S]*?)\$\$/g, ' $1 ')
+    .replace(/\$([^$]+)\$/g, ' $1 ')
+    .replace(/\\begin\{[^}]+\}/g, ' ')
+    .replace(/\\end\{[^}]+\}/g, ' ')
+    .replace(/\\[a-zA-Z]+/g, ' ')
+    .replace(/[{}^$]/g, '')
+    .replace(/&/g, ' ')
+    .replaceAll('\\\\', ' ')
+    .replace(/[*#>~`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  if (!plain || !/[\p{L}\p{N}]/u.test(plain)) return '题干待补全'
+  return plain.length > limit ? `${plain.slice(0, limit)}…` : plain
+}
+
 function toDate(value: string): Date | null {
   return parseApiTimeOrNull(value)
 }

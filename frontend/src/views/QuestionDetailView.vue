@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import {
@@ -18,6 +18,12 @@ import LoadingSkeleton from '../components/common/LoadingSkeleton.vue'
 import MarkdownRenderer from '../components/common/MarkdownRenderer.vue'
 import QuestionSourceImage from '../components/question/QuestionSourceImage.vue'
 import HomeMascot from '../components/home/HomeMascot.vue'
+import { clearOrbStatus, setOrbStatus, type OrbStatus } from '../composables/useOrbStatus'
+import {
+  buildQuestionTrailCrumbs,
+  clearNavTrail,
+  setNavTrail,
+} from '../composables/useNavTrail'
 import StatusChip from '../components/common/StatusChip.vue'
 import GenerationProgress from '../components/ai/GenerationProgress.vue'
 import GenerationSegments from '../components/ai/GenerationSegments.vue'
@@ -234,6 +240,77 @@ const generationComplete = computed(() => {
   return legacyQuizTask.value?.status !== 'failed'
 })
 
+const detailOrbStatus = computed<OrbStatus | null>(() => {
+  if (analysisFailed.value) {
+    return {
+      mode: 'error',
+      label: '分析失败',
+      description: '分析任务未成功完成，可重试或返回编辑原题。',
+      progress: 100,
+    }
+  }
+
+  if (analysisCanceled.value) {
+    return {
+      mode: 'error',
+      label: '分析已取消',
+      description: '可在 AI 分析中重新发起，或先补全题目信息。',
+      progress: 100,
+    }
+  }
+
+  if (analysisPending.value) {
+    return {
+      mode: 'thinking',
+      label: 'AI 思考中',
+      description: '正在分析这道错题的知识点与错误原因。',
+      progress: null,
+    }
+  }
+
+  if (generationBusy.value) {
+    return {
+      mode: 'generating',
+      label: '正在生成相似题',
+      description: '三段并发生成中，完成后会自动展示。',
+      progress: Math.max(10, Math.round((generatedCount.value / 3) * 100)),
+    }
+  }
+
+  if (generationMode.value === 'segments' && segmentSummary.value.failedCount > 0) {
+    return {
+      mode: 'error',
+      label: '部分相似题生成失败',
+      description: '可在右侧处理进度中单独重试失败段。',
+      progress: 100,
+    }
+  }
+
+  if (generationComplete.value) {
+    return {
+      mode: 'success',
+      label: '相似题已生成',
+      description: `${generatedCount.value} 道相似题已就绪，可以开始练习。`,
+      progress: 100,
+    }
+  }
+
+  if (analysisReady.value) {
+    return {
+      mode: 'success',
+      label: '分析完成',
+      description: '考点、错误原因与解析已写回这道题。',
+      progress: 100,
+    }
+  }
+
+  return null
+})
+
+watchEffect(() => {
+  setOrbStatus('detail', detailOrbStatus.value)
+})
+
 const generatedEmptyHint = computed(() => {
   if (generationBusy.value) return '相似题正在生成，完成后会自动出现在这里。'
   if (generationMode.value === 'segments' && segmentSummary.value.failedCount > 0) {
@@ -276,6 +353,7 @@ async function loadQuestion(): Promise<void> {
     notFound.value = true
     errorMessage.value = ''
     question.value = null
+    clearNavTrail()
     return
   }
 
@@ -313,6 +391,7 @@ async function loadQuestion(): Promise<void> {
       errorCode.value = apiError.code
       question.value = null
     }
+    clearNavTrail()
   } finally {
     if (token === loadToken) loading.value = false
   }
@@ -537,10 +616,12 @@ watch(
 watch(questionId, () => void loadQuestion(), { immediate: true })
 watch(question, (value) => {
   selectedSubject.value = value?.subject ?? ''
+  if (value) setNavTrail(buildQuestionTrailCrumbs(value, { currentQuestion: true }))
 })
 
 onBeforeUnmount(() => {
   loadToken += 1
+  clearOrbStatus('detail')
 })
 </script>
 

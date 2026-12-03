@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppTopBar from './AppTopBar.vue'
 import CursorOrb from '../common/CursorOrb.vue'
+import { orbStatus } from '../../composables/useOrbStatus'
 import { mobileNavigation } from './navigation'
 
 const route = useRoute()
@@ -20,7 +21,7 @@ const activeKey = computed(() => route.meta.navKey)
         class="app-viewport"
         tabindex="-1"
       >
-        <CursorOrb mode="idle" />
+        <CursorOrb :mode="orbStatus.mode" />
         <RouterView v-slot="{ Component }">
           <Transition name="page-swap" mode="out-in" appear>
             <component :is="Component" :key="route.path" />
@@ -155,7 +156,7 @@ const activeKey = computed(() => route.meta.navKey)
     left: 0;
     z-index: var(--z-mobile-nav);
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--color-border-strong);
     background: var(--color-surface);

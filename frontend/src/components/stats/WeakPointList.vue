@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import type { StatsWeakKnowledgePoint } from '../../api/types'
+import { knowledgePointDescription } from '../../utils/question'
 import { formatAccuracy } from '../../utils/stats'
 
 defineProps<{
@@ -15,41 +16,41 @@ function rank(index: number): string {
 <template>
   <div class="weak">
     <template v-if="points.length">
-      <div class="weak__head" aria-hidden="true">
-        <span>知识点</span>
-        <span>错误</span>
-        <span>练习</span>
-        <span class="weak__head-accuracy">正确率</span>
-      </div>
-
       <ol class="weak__list">
-        <li v-for="(point, index) in points" :key="point.name" class="weak__row">
+        <li v-for="(point, index) in points" :key="point.name">
           <RouterLink
-            class="weak__name"
+            class="weak__card"
             :to="{ name: 'questions', query: { tag: point.name } }"
             :aria-label="`查看「${point.name}」相关错题`"
           >
             <span class="weak__rank">{{ rank(index) }}</span>
-            <span class="weak__label">{{ point.name }}</span>
-            <svg
-              class="weak__arrow"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m9 6 6 6-6 6" />
-            </svg>
-          </RouterLink>
 
-          <span class="tag tag--unmastered weak__wrong">错 {{ point.wrong_count }}</span>
-          <span class="weak__total">练习 {{ point.total_count }}</span>
-          <span class="weak__accuracy">
-            {{ formatAccuracy(point.accuracy, point.total_count) }}
-          </span>
+            <span class="weak__main">
+              <span class="weak__name">{{ point.name }}</span>
+              <span class="weak__desc">{{ knowledgePointDescription(point.name) }}</span>
+            </span>
+
+            <span class="weak__meta">
+              <span class="tag tag--unmastered">错 {{ point.wrong_count }} 次</span>
+              <span class="weak__meta-line">
+                练习 {{ point.total_count }} 次 · 正确率
+                {{ formatAccuracy(point.accuracy, point.total_count) }}
+              </span>
+            </span>
+
+            <span class="weak__go" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </span>
+          </RouterLink>
         </li>
       </ol>
     </template>
@@ -78,116 +79,143 @@ function rank(index: number): string {
 </template>
 
 <style scoped>
-.weak__head,
-.weak__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 72px 76px;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.weak__head {
-  padding: 9px var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-  letter-spacing: 0.02em;
-}
-
-.weak__head-accuracy {
-  text-align: right;
+.weak {
+  min-width: 0;
 }
 
 .weak__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.weak__row {
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-  transition: background-color 0.16s ease;
-}
-
-.weak__row:last-child {
-  border-bottom: 0;
-}
-
-.weak__row:hover {
-  background: var(--color-surface-hover);
-}
-
-.weak__name {
-  display: flex;
+.weak__card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 196px 44px;
   align-items: center;
-  gap: var(--space-2);
+  gap: 18px;
   min-width: 0;
-  color: var(--color-text-1);
-  font-size: var(--text-base);
-  line-height: 24px;
-  font-weight: 600;
+  padding: 14px 18px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: inherit;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
-.weak__name:hover {
-  color: var(--color-primary-active);
+.weak__card::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-primary);
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 0.18s ease;
+}
+
+.weak__card:hover::before,
+.weak__card:focus-visible::before {
+  transform: scaleY(1);
+}
+
+.weak__card:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-hover);
+  color: inherit;
+}
+
+.weak__card:focus-visible {
+  outline-offset: -3px;
 }
 
 .weak__rank {
-  flex: none;
   color: var(--color-text-3);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  transition: color 0.16s ease;
+  font-size: 10px;
+  line-height: 20px;
 }
 
-.weak__row:hover .weak__rank {
-  color: var(--color-primary);
-}
-
-.weak__label {
+.weak__main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
+}
+
+.weak__name {
+  color: var(--color-text-1);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
-.weak__arrow {
-  width: 14px;
-  height: 14px;
-  flex: none;
+.weak__desc {
   color: var(--color-text-3);
-  opacity: 0;
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 
-.weak__name:hover .weak__arrow,
-.weak__name:focus-visible .weak__arrow {
-  opacity: 1;
-  transform: translateX(2px);
+.weak__meta {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--color-border);
 }
 
-.weak__wrong {
-  justify-self: start;
+.weak__meta .tag {
+  height: 24px;
 }
 
-.weak__total {
+.weak__meta-line {
   color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-}
-
-.weak__accuracy {
-  color: var(--color-text-2);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-  text-align: right;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.weak__go {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-active);
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.weak__go svg {
+  width: 18px;
+  height: 18px;
+}
+
+.weak__card:hover .weak__go,
+.weak__card:focus-visible .weak__go {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  transform: translateX(1px);
 }
 
 .weak__empty {
@@ -195,6 +223,9 @@ function rank(index: number): string {
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .weak__empty-icon {
@@ -230,42 +261,63 @@ function rank(index: number): string {
   text-wrap: pretty;
 }
 
-@media (max-width: 600px) {
-  .weak__head {
-    display: none;
+@media (max-width: 900px) {
+  .weak__card {
+    grid-template-columns: 24px minmax(0, 1fr) 40px;
+    grid-template-areas:
+      'rank main go'
+      '. meta meta';
+    gap: 8px 12px;
+    padding: 12px 16px;
   }
 
-  .weak__row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'name wrong'
-      'total accuracy';
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-3) var(--space-4);
+  .weak__rank {
+    grid-area: rank;
+  }
+
+  .weak__main {
+    grid-area: main;
+  }
+
+  .weak__meta {
+    grid-area: meta;
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 14px;
+    margin-top: 2px;
+    padding: 8px 0 0;
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+
+  .weak__go {
+    grid-area: go;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 767px) {
+  .weak__card {
+    grid-template-columns: 22px minmax(0, 1fr) 36px;
+    padding: 12px 14px;
   }
 
   .weak__name {
-    grid-area: name;
-    align-self: center;
-    gap: var(--space-2);
+    font-size: 16px;
+    line-height: 23px;
   }
 
-  .weak__wrong {
-    grid-area: wrong;
-    justify-self: end;
+  .weak__go {
+    width: 36px;
+    height: 36px;
   }
 
-  .weak__total {
-    grid-area: total;
-  }
-
-  .weak__accuracy {
-    grid-area: accuracy;
-    justify-self: end;
-  }
-
-  .weak__arrow {
-    display: none;
+  .weak__go svg {
+    width: 16px;
+    height: 16px;
   }
 
   .weak__empty {

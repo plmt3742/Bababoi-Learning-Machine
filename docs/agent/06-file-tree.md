@@ -164,11 +164,13 @@ BababoiLearningMachine/
 │   │   ├── assets/                # 图片/字体等静态资源
 │   │   ├── components/
 │   │   │   ├── layout/            # AppShell/AppTopBar/BrandMark/navigation（Calm 顶部 appbar，无 sidebar）
-│   │   │   ├── question/          # QuestionCard/TagList/QuestionBookShelf（3D 书架入口 + 书目管理：新增学科/删除到待分类）/QuestionBookDetail（3D 书本详情）/QuestionEntryRow（错题行，首页与错题本共用）/QuestionSourceImage（图片题原图+大图）/image/ImageIntakeStage（图片录入三阶段过场）/IntakeChoiceStage（录入方式光球选择）/MathInserter（符号插入器）/MathEditor（渲染态↔源码态混合输入）
+│   │   │   ├── question/          # QuestionCard/TagList/QuestionBookShelf（3D 书架入口 + 书目管理：新增学科/删除到待分类）/QuestionBookDetail（3D 书本详情）/QuestionEntryRow（错题行，首页与错题本共用）/QuestionStemPreview（题干摘要，KaTeX 安全渲染）/QuestionSourceImage（图片题原图+大图）/image/ImageIntakeStage（图片录入三阶段过场）/IntakeChoiceStage（录入方式光球选择）/MathInserter（符号插入器）/MathEditor（渲染态↔源码态混合输入）
+│   │   │   ├── practice/          # PracticeQuestionCard/PracticeResultPanel/DueReviewRow（宽行待复习卡）/PracticeLaunchHero（今日队列 + 开始混刷）
+│   │   │   ├── stats/             # StatInsightHero（掌握率洞察）/StatsSkeleton/WeakPointList（宽行薄弱点卡）
 │   │   │   ├── ai/                # AIGenerationPanel/StreamStatus
 │   │   │   ├── upload/            # ImageInput/图片预览/拍照相册入口
-│   │   │   └── common/            # EmptyState/ErrorState/Loading/CursorOrb
-│   │   ├── composables/           # useAuth/useSSE/useImagePicker/usePagination/useCursorOrb
+│   │   │   └── common/            # EmptyState/ErrorState/Loading/SectionHead（3px 主蓝 + mono 编号的区块头）/CursorOrb
+│   │   ├── composables/           # useAuth/useSSE/useImagePicker/usePagination/useCursorOrb/useOrbStatus（全局光球状态源）
 │   │   ├── router/
 │   │   ├── stores/
 │   │   ├── styles/                # tokens/arco/global
