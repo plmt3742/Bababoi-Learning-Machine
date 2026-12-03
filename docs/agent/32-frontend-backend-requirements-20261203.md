@@ -32,7 +32,7 @@
   - BYOK 保存返回 `503` → AI 面板降级，不拖垮账号/偏好区。
 - 命令结果（2026-12-03）：
   - 完整工作区（含 #150/#151）：`pnpm lint` 0 warning、`typecheck` 通过、`test` 20 files / 115 tests、`build` 通过（仅保留 Mermaid/Three 的 chunk 体积提示）；
-  - 本 PR 分支（`feat/frontend-completeness-handoff`）：`test` 18 files / 105 tests，其余同上。
+  - 本 PR 分支 rebase 到含 #150 的 main 后：`test` 21 files / 128 tests，其余同上。
 
 ### 1.2 后端核对
 
