@@ -193,8 +193,12 @@ watch(() => props.question.id, resetAnswer)
   <div class="practice-question">
     <article class="paper practice-card" aria-labelledby="practice-question-title">
       <div class="practice-card__head">
+        <div class="practice-card__index">
+          <span class="practice-card__no">{{ String(questionNumber).padStart(2, '0') }}</span>
+          <span class="practice-card__of">/ {{ String(total).padStart(2, '0') }} 题</span>
+        </div>
         <div class="practice-card__tags">
-          <span class="tag">{{ typeLabel }}</span>
+          <span class="tag tag--run">{{ typeLabel }}</span>
           <span v-if="difficultyText" class="tag tag--point">{{ difficultyText }}</span>
         </div>
       </div>
@@ -206,7 +210,10 @@ watch(() => props.question.id, resetAnswer)
         </div>
 
         <div class="answer-area">
-          <p class="answer-area__label">你的作答</p>
+          <div class="answer-area__head">
+            <p class="answer-area__label">你的作答</p>
+            <span class="answer-area__hint">先写关键步骤，再对照答案</span>
+          </div>
 
           <div
             v-if="effectiveType === 'choice' && choiceOptions.length > 0"
@@ -425,6 +432,30 @@ watch(() => props.question.id, resetAnswer)
   background: var(--color-surface-subtle);
 }
 
+.practice-card__index {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.practice-card__no {
+  color: var(--color-primary-active);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.practice-card__of {
+  color: var(--color-text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+}
+
 .practice-card__tags {
   display: flex;
   align-items: center;
@@ -463,8 +494,23 @@ watch(() => props.question.id, resetAnswer)
   border-top: 1px dashed var(--color-border);
 }
 
-.answer-area__label {
+.answer-area__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
   margin-bottom: var(--space-2);
+}
+
+.answer-area__hint {
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.answer-area__label {
+  margin-bottom: 0;
   color: var(--color-text-3);
   font-size: var(--text-sm);
   line-height: var(--text-sm-leading);

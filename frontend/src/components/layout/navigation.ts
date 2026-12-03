@@ -1,4 +1,5 @@
 import {
+  IconBarChart,
   IconBook,
   IconEdit,
   IconHome,
@@ -15,21 +16,24 @@ export interface NavigationItem {
   icon?: Component
 }
 
-/** Calm appbar: home is always reachable, then the three core destinations. */
+/** Calm appbar: the learning loop stays one click away on every page. */
 export const topNavigation: NavigationItem[] = [
   { key: 'home', label: '首页', to: '/' },
   { key: 'questions', label: '错题本', to: '/questions' },
   { key: 'create', label: '录入错题', to: '/questions/new' },
+  { key: 'practice', label: '练习', to: '/practice' },
+  { key: 'stats', label: '学习统计', to: '/stats' },
   { key: 'tasks', label: '任务中心', to: '/tasks' },
 ]
 
-/** Mobile thumb bar: home + the same flow, plus practice. */
+/** Mobile thumb bar mirrors the full primary navigation. */
 export const mobileNavigation: NavigationItem[] = [
   { key: 'home', label: '首页', to: '/', icon: IconHome },
   { key: 'questions', label: '错题', to: '/questions', icon: IconBook },
   { key: 'create', label: '录入', to: '/questions/new', icon: IconEdit },
-  { key: 'tasks', label: '任务', to: '/tasks', icon: IconList },
   { key: 'practice', label: '练习', to: '/practice', icon: IconPen },
+  { key: 'stats', label: '统计', to: '/stats', icon: IconBarChart },
+  { key: 'tasks', label: '任务', to: '/tasks', icon: IconList },
 ]
 
 /** Account dropdown entries; kept out of the primary appbar nav. */

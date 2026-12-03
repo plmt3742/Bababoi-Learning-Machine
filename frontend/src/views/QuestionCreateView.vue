@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import type { FieldRule, FormInstance } from '@arco-design/web-vue'
@@ -46,6 +46,7 @@ import type { BlankAnswerDraft } from '../utils/questionEditor'
 import { formatDraftClockTime } from '../utils/draft'
 import type { QuestionDraftContent } from '../utils/draft'
 import { useQuestionDraft } from '../composables/useQuestionDraft'
+import { clearOrbStatus, setOrbStatus, type OrbStatus } from '../composables/useOrbStatus'
 import { useAuthStore } from '../stores/auth'
 import { questionTypeLabel } from '../utils/question'
 import type {
@@ -1297,6 +1298,82 @@ onMounted(() => {
   }
 })
 
+const createOrbStatus = computed<OrbStatus | null>(() => {
+  if (analysisErrorText.value && !analysisDone.value) {
+    return {
+      mode: 'error',
+      label: '分析失败',
+      description: analysisErrorText.value,
+      progress: 100,
+    }
+  }
+
+  if (createStage.value === 'batch' && !batchSettled.value) {
+    return {
+      mode: 'thinking',
+      label: 'AI 思考中',
+      description: '正在逐题分析图片中的题目与知识点。',
+      progress: null,
+    }
+  }
+
+  if (createStage.value === 'analyzing' && !analysisDone.value) {
+    return {
+      mode: 'thinking',
+      label: 'AI 思考中',
+      description: '正在分析题干、知识点与错误原因。',
+      progress: analysisPercent.value,
+    }
+  }
+
+  if (
+    similarPolling.value ||
+    generatingSimilar.value ||
+    (similarSubmitted.value && (generatedPreview.value?.length ?? 0) < 3)
+  ) {
+    const generated = generatedPreview.value?.length ?? 0
+    return {
+      mode: 'generating',
+      label: '正在生成相似题',
+      description: '三段并发生成中，完成后会自动展示。',
+      progress: generated > 0 ? Math.round((generated / 3) * 100) : 15,
+    }
+  }
+
+  if ((generatedPreview.value?.length ?? 0) >= 3) {
+    return {
+      mode: 'success',
+      label: '相似题已生成',
+      description: '3 道相似题已就绪，可以开始练习。',
+      progress: 100,
+    }
+  }
+
+  if (analysisDone.value) {
+    return {
+      mode: 'success',
+      label: '分析完成',
+      description: '答案与解析已写回题目，可以继续生成相似题。',
+      progress: 100,
+    }
+  }
+
+  if (createStage.value === 'batch' && batchSettled.value) {
+    return {
+      mode: 'success',
+      label: '分析完成',
+      description: '图片中的题目已完成分析。',
+      progress: 100,
+    }
+  }
+
+  return null
+})
+
+watchEffect(() => {
+  setOrbStatus('create', createOrbStatus.value)
+})
+
 onBeforeUnmount(() => {
   stopAnalysisTimers()
   stopSimilarPolling()
@@ -1306,6 +1383,7 @@ onBeforeUnmount(() => {
   wideEditorQuery = null
   saveBarObserver?.disconnect()
   saveBarObserver = null
+  clearOrbStatus('create')
 })
 </script>
 

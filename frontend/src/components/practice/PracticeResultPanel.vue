@@ -76,6 +76,12 @@ function questionTypeFor(result: PracticeResultItem): string {
 <template>
   <section class="paper result" aria-labelledby="practice-result-title">
     <div class="result__head">
+      <p class="result__kicker">
+        <span class="result__kicker-mark" aria-hidden="true"></span>
+        <span>本轮复盘</span>
+        <span class="result__kicker-sep" aria-hidden="true">·</span>
+        <span class="result__kicker-en">Session Review</span>
+      </p>
       <h2 id="practice-result-title">本次练习完成</h2>
       <p>{{ nextStepText }}</p>
     </div>
@@ -106,7 +112,10 @@ function questionTypeFor(result: PracticeResultItem): string {
     </dl>
 
     <div class="result__breakdown">
-      <h3>逐题记录</h3>
+      <div class="result__breakdown-head">
+        <h3>逐题记录</h3>
+        <span>{{ total }} 题</span>
+      </div>
       <ul class="result-list">
         <li
           v-for="(result, index) in results"
@@ -167,6 +176,38 @@ function questionTypeFor(result: PracticeResultItem): string {
 .result__head {
   padding: var(--space-6) var(--space-6) var(--space-5);
   border-bottom: 1px solid var(--color-border);
+}
+
+.result__kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 4px;
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.result__kicker-mark {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--color-primary);
+}
+
+.result__kicker-sep {
+  color: var(--color-border-strong);
+  font-weight: 400;
+}
+
+.result__kicker-en {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .result__head h2 {
@@ -242,6 +283,20 @@ function questionTypeFor(result: PracticeResultItem): string {
 
 .result__breakdown {
   padding: var(--space-5) var(--space-6) var(--space-3);
+}
+
+.result__breakdown-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.result__breakdown-head span {
+  color: var(--color-text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 18px;
 }
 
 .result__breakdown h3 {

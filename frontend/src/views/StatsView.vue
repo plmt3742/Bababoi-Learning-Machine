@@ -1,25 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { IconRefresh } from '@arco-design/web-vue/es/icon'
-import PageHeader from '../components/common/PageHeader.vue'
+import { RouterLink, useRouter } from 'vue-router'
 import EmptyState from '../components/common/EmptyState.vue'
 import ErrorState from '../components/common/ErrorState.vue'
-import MasteryBar from '../components/stats/MasteryBar.vue'
+import SectionHead from '../components/common/SectionHead.vue'
+import HomePulseChart from '../components/home/HomePulseChart.vue'
+import StatInsightHero from '../components/stats/StatInsightHero.vue'
 import StatsSkeleton from '../components/stats/StatsSkeleton.vue'
-import StatsStatCard from '../components/stats/StatsStatCard.vue'
-import TrendChart from '../components/stats/TrendChart.vue'
 import WeakPointList from '../components/stats/WeakPointList.vue'
 import { getStatsOverview } from '../api/stats'
+import { getDuePractice } from '../api/practice'
 import { normalizeApiError } from '../api/errors'
 import type { StatsOverview } from '../api/types'
-import {
-  fillRecentSevenDays,
-  formatAccuracy,
-  formatStatsTime,
-  formatTrendDay,
-  summarizeTrend,
-} from '../utils/stats'
+import { fillRecentSevenDays, formatAccuracy, formatStatsTime, formatTrendDay, summarizeTrend } from '../utils/stats'
 import { formatPracticeDuration } from '../utils/practice'
 
 const router = useRouter()
@@ -30,7 +23,13 @@ const refreshing = ref(false)
 const errorMessage = ref('')
 const errorCode = ref('')
 
+const dueTotal = ref(0)
+const dueLoading = ref(true)
+const dueRefreshing = ref(false)
+const dueError = ref('')
+
 let requestToken = 0
+let dueToken = 0
 
 const trendPoints = computed(() => fillRecentSevenDays(overview.value?.recent_trend ?? []))
 const week = computed(() => summarizeTrend(trendPoints.value))
@@ -45,18 +44,6 @@ const hasAnyData = computed(() => {
     stats.total_practice_records > 0
   )
 })
-
-const accuracyText = computed(() =>
-  overview.value
-    ? formatAccuracy(overview.value.accuracy, overview.value.total_practice_records)
-    : '—',
-)
-
-const accuracyHint = computed(() =>
-  overview.value && overview.value.total_practice_records > 0
-    ? `累计 ${overview.value.total_practice_records} 次练习`
-    : '完成练习后开始统计',
-)
 
 const trendRange = computed(() => {
   const points = trendPoints.value
@@ -109,13 +96,39 @@ async function loadStats(mode: 'initial' | 'refresh'): Promise<void> {
   }
 }
 
+async function loadDueTotal(mode: 'initial' | 'refresh'): Promise<void> {
+  const token = ++dueToken
+  dueError.value = ''
+
+  if (mode === 'initial') dueLoading.value = true
+  else dueRefreshing.value = true
+
+  try {
+    const result = await getDuePractice({ limit: 1 })
+    if (token !== dueToken) return
+    dueTotal.value = result.total
+  } catch (cause) {
+    if (token !== dueToken) return
+    dueError.value = normalizeApiError(cause).message
+  } finally {
+    if (token === dueToken) {
+      dueLoading.value = false
+      dueRefreshing.value = false
+    }
+  }
+}
+
+const busy = computed(() => loading.value || refreshing.value || dueRefreshing.value)
+
 function handleRefresh(): void {
-  if (refreshing.value || loading.value) return
+  if (busy.value) return
   void loadStats('refresh')
+  void loadDueTotal('refresh')
 }
 
 function retry(): void {
   void loadStats('initial')
+  void loadDueTotal('initial')
 }
 
 function goCreate(): void {
@@ -124,38 +137,17 @@ function goCreate(): void {
 
 onMounted(() => {
   void loadStats('initial')
+  void loadDueTotal('initial')
 })
 
 onBeforeUnmount(() => {
   requestToken += 1
+  dueToken += 1
 })
 </script>
 
 <template>
   <div class="page">
-    <PageHeader
-      title="学习统计"
-      description="查看错题规模、掌握度与近 7 天练习趋势，找到最值得复习的知识点。"
-    >
-      <template #actions>
-        <button
-          class="btn btn--outline stats-refresh"
-          type="button"
-          :disabled="refreshing || loading"
-          :aria-busy="refreshing"
-          @click="handleRefresh"
-        >
-          <IconRefresh aria-hidden="true" />
-          {{ refreshing ? '刷新中…' : '刷新' }}
-        </button>
-      </template>
-    </PageHeader>
-
-    <div v-if="errorMessage && overview" class="stats-alert" role="alert">
-      <span>统计刷新失败：{{ errorMessage }}</span>
-      <button class="btn btn--danger btn--sm" type="button" @click="handleRefresh">重试</button>
-    </div>
-
     <StatsSkeleton v-if="loading" />
 
     <ErrorState
@@ -175,64 +167,90 @@ onBeforeUnmount(() => {
     />
 
     <template v-else-if="overview">
-      <section class="kpi-grid" aria-label="学习数据概览">
-        <StatsStatCard
-          label="错题总数"
-          :value="String(overview.total_questions)"
-          :hint="`相似题 ${overview.total_generated_questions} 道`"
-        />
-        <StatsStatCard
-          label="练习次数"
-          :value="String(overview.total_practice_records)"
-          :hint="`近 7 天 ${week.practiceCount} 次`"
-        />
-        <StatsStatCard label="正确率" :value="accuracyText" :hint="accuracyHint" />
-        <StatsStatCard
-          label="已掌握题数"
-          :value="String(overview.mastered_count)"
-          :hint="`复习 ${overview.reviewing_count} · 未掌握 ${overview.unmastered_count}`"
-        />
-        <p v-if="durationSummary" class="stats-duration">{{ durationSummary }}</p>
-      </section>
+      <StatInsightHero
+        :overview="overview"
+        :due-total="dueTotal"
+        :due-loading="dueLoading"
+        :due-error="Boolean(dueError)"
+        :updated-text="updatedText"
+        :refreshing="busy"
+        @refresh="handleRefresh"
+      />
 
-      <div class="stats-panels">
-        <section class="panel">
-          <header class="panel__head">
-            <h2>薄弱知识点</h2>
-            <span class="panel__head-hint">按错误次数排序 · Top 5</span>
-          </header>
-          <div class="panel__body panel__body--flush">
-            <WeakPointList :points="overview.weak_knowledge_points" />
-          </div>
-        </section>
-
-        <section class="panel">
-          <header class="panel__head">
-            <h2>掌握度分布</h2>
-            <span class="panel__head-hint">共 {{ overview.total_questions }} 道错题</span>
-          </header>
-          <div class="panel__body">
-            <MasteryBar
-              :mastered="overview.mastered_count"
-              :reviewing="overview.reviewing_count"
-              :unmastered="overview.unmastered_count"
-            />
-          </div>
-        </section>
+      <div v-if="errorMessage" class="stats-alert" role="alert">
+        <span>统计刷新失败：{{ errorMessage }}</span>
+        <button class="btn btn--danger btn--sm" type="button" @click="handleRefresh">重试</button>
       </div>
 
-      <section class="panel">
-        <header class="panel__head">
-          <h2>近 7 天练习趋势</h2>
-          <span class="panel__head-hint">{{ trendRange }}</span>
-        </header>
-        <div class="panel__body">
-          <TrendChart :points="trendPoints" />
+      <div class="stats-sections">
+        <section class="block" aria-labelledby="stats-weak-title">
+          <SectionHead
+            index="01"
+            title="薄弱知识点"
+            title-id="stats-weak-title"
+            meta="按错误次数 · TOP 5"
+            action-label="去错题本 →"
+            action-to="/questions"
+          />
+          <WeakPointList :points="overview.weak_knowledge_points" />
+        </section>
+
+        <RouterLink
+          v-if="!dueLoading && !dueError && dueTotal > 0"
+          class="next-step"
+          :to="{ path: '/practice', query: { start: 'due' } }"
+        >
+          <span class="next-step__label">下一步</span>
+          <span class="next-step__body">
+            <b>今天有 {{ dueTotal }} 道待复习</b>
+            <span>先练 6 道 · 约 10 分钟</span>
+          </span>
+          <span class="next-step__go">去练习 →</span>
+        </RouterLink>
+
+        <div v-else-if="dueLoading" class="next-step next-step--muted">
+          <span class="next-step__label">下一步</span>
+          <span class="next-step__body"><b>正在整理今日复习队列…</b></span>
+        </div>
+
+        <div v-else-if="dueError" class="next-step next-step--muted" role="alert">
+          <span class="next-step__label">下一步</span>
+          <span class="next-step__body">
+            <b>复习队列暂不可用</b>
+            <span>{{ dueError }}</span>
+          </span>
+          <button class="btn btn--quiet btn--sm" type="button" @click="loadDueTotal('initial')">
+            重试
+          </button>
+        </div>
+
+        <RouterLink v-else class="next-step next-step--muted" to="/questions">
+          <span class="next-step__label">下一步</span>
+          <span class="next-step__body">
+            <b>今天没有待复习题目</b>
+            <span>去错题本挑一道，练完会重新进入队列。</span>
+          </span>
+          <span class="next-step__go">去错题本 →</span>
+        </RouterLink>
+      </div>
+
+      <section class="block" aria-labelledby="stats-trend-title">
+        <SectionHead
+          index="02"
+          title="近 7 天练习趋势"
+          title-id="stats-trend-title"
+          :meta="`${trendRange} · ${week.practiceCount} 次 · ${formatAccuracy(week.accuracy, week.practiceCount)}`"
+        />
+        <div class="paper trend-paper">
+          <HomePulseChart :points="trendPoints" />
         </div>
       </section>
 
       <footer class="stats-foot">
-        <p>正确率按全部练习记录计算；薄弱知识点按错误次数排序，至少包含 1 次练习。</p>
+        <p>
+          正确率按全部练习记录计算；薄弱知识点按错误次数排序，至少包含 1 次练习。
+          <template v-if="durationSummary"> {{ durationSummary }}。</template>
+        </p>
         <p v-if="updatedText" class="stats-foot__updated">
           更新于
           <time :datetime="overview.updated_at">{{ updatedText }}</time>
@@ -247,16 +265,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.stats-refresh:disabled :deep(svg) {
-  animation: stats-refresh-spin 0.9s linear infinite;
-}
-
-@keyframes stats-refresh-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .stats-alert {
@@ -275,56 +283,90 @@ onBeforeUnmount(() => {
   line-height: var(--text-sm-leading);
 }
 
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.stats-sections {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
 }
 
-.kpi-grid > :nth-child(2) {
-  animation-delay: 40ms;
+.block {
+  min-width: 0;
 }
 
-.kpi-grid > :nth-child(3) {
-  animation-delay: 80ms;
+.next-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 20px;
+  overflow: hidden;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-primary-softer);
+  color: inherit;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
-.kpi-grid > :nth-child(4) {
-  animation-delay: 120ms;
+.next-step:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: inherit;
 }
 
+.next-step__label {
+  flex: none;
+  color: var(--color-primary-active);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
 
-.stats-duration {
-  grid-column: 1 / -1;
-  margin-top: calc(-1 * var(--space-2));
+.next-step__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.next-step__body b {
+  color: var(--color-text-1);
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.next-step__body span {
   color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+  font-size: 12px;
+  line-height: 18px;
 }
 
-.stats-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  align-items: start;
-  gap: var(--space-4);
+.next-step__go {
+  flex: none;
+  margin-left: auto;
+  color: var(--color-primary-active);
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.stats-panels > .panel {
-  animation: calm-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+.next-step--muted {
+  border-color: var(--color-border);
+  background: var(--color-surface-subtle);
 }
 
-.stats-panels > .panel:nth-child(2) {
-  animation-delay: 140ms;
+.next-step--muted:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-subtle);
 }
 
-.stats-panels + .panel {
-  animation: calm-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
-}
-
-.stats-panels > .panel > .panel__body--flush {
-  padding: 0;
+.trend-paper {
+  padding: var(--space-5) var(--space-6) var(--space-6);
 }
 
 .stats-foot {
@@ -348,12 +390,8 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1023px) {
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stats-panels {
-    grid-template-columns: minmax(0, 1fr);
+  .stats-sections {
+    gap: var(--space-4);
   }
 }
 
@@ -362,9 +400,23 @@ onBeforeUnmount(() => {
     gap: var(--space-3);
   }
 
-  .kpi-grid,
-  .stats-panels {
+  .stats-sections {
     gap: var(--space-3);
+  }
+
+  .trend-paper {
+    padding: var(--space-4);
+  }
+
+  .next-step {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 13px 16px;
+  }
+
+  .next-step__go {
+    width: 100%;
+    margin-left: 0;
   }
 }
 </style>

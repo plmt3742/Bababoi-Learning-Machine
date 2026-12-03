@@ -86,11 +86,11 @@ const AA = 0.75
 const CARD_SHARE = 0.25
 
 const MODES: Record<CursorOrbMode, ModeSpec> = {
-  idle: { rgb: [40, 68, 146], alpha: 0.1, breath: 0.012, rate: 0.9 },
-  thinking: { rgb: [74, 62, 150], alpha: 0.11, breath: 0.024, rate: 1.4 },
-  generating: { rgb: [28, 68, 158], alpha: 0.115, breath: 0.04, rate: 2 },
-  success: { rgb: [24, 92, 62], alpha: 0.1, breath: 0.014, rate: 1.1 },
-  error: { rgb: [176, 78, 66], alpha: 0.11, breath: 0.01, rate: 1.2 },
+  idle: { rgb: [40, 68, 146], alpha: 0.11, breath: 0.012, rate: 0.9 },
+  thinking: { rgb: [74, 62, 150], alpha: 0.125, breath: 0.024, rate: 1.4 },
+  generating: { rgb: [28, 68, 158], alpha: 0.135, breath: 0.04, rate: 2 },
+  success: { rgb: [24, 92, 62], alpha: 0.115, breath: 0.014, rate: 1.1 },
+  error: { rgb: [176, 78, 66], alpha: 0.125, breath: 0.01, rate: 1.2 },
 }
 
 const HOVER_SELECTOR = 'a, button, [role="button"], label, input, textarea, select'
@@ -535,8 +535,15 @@ export function useCursorOrb(
     const active = mode()
     const cfg = MODES[active]
 
-    if (active === 'error' && prevMode !== 'error') spawnBurst(st.x, st.y, R * st.scale)
-    prevMode = active
+    if (active !== prevMode) {
+      if (active === 'error') {
+        spawnBurst(st.x, st.y, R * st.scale)
+        st.scaleV -= 0.09
+      } else if (active === 'success') {
+        st.scaleV += 0.08
+      }
+      prevMode = active
+    }
 
     // Deep-to-pale wave while the AI is thinking or writing; otherwise still.
     const wave =

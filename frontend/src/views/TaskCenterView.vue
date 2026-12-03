@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import { IconRefresh } from '@arco-design/web-vue/es/icon'
@@ -10,6 +10,7 @@ import MarkdownRenderer from '../components/common/MarkdownRenderer.vue'
 import StatusChip from '../components/common/StatusChip.vue'
 import SegmentCard from '../components/ai/SegmentCard.vue'
 import HomeMascot from '../components/home/HomeMascot.vue'
+import { clearOrbStatus, setOrbStatus, type OrbStatus } from '../composables/useOrbStatus'
 import { getDraft } from '../api/drafts'
 import { generateQuestions, listAllQuestions } from '../api/questions'
 import { cancelTask, retryTask } from '../api/tasks'
@@ -222,6 +223,50 @@ const filterCounts = computed<Record<StatusFilter, number>>(() => {
 })
 
 const activeCount = computed(() => filterCounts.value.queued + filterCounts.value.running)
+
+const taskOrbStatus = computed<OrbStatus | null>(() => {
+  if (pollingError.value) {
+    return {
+      mode: 'error',
+      label: '任务刷新失败',
+      description: '自动刷新暂停，可手动刷新查看最新进度。',
+      progress: 100,
+    }
+  }
+
+  if (pollingTimedOut.value && activeCount.value > 0) {
+    return {
+      mode: 'error',
+      label: '等待刷新超时',
+      description: '任务可能仍在后台生成，可手动刷新查看。',
+      progress: 100,
+    }
+  }
+
+  if (filterCounts.value.running > 0) {
+    return {
+      mode: 'generating',
+      label: 'AI 任务运行中',
+      description: `正在跟踪 ${filterCounts.value.running} 条进行中的任务。`,
+      progress: null,
+    }
+  }
+
+  if (filterCounts.value.queued > 0) {
+    return {
+      mode: 'thinking',
+      label: '任务排队中',
+      description: `等待 ${filterCounts.value.queued} 条任务开始处理。`,
+      progress: null,
+    }
+  }
+
+  return null
+})
+
+watchEffect(() => {
+  setOrbStatus('tasks', taskOrbStatus.value)
+})
 
 const initialLoading = computed(() => {
   if (!draftLoaded.value) return true
@@ -536,6 +581,10 @@ function handleEmptyAction(): void {
 onMounted(() => {
   startTaskPolling()
   void loadDraft()
+})
+
+onBeforeUnmount(() => {
+  clearOrbStatus('tasks')
 })
 </script>
 
