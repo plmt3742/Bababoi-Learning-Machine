@@ -37,6 +37,7 @@ import {
   type QuestionModerationPayload,
   type UserStatusPayload,
 } from '../api/admin'
+import type { FileResponse } from '../api/client'
 import type {
   AdminOverview,
   AdminQuestion,
@@ -233,7 +234,7 @@ export const useAdminData = defineStore('admin-data', {
       await Promise.allSettled([this.loadAlerts(), this.loadOverview()])
     },
 
-    exportAuditCsv(params: Pick<ListAuditParams, 'q' | 'result'> = {}): Promise<Blob> {
+    exportAuditCsv(params: Pick<ListAuditParams, 'q' | 'result'> = {}): Promise<FileResponse> {
       return exportAuditCsv(params)
     },
   },

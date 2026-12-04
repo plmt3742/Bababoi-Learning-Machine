@@ -1,4 +1,4 @@
-import { apiBlob, apiRequest, type QueryValue } from './client'
+import { apiFile, apiRequest, type FileResponse, type QueryValue } from './client'
 import type {
   AdminOverview,
   AdminProfile,
@@ -267,8 +267,8 @@ export function getAudit(id: number): Promise<AuditLog> {
 
 export function exportAuditCsv(
   params: Pick<ListAuditParams, 'q' | 'result'> = {},
-): Promise<Blob> {
-  return apiBlob('/admin/audit/export.csv', { query: toQuery(params) })
+): Promise<FileResponse> {
+  return apiFile('/admin/audit/export.csv', { query: toQuery(params) })
 }
 
 // --- Alerts -------------------------------------------------------------

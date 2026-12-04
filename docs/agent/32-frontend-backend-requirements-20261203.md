@@ -51,6 +51,17 @@
 - 不在本 PR：统计/练习改版在 #150（`feat/stats-practice-redesign`），顶栏 NavTrail 在 #151（`feat/nav-hierarchy-trail`），管理端写端点在 #149（`feat/adm-writes-buttons`）。工作区另有导航并行改动，未纳入本 PR。
 - 本文只描述需求，不改后端。
 
+### 1.4 2026-12-04 真实后端联调
+
+- 环境：后端 `main`（`3d781c9`）+ 临时 SQLite（`seed_admin` + `seed_demo`），学生端 `VITE_USE_MOCK=false`，管理端真实登录。
+- 学生端逐页：`/`、`/questions`、`/questions/1`、`/questions/new`、`/questions/1/edit`、`/tasks`、`/practice`、`/practice/1`（提交一条练习 → 201）、`/stats`、`/settings`、`/questions/print`；无 4xx/5xx。
+- 管理端逐页：总览、用户、密码申请、内容、任务、AI 日志、审计、告警、系统；无 4xx/5xx（仅 favicon 404）。
+- 跨端流程：管理员隐藏错题 → 学生列表 12→11、详情 404；恢复 → 12；学生提交密码申请 `202` → 管理员通过 `200` → 临时密码登录 `must_change_password=true` → 改密 `204`。
+- 本轮修复：
+  - 审计导出丢弃后端 `X-Truncated`/`X-Total-Count`，超过 1000 行时无任何提示；现导出后按响应头提示「已导出前 1000 条（共 N 条）」，并使用后端文件名。
+  - 本地真实模式被后端 `is_demo`（development/local/llm_mock）标成「演示环境」；现按 `app_env` 显示开发/本地/预发布/生产，仅 `VITE_ADMIN_DEMO` 为演示环境。
+- 仍为后端缺口（前端已按可选字段降级，不影响使用）：R1 `/auth/me` 到期时间、R2 练习时长、R3 生成题练习字段、R4 `due.subjects`；管理端内容详情的原图预览还需要一个受保护的 admin 图片端点（当前 `/uploads/{user_id}/{filename}` 只允许本人）。
+
 ## 2. 学生端端点覆盖（已实现，不需要后端重做）
 
 | 前端模块 | 调用 | 后端状态 |
