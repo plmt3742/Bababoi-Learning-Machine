@@ -18,7 +18,9 @@ from app.ai.client import (
 # 05 §7.3 的 prompt 版本号：按操作各自计版，写进 ai_call_logs.prompt_version 和
 # generated_questions.prompt_version。以前是一个全局 "v0"，分析和生成共用一个号，
 # 改了生成的 prompt 会把分析的版本号也带上去，排查效果时分不开。
-PROMPT_VERSION_ANALYZE = "analyze_v1"
+# v2（2026-12-04）：答案/解析/解法摘要补公式定界符硬约束。文本变了必须升版，
+# 否则 ai_call_logs 分不清"公式没渲染"是哪一版 prompt 产生的。
+PROMPT_VERSION_ANALYZE = "analyze_v2"
 # ADR-006 把生成从"一次 3 道"改成"一次 1 道 × 3 段"，输出形状变了，必须升版本。
 # soft = 题型首选一致、允许换（这一段 prompt 文本从 generate_v2 起没再动过）
 PROMPT_VERSION_GENERATE = "generate_v2"
@@ -73,7 +75,13 @@ def analysis_messages(question: dict) -> list[dict]:
         "error_reasons（这道题为什么错，字符串数组）、"
         "answer_md（这道题的参考答案，字符串）、explanation_md（简要解析，字符串）、"
         "solution_summary（正确解法摘要，字符串）。"
-        "answer_md/explanation_md 必须给出：原题没填答案时由你来补全，供后端写回题目本体。"
+        "answer_md/explanation_md 必须给出：原题没填答案时由你来补全，供后端写回题目本体。\n"
+        "公式格式（硬性要求）：数学公式必须使用 LaTeX，并用 $...$（行内）或 "
+        "$$...$$（独立成行）包住；单个希腊字母、上下标、分式、根号、求和/连乘、"
+        "对数似然等也算公式。不要在定界符外写 θ、∑、∏、^、_、\\frac、\\sum 等裸公式，"
+        "希腊字母用 \\theta 等 LaTeX 命令，不要用 \\( \\) 或 \\[ \\]。示例："
+        "$P(T>t)=1-F(t;\\theta,m)=\\exp\\{-(t/\\theta)^m\\}$。"
+        "answer_md、explanation_md、solution_summary 都要遵守。"
     )
     user = f"<question>\n{json.dumps(question, ensure_ascii=False)}\n</question>"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]

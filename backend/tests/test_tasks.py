@@ -195,7 +195,7 @@ def test_worker_executes_analysis_and_writes_back(client, db, fake_llm) -> None:
         assert log is not None
         assert log.operation == "analysis"
         assert log.status == "success"
-        assert log.prompt_version == "analyze_v1"
+        assert log.prompt_version == "analyze_v2"
 
 
 def test_generate_enqueues_three_segments(client, db) -> None:
