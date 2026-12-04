@@ -10,6 +10,7 @@ import DOMPurify from 'dompurify'
 import katex from 'katex'
 import MarkdownIt from 'markdown-it'
 import { findClosingDelimiter, wrapBareLatex } from './latex'
+import { mathPlaceholder } from './mathPlaceholder'
 
 interface MathItem {
   placeholder: string
@@ -21,8 +22,6 @@ interface ExtractedMarkdown {
   text: string
   math: MathItem[]
 }
-
-const MATH_PLACEHOLDER_PREFIX = 'BABABOIMATHPLACEHOLDER'
 
 const markdown = new MarkdownIt({
   html: false,
@@ -41,6 +40,14 @@ markdown.renderer.rules.link_open = (tokens, index, options, _env, self) => {
   }
 
   return self.renderToken(tokens, index, options)
+}
+
+// 学生内容里的远程图片不在管理端自动加载：管理员打开详情就会向任意外部地址
+// 发请求（泄露 IP/Origin，可能盲打内网）。先以文字占位，待受保护的 admin
+// 图片端点上线后再恢复渲染。
+markdown.renderer.rules.image = (tokens, index) => {
+  const alt = tokens[index].content || '未命名图片'
+  return `<span class="md-image-placeholder">[图片：${escapeHtml(alt)}]</span>`
 }
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -102,7 +109,7 @@ function extractMath(source: string): ExtractedMarkdown {
 
     // 行内公式里出现换行（分段函数、矩阵）时也要渲染；丢掉这些片段只会把
     // 整段 LaTeX 源码原样漏到页面上。
-    const placeholder = `${MATH_PLACEHOLDER_PREFIX}${math.length}`
+    const placeholder = mathPlaceholder(math.length)
     math.push({ placeholder, tex, display })
     text += display ? `\n\n${placeholder}\n\n` : placeholder
     index = closingIndex + delimiter.length
@@ -119,7 +126,7 @@ function renderTex(tex: string, displayMode: boolean): string {
       strict: 'ignore',
       trust: false,
       output: 'htmlAndMathml',
-      errorColor: 'var(--color-danger)',
+      errorColor: 'var(--adm-red)',
     })
   } catch {
     // KaTeX with throwOnError=false normally never throws; this is belt and

@@ -135,6 +135,11 @@ const rendered = computed(() => renderMarkdown(props.content))
   max-width: 100%;
 }
 
+.md-content :deep(.md-image-placeholder) {
+  color: var(--adm-ink-3);
+  font-size: 12px;
+}
+
 .md-content :deep(.katex-display) {
   margin: 8px 0;
   overflow-x: auto;
