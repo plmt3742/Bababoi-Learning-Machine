@@ -513,3 +513,16 @@ def test_concurrent_password_change_gets_conflict(client, db) -> None:
         json={"username": "race_user_01", "password": "new-pass-1"},
     )
     assert resp.status_code == 200, resp.text
+
+
+def test_surrogate_password_is_401_not_500(client) -> None:
+    """password 面已安全：UnicodeEncodeError 是 ValueError 子类，verify_password 会吞掉。
+
+    #23 只需要给 username 加严格校验；不要顺手把 password 也改成 400/500。
+    """
+    _register(client, "sur_pw_user")
+    for path in ("/api/v1/auth/login", "/api/v1/admin/auth/login"):
+        resp = _post_raw_json(
+            client, path, {"username": "sur_pw_user", "password": chr(0xD800)}
+        )
+        assert resp.status_code == 401, (path, resp.text)
