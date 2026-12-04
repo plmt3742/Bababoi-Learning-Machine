@@ -148,7 +148,7 @@ async function refresh(): Promise<void> {
     <AdminPageHeader
       eyebrow="AI 运维 · 任务"
       title="任务中心"
-      description="查看分析/生题任务的队列与错误；失败可重试，排队中可取消，running 不强行中断（真实后端写接口待接入，当前只读）。"
+      description="查看分析/生题任务的队列与错误；失败可重试，排队中可取消，running 不强行中断。"
     >
       <template #actions>
         <button class="adm-btn adm-btn--outline" type="button" @click="refresh">

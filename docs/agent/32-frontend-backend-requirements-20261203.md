@@ -208,10 +208,10 @@
 
 **优先级**：P1（建议）；若后端排期满，前端已临时显示“学科计数按队首 20 道”。
 
-## 4. P1：管理端端点（PR #149 已实现并 rebase，待合并）
+## 4. P1：管理端端点（PR #149 已合入 main，前端已接线）
 
-> **先读这一段：** 2026-12-03 的 `feat/adm-writes-buttons` / PR #149 已实现本节 8 个端点与 OpenAPI，CI 绿，并已 rebase 到最新 main。本节的用途是给 reviewer/合并后验收，不是让另一位后端重写。
-> `admin/src/api/admin.ts` 已接好真实路径；但真实模式写操作仍被 `admin/src/stores/adminData.ts` 的 `requireBackendWrite()` 拦截，前端接线另开 PR。字段与完整示例见 `admin/API_CONTRACT.md` §3/§6/§7/§8/§9。
+> **先读这一段：** 2026-12-03 的 `feat/adm-writes-buttons` / PR #149 已实现本节 8 个端点与 OpenAPI，已合入 main；`admin` 前端真实模式接线已完成（`requireBackendWrite()` 已移除），本节用于验收。
+> 字段与完整示例见 `admin/API_CONTRACT.md` §3/§6/§7/§8/§9。
 > 所有 `/admin/*` 都要 `require_admin`；写操作必须与审计同事务；错误仍用 `{detail:{code,message,request_id}}`。
 
 ### 4.1 用户

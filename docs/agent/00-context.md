@@ -68,7 +68,7 @@ AI 分析（知识点、题型、错误原因）
 - 后端：BE-020 BYOK、BE-024 两步识图、BE-013 统计、BE-018 草稿、BE-025/026 等已完成；BE-015 单题重生成/质量反馈、BE-016 性能/安全加固待做；OPS/部署收尾
 - 前端：FE-001~040 已完成；FE-040 找回密码/强制改密（`PASSWORD_CHANGE_REQUIRED` / `TEMP_PASSWORD_EXPIRED` / `ACCOUNT_DISABLED`）、413 上传文案、BYOK 503 降级已接入；统计/练习改版在 PR #150、顶栏层级在 PR #151（均 CI 绿待合）。后端剩余字段与端点见 `32-frontend-backend-requirements-20261203.md`
 - 联调实测（2026-11-13，真实后端 + 种子数据）：草稿 204/200/409/204、统计 accuracy 0.667 + 7 天稀疏趋势、练习/任务正常、图片上传 201 + from-image 4 条、偏好默认 true 且改后刷新仍生效
-- 管理端：ADR-005 + ADR-009；`admin/` 前端 #120、后端地基 #123、只读端点 #124、密码审批 #145、内容治理（`/admin/questions` 与 moderation）均已合；8 个写端点（用户禁用/强制下线、任务重试/取消、AI raw、审计 CSV、告警 ack/unack）已由 PR #149 实现，CI 绿、待解冲突合并；验收见 32 §4；BYOK 见 ADR-007，仍为 P1
+- 管理端：ADR-005 + ADR-009；`admin/` 前端 #120、后端地基 #123、只读端点 #124、密码审批 #145、内容治理（`/admin/questions` 与 moderation）均已合；8 个写端点（用户禁用/强制下线、任务重试/取消、AI raw、审计 CSV、告警 ack/unack）已由 PR #149 合入；admin 前端真实模式已接线，验收见 32 §4；BYOK 见 ADR-007，仍为 P1
 - 范围/交互/验收以 `01-prd-lite.md` + `02-ia-and-flows.md` + `03-page-specs.md` 为准
 - CI：`.github/workflows/ci.yml` 已存在；frontend job 跑 lint/typecheck/build/test；backend 跑 ruff/pytest + OpenAPI 快照防漂移（#65）
 - 图片录入：用户裁剪 + 图片转文本 + 多题条目（ADR-004）；识图三项初判可空，空结果 200 + `questions[]`
@@ -80,7 +80,7 @@ AI 分析（知识点、题型、错误原因）
 
 1. 学生端闭环连续 3 次成功（录入 → 分析 → 生成 → 练习 → 统计）。
 2. 学生端收尾：FE-040 已完成；按 32 号单补 `/auth/me` 到期时间、统计时长、生成题练习字段、`/practice/due` 学科聚合。
-3. 管理端：密码审批与内容治理已可用；PR #149 已补齐 8 个写端点，下一步解冲突合并并按 32 §4 验收。
+3. 管理端：密码审批、内容治理与 8 个写端点均已可用；admin 前端真实模式已接线，下一步按 32 §4 在真实后端逐项验收。
 4. staging 更新到最新 main 并冒烟。
 
 **当前不在范围**：完整后台、教师端、知识图谱、模型训练、独立 OCR、邮件/短信通知、用户模拟登录。
