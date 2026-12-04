@@ -103,17 +103,26 @@ async function exportAudit(): Promise<void> {
   if (exporting.value) return
   exporting.value = true
   try {
-    const blob = await data.exportAuditCsv({
+    const file = await data.exportAuditCsv({
       q: keyword.value.trim() || undefined,
       result: result.value === 'all' ? undefined : result.value,
     })
-    const url = URL.createObjectURL(blob)
+    const url = URL.createObjectURL(file.blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'bababoi-audit.csv'
+    link.download = file.filename ?? 'bababoi-audit.csv'
     link.click()
-    URL.revokeObjectURL(url)
-    Message.success('审计日志已导出')
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    const total = file.total ?? null
+    if (file.truncated) {
+      Message.warning(
+        total === null
+          ? '导出结果超过单次上限，只导出了前一部分；请缩小关键词或结果范围后再次导出'
+          : `导出结果超过单次上限，只导出了前一部分（共 ${total} 条）；请缩小关键词或结果范围后再次导出`,
+      )
+    } else {
+      Message.success(total === null ? '审计日志已导出' : `审计日志已导出（${total} 条）`)
+    }
   } catch (cause) {
     Message.error(errorText(cause))
   } finally {

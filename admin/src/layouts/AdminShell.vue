@@ -4,6 +4,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 
 import AppIcon from '../components/AppIcon.vue'
+import { isDemoMode } from '../mock/demo'
 import { useAdminAuth } from '../stores/auth'
 import { useAdminData } from '../stores/adminData'
 
@@ -99,9 +100,10 @@ const nowText = computed(() =>
 const environmentLabel = computed(() => {
   const system = data.system
   if (!system) return ''
-  if (system.environment.is_demo) return '演示环境'
+  if (isDemoMode()) return '演示环境'
   if (system.environment.app_env === 'production') return '生产环境'
   if (system.environment.app_env === 'staging') return '预发布环境'
+  if (system.environment.app_env === 'local') return '本地环境'
   return '开发环境'
 })
 

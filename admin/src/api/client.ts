@@ -133,7 +133,30 @@ export async function apiRequest<T>(
   return (await response.json()) as T
 }
 
-export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+export interface FileResponse {
+  blob: Blob
+  /** Server's X-Total-Count (full match count before the row cap), when sent. */
+  total: number | null
+  /** Server's X-Truncated: the file only contains the first page of matches. */
+  truncated: boolean
+  /** Content-Disposition filename, when sent. */
+  filename: string | null
+}
+
+function filenameFrom(header: string | null): string | null {
+  if (!header) return null
+  const match = /filename="?([^";]+)"?/.exec(header)
+  return match?.[1] ?? null
+}
+
+export async function apiFile(path: string, options: RequestOptions = {}): Promise<FileResponse> {
   const response = await apiFetch(path, {}, options)
-  return response.blob()
+  const header = response.headers.get('X-Total-Count')
+  const total = header === null ? null : Number(header)
+  return {
+    blob: await response.blob(),
+    total: total !== null && Number.isFinite(total) ? total : null,
+    truncated: response.headers.get('X-Truncated') === 'true',
+    filename: filenameFrom(response.headers.get('Content-Disposition')),
+  }
 }
