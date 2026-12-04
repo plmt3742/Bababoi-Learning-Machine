@@ -71,9 +71,12 @@ const props = withDefaults(
   defineProps<{
     modelValue: string
     placeholder?: string
+    maxlength?: number
   }>(),
   { placeholder: '在这里写题干，公式用 $...$ 包住' },
 )
+
+const counterMax = computed(() => props.maxlength ?? 0)
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
@@ -591,6 +594,12 @@ onBeforeUnmount(() => {
         ></div>
         <p v-if="empty" class="math-editor__placeholder">{{ placeholder }}</p>
       </div>
+
+      <footer v-if="counterMax > 0" class="math-editor__footer">
+        <span class="math-editor__count" :class="{ 'is-over': modelValue.length > counterMax }">
+          {{ modelValue.length }} / {{ counterMax }}
+        </span>
+      </footer>
     </section>
 
     <Teleport v-if="hint && hintPoint" to="body">
@@ -696,6 +705,22 @@ onBeforeUnmount(() => {
   color: var(--color-text-3);
   font-size: 14px;
   pointer-events: none;
+}
+
+.math-editor__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 7px 16px 8px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.math-editor__count.is-over {
+  color: var(--color-danger-text);
 }
 
 .math-hint {

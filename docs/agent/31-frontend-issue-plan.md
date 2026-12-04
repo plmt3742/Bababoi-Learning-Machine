@@ -102,6 +102,8 @@ PR 建议：一个分支 `fix/frontend-issue-w0`，一个 PR 覆盖 F-1/F-2；�
 
 ### F-4 · #112 公式快捷插入栏 + 宽屏分栏预览
 
+> 2026-12-04 更新：本方案已由共用 `MathEditor` + `MathInserter` 取代，`LatexToolbar.vue` 已删除；以下保留为历史记录。
+
 - 目标：录入理科题干时不用反复切「编辑/预览」，常用 LaTeX 一键插入且光标落在 `{}` 内。
 - 拆分：
   - 新组件 `components/question/editor/LatexToolbar.vue`：只放 8–10 个模板（行内公式、分式、根号、积分、极限、求和、偏导、矩阵、块级公式），通过 `emit('insert', { template, caretOffset })` 交给父组件，不直接操作 DOM。
@@ -236,7 +238,7 @@ PR 拆分：W0 一个；W1 每项一个；#112 的组件拆分单独 PR；#107 �
 | F-3 #111 解析函数 | `utils/practice.ts` 新增 `extractChoiceAnswerLabel`；新增 `tests/practice.test.ts` 覆盖 `选 A` / `答案：B` / `**C**` / `小写 d.` / `AB 两点` 不误判。 |
 | F-3 #111 交互 | 选项在展开后加 `option--correct` / `option--wrong`，配 `sr-only` 文案；键盘 A–F 选择、Space 逐阶展开、1/2 自评，忽略输入框、按钮上的 Space、修饰键与 `defaultPrevented`；桌面显示 `<kbd>` 提示，移动端隐藏。实测 103 号题：选 B 后展开，A 正确绿、B 所选红；Space 0→1→2→3；按 2 记为答对并进入第 2 题。无头浏览器 CLI 的 `press` 未把按键送达页面，键盘路径改用向 `window` 派发同构 `KeyboardEvent` 验证，走的是同一个监听器。 |
 | F-5 #108 三阶提示 | `PracticeView` 下传原题 `analysis`；卡片改为 `revealStage` 0–3：思路提示（知识点 + `solution_summary`，KaTeX 渲染）→ 答案 → 解析；`直接看完整解析` 仅在阶段 0/1 出现；评分仍要求答案已展开。实测 103：阶段 1 出现知识点与公式，阶段 2 出现答案且评分启用。 |
-| F-4 #112 公式栏 | 新增 `components/question/editor/LatexToolbar.vue`（8 个模板，emit 插入参数）；`utils/questionEditor.ts` 新增 `insertLatexTemplate` 并补单测。实测在光标处插入 `\frac{}{}`，光标落在 `{}` 内（19→25），预览实时更新。 |
+| F-4 #112 公式栏（已由 MathEditor/MathInserter 取代） | 新增 `components/question/editor/LatexToolbar.vue`（8 个模板，emit 插入参数）；`utils/questionEditor.ts` 新增 `insertLatexTemplate` 并补单测。实测在光标处插入 `\frac{}{}`，光标落在 `{}` 内（19→25），预览实时更新。 |
 | F-4 #112 分栏 | `editMode` 升级为 `viewMode: edit / split / preview`；`≥1200px` 显示「分栏」，1440px 实测两列（334px + 334px）；缩到 1024px 按钮消失并自动回退 `edit`；375px 工具栏两行换行、无横向溢出。截图：`w1-editor-split.png`、`w1-editor-mobile-toolbar.png`。 |
 | `pnpm lint` | 通过，0 warning |
 | `pnpm typecheck` | 通过 |

@@ -2094,7 +2094,11 @@ onBeforeUnmount(() => {
                 </div>
 
                 <a-form-item field="content_md" hide-label class="edit-editor-item">
-                  <MathEditor v-model="form.content_md" class="produce-editor" />
+                  <MathEditor
+                    v-model="form.content_md"
+                    class="produce-editor"
+                    :maxlength="MAX_CONTENT_LENGTH"
+                  />
                 </a-form-item>
               </section>
 
