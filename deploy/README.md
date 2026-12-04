@@ -189,21 +189,21 @@ nginx 目前用 `try_files $uri /index.html` 兜底，任意非点路径都会 2
 
 - `/login`、`/forgot-password`
 - `/`、`/questions`、`/questions/new`、`/questions/print`、`/questions/:id`、`/questions/:id/edit`
-- `/practice`、`/practice/:id`、`/stats`、`/settings`
-- 兜底 `/:pathMatch(.*)*` 是应用内 404 页，可按需决定是否放行
+- `/tasks`、`/practice`、`/practice/:id`、`/stats`、`/settings`
+- 兜底 `/:pathMatch(.*)*` 是应用内 404 页；nginx 白名单会先返回真实 404，应用内 404 页不会渲染
 
 管理端（`admin/src/router/index.ts`，base `/admin/`）：
 
 - `/admin/login`
 - `/admin/`、`/admin/users`、`/admin/password-requests`、`/admin/questions`、`/admin/tasks`、`/admin/ai-logs`、`/admin/audit`、`/admin/alerts`、`/admin/system`
-- 兜底 `/admin/:pathMatch(.*)*` 重定向到 `/admin/`
+- 兜底 `/admin/:pathMatch(.*)*` 重定向到 `/admin/`；nginx 白名单会先返回真实 404，该重定向不会执行
 
 示例（需与现有 `location /assets/`、`/admin/assets/`、`/api/` 合并，`^~` 优先级按实际调整）：
 
 ```nginx
-location ~ /\. { deny all; }
+location ~ /\.(?!well-known) { return 404; }
 location = /       { try_files /index.html =404; }
-location ~ ^/(login|forgot-password|questions|practice|stats|settings)(/.*)?$ {
+location ~ ^/(login|forgot-password|questions|tasks|practice|stats|settings)(/.*)?$ {
     try_files $uri /index.html;
 }
 location = /admin            { try_files /admin/index.html =404; }
