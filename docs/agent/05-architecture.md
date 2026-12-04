@@ -478,7 +478,7 @@ erDiagram
 
 三段是三条独立任务：一段 `failed` 不影响其余两段的题，前端把那一张卡显示成失败态 + 单独重试（`POST /tasks/{id}/retry`）。排队中的任务可以取消（`POST /tasks/{id}/cancel` → `canceled`）；`running` 是在途同步请求，打断不了（取消了模型照样扣费），取消请求返回 400（BE-027）。
 
-任何异常都必须把任务落到终态：父题被删除 → `failed` + `QUESTION_NOT_FOUND`（不重试）；未预期异常 → `failed`/重排 + `INTERNAL_ERROR`，`error_message` 只给通用文案，原始异常只进日志与 `ai_call_logs`。运行期看门狗每 30s 扫描一次，`running` 超过 `TASK_STALE_RUNNING_S`（默认 180s，必须大于 `TASK_HARD_TIMEOUT_S`）置 `failed` + `TASK_TIMEOUT`（`#156`）。
+任何异常都必须把任务落到终态：父题被删除 → `failed` + `QUESTION_NOT_FOUND`（不重试）；未预期异常 → `failed`/重排 + `INTERNAL_ERROR`，`error_message` 只给通用文案，原始异常只进日志与 `ai_call_logs`。运行期看门狗每 30s 扫描一次，`running` 超过 `TASK_STALE_RUNNING_S`（默认 180s，必须大于 `TASK_HARD_TIMEOUT_S`）置 `failed` + `TASK_TIMEOUT`（`#156`）。看门狗置终态后，仍在跑的 worker 迟到的成功结果**不再写回**（置 done 用 `WHERE status IN ('running','queued')` 条件更新，状态保持 failed），避免 failed→done 跳变。
 
 响应里**只有 `tasks`，没有顶层 `task_id`**（后端从未双发；15 号 §3 那句"兼容旧的单 `task_id` 返回"说的是前端 FE-023 自己留的兜底分支）。FE-023 已把那条兜底删掉（2026-11-10）——核对方式：`grep -rn "task_id" frontend/src | grep -v "tasks"` 之后只剩 `tasks[].task_id` 就是安全的（16 号 §五）。
 
