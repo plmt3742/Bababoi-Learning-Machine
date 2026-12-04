@@ -22,6 +22,8 @@
 ## 2026-12-04 安全加固上线注意（#156）
 
 - **nginx.conf 需同步到宿主机**：新增了安全响应头（所有带 `add_header` 的 location 各自配置，不继承 server 级）、点文件 `404`、`server_tokens off`、管理端 `/admin/*` 与 `/health` 路由，以及 SPA 路由白名单（白名单外真实 404）。改完 `nginx -t && systemctl reload nginx`。
+- **ACME 验证路径**：`/.well-known/acme-challenge/<token>` 由 `location ^~ /.well-known/` 直接读 `/srv/bababoi/web`，不会被 SPA 白名单或点文件 404 吃掉；certbot 续期前先确认该目录可写。
+- **`server_name _` 只是 IP 直连阶段的占位**：绑定域名后改成实际域名（Host 白名单），并清理系统 stock server block（见下节）。
 - **新增 `TASK_STALE_RUNNING_S`**（默认 180s）：必须大于 `TASK_HARD_TIMEOUT_S`（默认 120s），否则后端启动校验会直接失败。`.env.example` 已补。
 - **`/api/v1/health` body 变了**：从 `{status, version, db}` 收敛为 `{status}`（仍靠 200/503 探活）；外部监控若解析旧字段需同步。`/ready` 也去掉了 version，保留 `checks`。
 - **429 带 `Retry-After`**：前端/脚本可按它显示冷却；CORS 已 expose。
@@ -173,7 +175,7 @@ ls -lh /srv/bababoi/backup/
 
 ## 验收
 
-- `http://<IP>/api/v1/health`、`/ready` 200；`ready.checks.db == "ok"`
+- `http://<IP>/api/v1/health`、`http://<IP>/api/v1/ready` 200；`ready.checks.db == "ok"`
 - 首页能开，`/questions/3` 刷新不 404
 - student01 登录；刷新仍在线
 - 传一张手机实拍多题图 → ≥4 条；同一张再传一次走缓存（`vision_extract_cache.hit_count` 有值）
@@ -212,7 +214,8 @@ ls -lh /srv/bababoi/backup/
 
 ```nginx
 location ~ /\.(?!well-known) { return 404; }
-location = /            { try_files /index.html =404; }
+location ^~ /.well-known/ { root /srv/bababoi/web; try_files $uri =404; }
+location = /            { try_files /index.html =404; add_header Cache-Control "no-cache"; }
 location = /favicon.svg { try_files /favicon.svg =404; }
 location /assets/       { add_header Cache-Control "no-cache"; }
 
@@ -221,8 +224,8 @@ location ~ ^/(login|forgot-password|questions|tasks|practice|stats|settings)(/.*
 }
 
 location = /admin     { return 301 /admin/; }
-location = /admin/    { try_files /admin/index.html =404; }
-location /admin/assets/ { expires 1y; }
+location = /admin/    { try_files /admin/index.html =404; add_header Cache-Control "no-cache"; }
+location /admin/assets/ { add_header Cache-Control "no-cache"; }
 location ~ ^/admin/(login|users|password-requests|questions|tasks|ai-logs|audit|alerts|system)(/.*)?$ {
     try_files $uri /admin/index.html;
 }
