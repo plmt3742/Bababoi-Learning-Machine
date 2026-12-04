@@ -298,7 +298,9 @@ Same DTO plus `timeline`:
 
 ### POST `/api/v1/admin/tasks/{id}/retry`
 
-Only failed; max `retry_index < 3`; sets queued, clears errors, increments retry_index; audit.
+Only failed; max `retry_index < 3`; sets queued, clears errors and `started_at` /
+`finished_at`, increments retry_index; audit records before/after retry_index.
+Parent question must not be deleted or hidden (400 otherwise).
 Returns `{task: TaskDTO, audit_id: 123}`. If the worker is disabled, the task remains queued
 and is still a valid real DB state.
 
@@ -344,7 +346,7 @@ Same DTO; no raw.
 
 ### POST `/api/v1/admin/ai-logs/{id}/raw`
 
-Body `{"reason":"排查超时"}`; reason >= 2 chars; writes `ai_log.view_raw` audit;
+Body `{"reason":"排查超时"}`; reason is trimmed, >= 2 chars; writes `ai_log.view_raw` audit;
 returns `{"raw":"...","truncated":false,"audit_id":123}`.
 `raw` is capped at 8000 chars (same as service). `Cache-Control: no-store`.
 
@@ -386,6 +388,8 @@ Same DTO, full before/after.
 
 Returns a UTF-8 BOM CSV with Chinese headers, quoted fields, current filters, max 1000 rows;
 writes `audit.export` audit. Optional but recommended; frontend may call it.
+Response headers `X-Total-Count` and `X-Truncated` report the full match count (exposed via
+CORS). Cells starting with `= + - @` are prefixed with `'` to block spreadsheet formula injection.
 
 ## 9. Alerts
 
@@ -412,16 +416,17 @@ Alerts are **derived from real data**; acknowledgement state is stored in `admin
 ]
 ```
 
-Derive at least: `tasks_failed`, `password_pending`, `ai_latency` (P95 > 45s in 1h),
+Derive at least: `tasks_failed` (window/latest event use `finished_at`, fallback `created_at`), `password_pending`, `ai_latency` (P95 > 45s in 1h),
 `ai_error_rate` (>10% error+invalid in 1h). If a condition is no longer true, omit the alert.
-If an ack row exists for an active condition, status is `acknowledged`; otherwise `active`.
+An ack only covers the current incident: if a newer event arrives after `acknowledged_at`
+(new failed task, pending request, or bad AI call), status returns to `active`.
 
 ### POST `/api/v1/admin/alerts/{key}/ack`
 
 Body `{"note":"..."}` optional; inserts/updates ack; audit; returns the current alert DTO.
 ### POST `/api/v1/admin/alerts/{key}/unack`
 
-Removes ack; audit; returns 204.
+Removes ack; audit when a row existed; idempotent 204 when no ack. Returns 204.
 
 ## 10. System
 

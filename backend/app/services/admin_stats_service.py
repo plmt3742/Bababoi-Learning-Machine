@@ -255,35 +255,42 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
         current: float,
         threshold: float,
         target: AlertTarget,
+        latest_event_at: datetime | None = None,
     ) -> AlertItem:
         ack = acks.get(key)
+        # 确认只对「确认之后没有新事件」的这一轮有效：条件消失后再触发时，
+        # 新事件时间会晚于 acknowledged_at，旧确认自动失效，不吞新告警。
+        valid = ack is not None and (
+            latest_event_at is None or ack.acknowledged_at >= latest_event_at
+        )
         return AlertItem(
             id=key,
             severity=severity,
             title=title,
             detail=detail,
             time=to_display(now, seconds=False) or "",
-            status="acknowledged" if ack is not None else "active",
-            acknowledged_by=ack.acknowledged_by if ack else None,
-            acknowledged_at=to_display(ack.acknowledged_at, seconds=False) if ack else None,
+            status="acknowledged" if valid else "active",
+            acknowledged_by=ack.acknowledged_by if valid else None,
+            acknowledged_at=to_display(ack.acknowledged_at, seconds=False) if valid else None,
             rule=rule,
             current=current,
             threshold=threshold,
             target=target,
         )
 
-    # 最近 15 分钟失败任务
+    # 最近 15 分钟失败任务：失败事件发生在 finished_at，任务可能创建很久之后才失败
     since = now - timedelta(minutes=15)
+    failure_at = func.coalesce(GenerationTask.finished_at, GenerationTask.created_at)
     failed = session.execute(
-        select(GenerationTask.created_at, GenerationTask.id)
+        select(failure_at, GenerationTask.id)
         .where(
             GenerationTask.status == "failed",
-            GenerationTask.created_at >= since,
+            failure_at >= since,
         )
-        .order_by(GenerationTask.created_at)
+        .order_by(failure_at)
     ).all()
     if len(failed) >= ALERT_THRESHOLDS["tasks_failed"]:
-        earliest = to_display(failed[0].created_at, seconds=False)
+        earliest = to_display(failed[0][0], seconds=False)
         alerts.append(
             make(
                 "tasks_failed",
@@ -294,15 +301,16 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
                 current=len(failed),
                 threshold=ALERT_THRESHOLDS["tasks_failed"],
                 target=AlertTarget(type="task", label="任务中心", to="/tasks?status=failed"),
+                latest_event_at=failed[-1][0],
             )
         )
 
-    pending = _scalar_count(
-        session,
-        select(func.count())
-        .select_from(PasswordResetRequest)
-        .where(PasswordResetRequest.status == "pending"),
-    )
+    pending, pending_latest = session.execute(
+        select(func.count(), func.max(PasswordResetRequest.created_at)).where(
+            PasswordResetRequest.status == "pending"
+        )
+    ).one()
+    pending = int(pending or 0)
     if pending > 0:
         alerts.append(
             make(
@@ -316,6 +324,7 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
                 target=AlertTarget(
                     type="password_request", label="密码申请", to="/password-requests"
                 ),
+                latest_event_at=pending_latest,
             )
         )
 
@@ -334,6 +343,15 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
                 current=p95,
                 threshold=ALERT_THRESHOLDS["ai_latency_p95_ms"],
                 target=AlertTarget(type="ai_log", label="AI 日志", to="/ai-logs"),
+                latest_event_at=max(
+                    (
+                        row.created_at
+                        for row in recent
+                        if row.latency_ms is not None
+                        and row.latency_ms > ALERT_THRESHOLDS["ai_latency_p95_ms"]
+                    ),
+                    default=hour_ago,
+                ),
             )
         )
 
@@ -351,6 +369,11 @@ def build_alerts(session: Session, now: datetime) -> list[AlertItem]:
                     current=error_rate,
                     threshold=ALERT_THRESHOLDS["ai_error_rate_pct"],
                     target=AlertTarget(type="ai_log", label="AI 日志", to="/ai-logs"),
+                    latest_event_at=max(
+                        row.created_at
+                        for row in recent
+                        if row.status in ("error", "invalid")
+                    ),
                 )
             )
     return alerts
@@ -364,7 +387,11 @@ def build_overview(session: Session, now: datetime | None = None) -> AdminOvervi
         .join(User, GenerationTask.user_id == User.id)
         .outerjoin(Question, GenerationTask.question_id == Question.id)
         .where(GenerationTask.status == "failed")
-        .order_by(GenerationTask.created_at.desc())
+        .order_by(
+            func.coalesce(
+                GenerationTask.finished_at, GenerationTask.created_at
+            ).desc()
+        )
         .limit(5)
     ).all()
     pending_requests = session.scalars(
@@ -425,7 +452,10 @@ def build_system(session: Session, now: datetime | None = None) -> AdminSystem:
         session,
         select(func.count()).select_from(GenerationTask).where(
             GenerationTask.status == "failed",
-            GenerationTask.created_at >= now - timedelta(hours=24),
+            func.coalesce(
+                GenerationTask.finished_at, GenerationTask.created_at
+            )
+            >= now - timedelta(hours=24),
         ),
     )
 

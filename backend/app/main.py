@@ -75,7 +75,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     # 跨源直连时浏览器默认读不到 Retry-After（同源/nginx 代理部署不受影响）
-    expose_headers=["Retry-After"],
+    expose_headers=["Retry-After", "X-Total-Count", "X-Truncated"],
 )
 
 register_observability(app)

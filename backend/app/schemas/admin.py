@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.models import User
@@ -219,9 +219,35 @@ class AdminTaskDetail(AdminTask):
     timeline: list[TaskTimelineItem]
 
 
+class TaskMutationResult(BaseModel):
+    task: AdminTask
+    audit_id: int
+
+
 class AdminUserDetail(AdminUser):
     recent_tasks: list[AdminTask]
     password_requests: list[PasswordRequest]
+
+
+class UserStatusRequest(BaseModel):
+    status: Literal["active", "disabled"]
+    reason: str | None = Field(default=None, max_length=255)
+
+    @model_validator(mode="after")
+    def _require_disable_reason(self) -> UserStatusRequest:
+        if self.status == "disabled" and len((self.reason or "").strip()) < 4:
+            raise ValueError("禁用用户时必须填写至少 4 个字的原因")
+        return self
+
+
+class UserStatusResult(BaseModel):
+    user: AdminUser
+    audit_id: int
+
+
+class ForceLogoutResult(BaseModel):
+    status: str = "ok"
+    audit_id: int
 
 
 # --- AI 日志 ----------------------------------------------------------------
@@ -244,6 +270,18 @@ class AiLog(CamelModel):
     error_code: str | None
     question_id: int | None
     has_raw: bool
+
+
+class AiLogRawRequest(BaseModel):
+    reason: str = Field(min_length=2, max_length=255)
+
+    @field_validator("reason")
+    @classmethod
+    def _strip_reason(cls, value: str) -> str:
+        text = value.strip()
+        if len(text) < 2:
+            raise ValueError("原因至少 2 个字符")
+        return text
 
 
 class AiLogRawResult(BaseModel):
@@ -308,6 +346,10 @@ class AlertItem(CamelModel):
     current: float
     threshold: float
     target: AlertTarget | None
+
+
+class AlertAckRequest(BaseModel):
+    note: str | None = Field(default=None, max_length=255)
 
 
 # --- 概览（内部计数沿用 snake_case，与 types.ts 一致） -----------------------
