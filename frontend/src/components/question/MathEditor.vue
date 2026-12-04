@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import katex from 'katex'
 import MathInserter from './MathInserter.vue'
 
@@ -71,9 +71,12 @@ const props = withDefaults(
   defineProps<{
     modelValue: string
     placeholder?: string
+    maxlength?: number
   }>(),
   { placeholder: '在这里写题干，公式用 $...$ 包住' },
 )
+
+const counterMax = computed(() => props.maxlength ?? 0)
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
@@ -83,9 +86,12 @@ const hint = ref<MathSeg | null>(null)
 const hintPreview = ref('')
 const guidance = ref('')
 const hintPoint = ref<{ x: number; y: number } | null>(null)
-
 const HINT_WIDTH = 328
-const HINT_HEIGHT = 136
+const HINT_GAP = 18
+const HINT_MARGIN = 12
+
+const hintRef = ref<HTMLElement | null>(null)
+const hintBox = ref({ width: HINT_WIDTH, height: 136 })
 
 const hintSource = computed(() => {
   const segment = hint.value
@@ -96,13 +102,39 @@ const hintSource = computed(() => {
 const hintStyle = computed(() => {
   const point = hintPoint.value
   if (!point) return {}
-  const left = Math.max(12, Math.min(point.x + 16, window.innerWidth - HINT_WIDTH - 12))
-  const top = Math.max(12, Math.min(point.y + 18, window.innerHeight - HINT_HEIGHT - 12))
+  const { width, height } = hintBox.value
+  const maxLeft = window.innerWidth - width - HINT_MARGIN
+  const fitsRight = point.x + 16 + width <= window.innerWidth - HINT_MARGIN
+  const left = fitsRight
+    ? point.x + 16
+    : Math.max(HINT_MARGIN, Math.min(point.x - width - 16, maxLeft))
+  const maxTop = window.innerHeight - height - HINT_MARGIN
+  const fitsBelow = point.y + HINT_GAP + height <= window.innerHeight - HINT_MARGIN
+  const top = fitsBelow
+    ? point.y + HINT_GAP
+    : Math.max(HINT_MARGIN, Math.min(point.y - height - HINT_GAP, maxTop))
   return { left: `${left}px`, top: `${top}px` }
 })
 
+function measureHint(): void {
+  const el = hintRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (rect.width > 0 && rect.height > 0) {
+    hintBox.value = { width: rect.width, height: rect.height }
+  }
+}
+
 function onPointerMove(event: PointerEvent): void {
   hintPoint.value = { x: event.clientX, y: event.clientY }
+}
+
+function trackPointer(): void {
+  window.addEventListener('pointermove', onPointerMove, { passive: true })
+}
+
+function untrackPointer(): void {
+  window.removeEventListener('pointermove', onPointerMove)
 }
 
 let composing = false
@@ -492,12 +524,14 @@ function insertSnippet(payload: {
   }
 }
 
-watch(hint, (seg) => {
+watch(hint, async (seg) => {
   if (!seg) {
+    untrackPointer()
     hintPreview.value = ''
     guidance.value = ''
     return
   }
+  trackPointer()
   try {
     // 空花括号在预览里换成方框，模板结构才看得出。
     const previewSource = seg.source.replace(/\{\s*\}/g, '{\\boxed{\\phantom{0}}}')
@@ -512,6 +546,8 @@ watch(hint, (seg) => {
   if (matched) guidance.value = matched.text
   else if (seg.display) guidance.value = '块级公式：内容写在两个 $$ 之间，独占一行'
   else guidance.value = '在 $...$ 之间直接写 LaTeX'
+  await nextTick()
+  measureHint()
 })
 
 watch(
@@ -526,10 +562,14 @@ watch(
 onMounted(() => {
   renderSurface(props.modelValue)
 })
+
+onBeforeUnmount(() => {
+  untrackPointer()
+})
 </script>
 
 <template>
-  <div class="math-editor" @pointermove="onPointerMove">
+  <div class="math-editor">
     <section class="math-editor__card" aria-label="题干编辑">
       <div class="math-editor__toolbar">
         <MathInserter @insert="insertSnippet" />
@@ -554,27 +594,29 @@ onMounted(() => {
         ></div>
         <p v-if="empty" class="math-editor__placeholder">{{ placeholder }}</p>
       </div>
+
+      <footer v-if="counterMax > 0" class="math-editor__footer">
+        <span class="math-editor__count" :class="{ 'is-over': modelValue.length > counterMax }">
+          {{ modelValue.length }} / {{ counterMax }}
+        </span>
+      </footer>
     </section>
 
-    <aside
-      v-if="hint && hintPoint"
-      class="math-hint"
-      :style="hintStyle"
-      role="status"
-      aria-live="polite"
-    >
-      <span class="math-hint__preview">
-        <span class="math-hint__render">
-          <!-- eslint-disable-next-line vue/no-v-html -- KaTeX 渲染结果 -->
-          <span v-html="hintPreview"></span>
+    <Teleport v-if="hint && hintPoint" to="body">
+      <aside ref="hintRef" class="math-hint" :style="hintStyle" role="status" aria-live="polite">
+        <span class="math-hint__preview">
+          <span class="math-hint__render">
+            <!-- eslint-disable-next-line vue/no-v-html -- KaTeX 渲染结果 -->
+            <span v-html="hintPreview"></span>
+          </span>
+          <code class="math-hint__source">{{ hintSource }}</code>
         </span>
-        <code class="math-hint__source">{{ hintSource }}</code>
-      </span>
-      <span class="math-hint__body">
-        <span class="math-hint__kicker">填写提示</span>
-        <span class="math-hint__text">{{ guidance }}</span>
-      </span>
-    </aside>
+        <span class="math-hint__body">
+          <span class="math-hint__kicker">填写提示</span>
+          <span class="math-hint__text">{{ guidance }}</span>
+        </span>
+      </aside>
+    </Teleport>
   </div>
 </template>
 
@@ -665,9 +707,25 @@ onMounted(() => {
   pointer-events: none;
 }
 
+.math-editor__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 7px 16px 8px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.math-editor__count.is-over {
+  color: var(--color-danger-text);
+}
+
 .math-hint {
   position: fixed;
-  z-index: 30;
+  z-index: 50;
   display: flex;
   flex-direction: column;
   width: 328px;

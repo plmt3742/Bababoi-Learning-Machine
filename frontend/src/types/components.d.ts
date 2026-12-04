@@ -56,7 +56,6 @@ declare module 'vue' {
     ImagePicker: typeof import('./../components/upload/ImagePicker.vue')['default']
     ImageSavedPanel: typeof import('./../components/question/image/ImageSavedPanel.vue')['default']
     IntakeChoiceStage: typeof import('./../components/question/IntakeChoiceStage.vue')['default']
-    LatexToolbar: typeof import('./../components/question/editor/LatexToolbar.vue')['default']
     LoadingSkeleton: typeof import('./../components/common/LoadingSkeleton.vue')['default']
     MarkdownRenderer: typeof import('./../components/common/MarkdownRenderer.vue')['default']
     Mascot3D: typeof import('./../components/common/Mascot3D.vue')['default']
