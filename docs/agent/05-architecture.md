@@ -7,7 +7,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 
 # 05 · 架构与契约
 
-> 状态：**v0.7.5**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.7.6**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -1004,7 +1004,7 @@ POST /questions/from-image
 }
 ```
 
-约束：`knowledge_points` 3–5 个；`error_reasons` 1–3 条；`difficulty` ∈ easy/medium/hard；`answer_md`/`explanation_md` 非空（原题已有时保留，不被覆盖）；全部中文字段，数学公式用 LaTeX。
+约束：`knowledge_points` 3–5 个；`error_reasons` 1–3 条；`difficulty` ∈ easy/medium/hard；`answer_md`/`explanation_md` 非空（原题已有时保留，不被覆盖）；全部中文字段，数学公式必须用 LaTeX 并用 `$...$` / `$$...$$` 包住；裸写 θ/∑/∏/`^`/`_` 或 `\frac`/`\sum` 等不在定界符内的公式不入库（`analyze_v2` 起硬约束）。
 
 ### 7.2 生成
 
@@ -1074,7 +1074,7 @@ POST /questions/from-image
 
 ### 7.3 Prompt 规范
 
-- 版本化：`vision_text_v2` / `vision_structure_v3`（识图两跳，章节下线后升版）、`analyze_v1`、`generate_v2`（soft）/`generate_v3`（strict）；每次改 prompt 升版本，存 DB。`generate_v2` = 一段一题 + 软约束题型（ADR-006，输出形状从数组变对象，必须计版）。
+- 版本化：`vision_text_v2` / `vision_structure_v3`（识图两跳，章节下线后升版）、`analyze_v2`（2026-12-04 起补公式定界符硬约束）、`generate_v2`（soft）/`generate_v3`（strict）；每次改 prompt 升版本，存 DB。`generate_v2` = 一段一题 + 软约束题型（ADR-006，输出形状从数组变对象，必须计版）。
 - **`generate_v2` 这个名字已经定权给三段并发了**：它只表示"一段一题 + 软约束题型"。另一条分支（PR #38）实现的是 batch + 题型硬约束，也叫 `generate_v2` —— 同版本号、相反语义，日志里分不清哪版 prompt 出的题，所以那条不得再用这个名字；要改就升 `generate_v3`（16 号 §四）。
 - **2026-11-10 更正（strict 前置，已落地）**：#58 已补 `generate_v3`，prompt 明写「题型必须与原题一致」，版本按策略分叉；本地 176 passed、真实 strict 27/27。#58 已合入 main（`06e29e7`），strict 默认开启。之前「只记 `type_policy`、不升 `prompt_version`」对 strict 作废，对 soft 仍成立。
 - 输出只允许 JSON，不要 Markdown 代码围栏，不要解释文字。
@@ -1358,6 +1358,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-12-04 | v0.7.6 | **分析答案公式格式收口**：`analysis` prompt 增加硬性要求——`answer_md`/`explanation_md`/`solution_summary` 中所有数学表达式必须用 `$...$` / `$$...$$` 包住，禁止裸写 θ/∑/∏/`^`/`_`/`\frac`/`\sum` 等；`PROMPT_VERSION_ANALYZE` `analyze_v1`→`analyze_v2`；新增提示词单测。已有历史行不自动重写，需人工编辑或重新生成 | 人机 |
 | 2026-12-04 | v0.7.5 | **红队报告后端加固（#156）**：用户可控字符串拒绝孤立 surrogate（login / admin login / 密码申请 / 草稿 content；未预期路径由 `UnicodeEncodeError` handler 兜底为 400）；任务异常必落终态（payload 读取移入 try、父题删除 `QUESTION_NOT_FOUND` 不重试、`error_message` 脱敏、运行期看门狗 `TASK_STALE_RUNNING_S=180` → `TASK_TIMEOUT`）；关闭 `redirect_slashes` 消除 Host 头 307；API 与 nginx 补安全响应头、nginx 点文件 404；限流 429 补 `Retry-After`；`/health`/`/ready` 去掉版本号；`X-Request-ID` 只接受安全字符；并发改密改 CAS（新增 `PASSWORD_CHANGE_CONFLICT`）；无迁移，OpenAPI 快照无变化 | 人机 |
 | 2026-12-03 | v0.7.4 | **管理端写端点补齐（ADM-005/007/008/011）**：用户禁用/启用（禁用 +1 `token_version` 全踢）与强制下线；任务重试（仅 failed、`retry_index < 3`，清 `started_at/finished_at`，父题删除/隐藏拒绝，审计按旧值 +1）与取消（仅 queued）、AI 原始输出查看（截 8000、`Cache-Control: no-store`、审计只记规模、reason 去空白）；审计 CSV 导出（UTF-8 BOM/中文表头/最多 1000 行，`X-Total-Count`/`X-Truncated`，公式前缀转义）；告警 ack/unack（`admin_alert_acks`；失败事件按 `finished_at` 计，确认只对当前事件有效，新事件到达后自动回 active）；写操作与审计同一事务；write 路由先于 read 挂载，避免 `/audit/{id}` 抢 `/audit/export.csv`；OpenAPI 快照重导 | 人机 |
 | 2026-12-03 | v0.7.3 | **BE-015 生成题单题详情 + 重生成**：新增 `GET /generated-questions/{id}`（仅本人、生成题/父题未删除且父题未隐藏，否则 404）与 `POST .../regenerate`（解析 parent+target_index 后复用单段入队，按格替换；父题删除/隐藏/越权 404；NULL 段位的历史行返回 400；历史非法难度按该段默认档归一化）；质量反馈随学生端功能移除，不做端点/表；#105 练习聚合字段仍待实现；无迁移；OpenAPI 快照已重导 | 人机 |

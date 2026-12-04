@@ -165,7 +165,7 @@ def test_strict_prompt_states_type_rule_and_bumps_version() -> None:
     assert prompts.prompt_version(OPERATION_QUIZ) == "generate_v2"
     assert prompts.prompt_version(OPERATION_QUIZ, type_policy="soft") == "generate_v2"
     # 其它操作的版本不受 type_policy 影响
-    assert prompts.prompt_version(OPERATION_ANALYSIS, type_policy="strict") == "analyze_v1"
+    assert prompts.prompt_version(OPERATION_ANALYSIS, type_policy="strict") == "analyze_v2"
 
 
 def test_pipeline_fails_fast_on_truncated_output() -> None:
@@ -389,8 +389,8 @@ def test_sampling_is_per_operation() -> None:
 
 
 def test_prompt_versions_are_per_operation() -> None:
-    """05 §7.3：analyze_v1 / generate_v2 各自计版，v2 = 一段一题（ADR-006）。"""
-    assert prompts.prompt_version(OPERATION_ANALYSIS) == "analyze_v1"
+    """05 §7.3：analyze_v2 / generate_v2 各自计版，v2 = 一段一题（ADR-006）。"""
+    assert prompts.prompt_version(OPERATION_ANALYSIS) == "analyze_v2"
     assert prompts.prompt_version(OPERATION_QUIZ) == "generate_v2"
     with pytest.raises(ValueError):
         prompts.prompt_version("unknown_op")
@@ -814,3 +814,12 @@ def test_provider_auth_failure_maps_to_invalid_key(
     assert excinfo.value.error_code == "AI_INVALID_KEY"
     assert excinfo.value.message == expected
     assert "sk-invalid" not in str(excinfo.value)
+
+
+def test_analysis_prompt_requires_delimited_math() -> None:
+    """答案/解析的公式必须包 $...$ 或 $$...$$，不能输出 Unicode 裸公式。"""
+    system = prompts.analysis_messages(QUESTION)[0]["content"]
+    assert "$...$" in system
+    assert "$$...$$" in system
+    assert r"\theta" in system
+    assert "answer_md、explanation_md、solution_summary" in system
