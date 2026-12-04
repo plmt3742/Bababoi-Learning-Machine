@@ -9,7 +9,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.text import ensure_utf8_tree
 
 
 class DraftSaveRequest(BaseModel):
@@ -23,6 +25,14 @@ class DraftSaveRequest(BaseModel):
     content: dict[str, Any]
     base_version: int | None = Field(default=None, ge=0)
     client_updated_at: datetime | None = None
+
+    @field_validator("content")
+    @classmethod
+    def content_is_utf8(cls, value: dict[str, Any]) -> dict[str, Any]:
+        # 孤立 surrogate 会在 json.dumps(...).encode("utf-8") / SQLite 绑定时抛
+        # UnicodeEncodeError；在 schema 边界先转成 400。
+        ensure_utf8_tree(value)
+        return value
 
 
 class DraftOut(BaseModel):

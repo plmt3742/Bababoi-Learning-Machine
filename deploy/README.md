@@ -19,6 +19,14 @@
 └── .env      # 密钥，chmod 600；不进仓库
 ```
 
+## 2026-12-04 安全加固上线注意（#156）
+
+- **nginx.conf 需同步到宿主机**：新增了安全响应头（`location /`、`= /index.html`、`/assets/` 三处各自 `add_header`，不继承 server 级）、点文件 `404`、`server_tokens off`。改完 `nginx -t && systemctl reload nginx`。
+- **新增 `TASK_STALE_RUNNING_S`**（默认 180s）：必须大于 `TASK_HARD_TIMEOUT_S`（默认 120s），否则后端启动校验会直接失败。`.env.example` 已补。
+- **`/api/v1/health` body 变了**：从 `{status, version, db}` 收敛为 `{status}`（仍靠 200/503 探活）；外部监控若解析旧字段需同步。`/ready` 也去掉了 version，保留 `checks`。
+- **429 带 `Retry-After`**：前端/脚本可按它显示冷却；CORS 已 expose。
+- HSTS 暂未启用（纯 HTTP）；HTTPS 上线后要逐个带 `add_header` 的 location 加，不能只加在 server 级。
+
 ## 阿里云（国内网络）要额外做的三件事
 
 - **Docker 镜像加速**：控制台「容器镜像服务 → 镜像加速器」拿专属地址，写进 `/etc/docker/daemon.json` 的 `registry-mirrors` 后 `systemctl restart docker`。Dockerfile 用的是 `python:3.13-slim`（Docker Hub），没配加速器大概率拉不动。
@@ -181,21 +189,21 @@ nginx 目前用 `try_files $uri /index.html` 兜底，任意非点路径都会 2
 
 - `/login`、`/forgot-password`
 - `/`、`/questions`、`/questions/new`、`/questions/print`、`/questions/:id`、`/questions/:id/edit`
-- `/practice`、`/practice/:id`、`/stats`、`/settings`
-- 兜底 `/:pathMatch(.*)*` 是应用内 404 页，可按需决定是否放行
+- `/tasks`、`/practice`、`/practice/:id`、`/stats`、`/settings`
+- 兜底 `/:pathMatch(.*)*` 是应用内 404 页；nginx 白名单会先返回真实 404，应用内 404 页不会渲染
 
 管理端（`admin/src/router/index.ts`，base `/admin/`）：
 
 - `/admin/login`
 - `/admin/`、`/admin/users`、`/admin/password-requests`、`/admin/questions`、`/admin/tasks`、`/admin/ai-logs`、`/admin/audit`、`/admin/alerts`、`/admin/system`
-- 兜底 `/admin/:pathMatch(.*)*` 重定向到 `/admin/`
+- 兜底 `/admin/:pathMatch(.*)*` 重定向到 `/admin/`；nginx 白名单会先返回真实 404，该重定向不会执行
 
 示例（需与现有 `location /assets/`、`/admin/assets/`、`/api/` 合并，`^~` 优先级按实际调整）：
 
 ```nginx
-location ~ /\. { deny all; }
+location ~ /\.(?!well-known) { return 404; }
 location = /       { try_files /index.html =404; }
-location ~ ^/(login|forgot-password|questions|practice|stats|settings)(/.*)?$ {
+location ~ ^/(login|forgot-password|questions|tasks|practice|stats|settings)(/.*)?$ {
     try_files $uri /index.html;
 }
 location = /admin            { try_files /admin/index.html =404; }

@@ -1,13 +1,13 @@
 ---
 owner: 人机 / 霹雳马桶
-last_updated: 2026-12-03
+last_updated: 2026-12-04
 status: active
 read_when: 写前后端代码前；改 API/数据模型前；联调前
 ---
 
 # 05 · 架构与契约
 
-> 状态：**v0.7.4**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.7.5**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -379,6 +379,10 @@ erDiagram
 }
 ```
 
+- 尾斜杠：路由**不做 307 重定向**（该重定向会用请求 Host 拼绝对 Location，构成未认证 Host 注入）。写错尾斜杠直接 `404`（`#156`）。
+- Unicode：用户可控字符串必须是 UTF-8 可编码的；孤立 surrogate（如 `"\ud800"`）在 schema 边界返回 `400 VALIDATION_ERROR`，不再落到数据库绑定时 500（`#156`）。
+- `429` 响应统一带 `Retry-After`（窗口剩余秒数；CORS 已 expose），前端可据此显示冷却（`#156`）。
+
 ### 6.2 错误码
 
 | HTTP | code | 场景 |
@@ -397,6 +401,7 @@ erDiagram
 | 405 | `METHOD_NOT_ALLOWED` | 方法用错；以前被统统标成 `VALIDATION_ERROR`，前端会误查表单字段；issue #11 新增 |
 | 409 | `USERNAME_TAKEN` | 用户名已存在 |
 | 409 | `DRAFT_VERSION_CONFLICT` | 草稿版本冲突 |
+| 409 | `PASSWORD_CHANGE_CONFLICT` | 并发改密：旧散列已被另一请求改掉，CAS 失败（#156） |
 | 409 | `PRACTICE_DUPLICATE` | 30 秒内同一生成题重复提交（BE-012） |
 | 409 | `RESET_REQUEST_STATE_INVALID` | 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）（BE-030） |
 | 404 | `TASK_NOT_FOUND` | 任务不存在 |
@@ -424,7 +429,7 @@ erDiagram
 | POST | `/auth/register` | `{username, password, email?}` | `{access_token, token_type, user}` |
 | POST | `/auth/login` | `{username, password}` | `{access_token, token_type, user, must_change_password?}` |
 | POST | `/auth/logout` | — | `204`；学生端**只清前端**、服务端不吊销（多设备共存）；管理端 `/admin/logout` 吊销 token |
-| POST | `/auth/change-password` | 已登录；`{current_password, new_password}` | `204`；旧密码错 401 `AUTH_INVALID_CREDENTIALS`；新旧相同/长度不合规 400 `VALIDATION_ERROR`；频繁 429 `AUTH_RATE_LIMITED`；新密码至少 8 位且 ≤72 字节（BE-029） |
+| POST | `/auth/change-password` | 已登录；`{current_password, new_password}` | `204`；旧密码错 401 `AUTH_INVALID_CREDENTIALS`；新旧相同/长度不合规 400 `VALIDATION_ERROR`；频繁 429 `AUTH_RATE_LIMITED`；并发改密输家 409 `PASSWORD_CHANGE_CONFLICT`（CAS，`#156`）；新密码至少 8 位且 ≤72 字节（BE-029） |
 | GET | `/auth/me` | — | `{id, username, email, created_at, role, must_change_password}` |
 
 - 密码最少 8 位（按 UTF-8 字节不超过 72，bcrypt 上限）；用户名 3–32 位，字母/数字/下划线/中文。
@@ -472,6 +477,8 @@ erDiagram
 ```
 
 三段是三条独立任务：一段 `failed` 不影响其余两段的题，前端把那一张卡显示成失败态 + 单独重试（`POST /tasks/{id}/retry`）。排队中的任务可以取消（`POST /tasks/{id}/cancel` → `canceled`）；`running` 是在途同步请求，打断不了（取消了模型照样扣费），取消请求返回 400（BE-027）。
+
+任何异常都必须把任务落到终态：父题被删除 → `failed` + `QUESTION_NOT_FOUND`（不重试）；未预期异常 → `failed`/重排 + `INTERNAL_ERROR`，`error_message` 只给通用文案，原始异常只进日志与 `ai_call_logs`。运行期看门狗每 30s 扫描一次，`running` 超过 `TASK_STALE_RUNNING_S`（默认 180s，必须大于 `TASK_HARD_TIMEOUT_S`）置 `failed` + `TASK_TIMEOUT`（`#156`）。看门狗置终态后，仍在跑的 worker 迟到的成功结果**不再写回**（置 done 用 `WHERE status IN ('running','queued')` 条件更新，状态保持 failed），避免 failed→done 跳变。
 
 响应里**只有 `tasks`，没有顶层 `task_id`**（后端从未双发；15 号 §3 那句"兼容旧的单 `task_id` 返回"说的是前端 FE-023 自己留的兜底分支）。FE-023 已把那条兜底删掉（2026-11-10）——核对方式：`grep -rn "task_id" frontend/src | grep -v "tasks"` 之后只剩 `tasks[].task_id` 就是安全的（16 号 §五）。
 
@@ -1215,11 +1222,12 @@ app/
 
 ### 9.5 日志与可观测
 
-- 中间件生成 `request_id`，响应头返回 `X-Request-ID`。
+- 中间件生成 `request_id`，响应头返回 `X-Request-ID`；客户端传入值只接受 `[A-Za-z0-9_-]{1,64}`，非法值一律重新生成（防止污染日志/审计，`#156`）。
+- 安全响应头：API 由中间件统一加 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy` 与最小 CSP（`frame-ancestors 'none'`）；静态页由 nginx 同口径补。HSTS 等 HTTPS 上线后再加。
 - 日志字段：时间、level、request_id、method、path、status、latency_ms、user_id（可选）。
 - AI 日志：operation、model、prompt_version、tokens、latency、status、error_code。
-- `/health`：返回 `{status, version, db}`；`db` 是真跑了一次 `SELECT 1` 的结果（`ok`/`unavailable`），连不上返回 **503**，compose/nginx 的 healthcheck 靠状态码。issue #11 起生效。
-- `/ready`：`{status, version, checks:{db, llm}}`；检查 DB 连通与 LLM 配置是否齐备（mock 模式不需要 Key），**不实际调模型**。
+- `/health`：只返回 `{status}`；内部真跑一次 `SELECT 1`，连不上返回 **503**，compose/nginx 的 healthcheck 靠状态码。公网不再暴露版本号与 DB 明细（`#156`）。
+- `/ready`：`{status, checks:{db, llm}}`；检查 DB 连通与 LLM 配置是否齐备（mock 模式不需要 Key），**不实际调模型**；同样不下发版本号。
 - 客户端 IP：只有直连来源在 `TRUSTED_PROXIES` 里时才读 `X-Forwarded-For`，并从右往左取第一个不可信地址（最左那项是客户端自己写的）。`TRUSTED_PROXIES` 接受单个 IP 或 CIDR 网段。反代后不配这个，登录限流会把全站算成同一个 IP；Docker 下对端是网桥网关，配 `127.0.0.1` 不起作用。
 - 演示前检查日志，确保没有密钥/密码泄漏。
 
@@ -1278,6 +1286,7 @@ TRUSTED_PROXIES=[]
 TASK_MAX_CONCURRENCY=6        # 一次生题排 3 段，2 个位会让第 3 段干等一轮
 TASK_HARD_TIMEOUT_S=120       # 单段/单任务服务端硬超时
 TASK_REQUEUE_DEADLINE_S=90    # 跑过 90s 的段不再自动重排队，直接 failed
+TASK_STALE_RUNNING_S=180      # 运行期看门狗：running 超它无终态 → failed（须 > HARD_TIMEOUT）
 TASK_RETRY_LIMIT=1
 RECOGNIZE_CLIENT_TIMEOUT_S=180 # 旧同步端点的单次调用上限（不是整单）
 # --- 识图任务化（B 档）---
@@ -1349,6 +1358,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-12-04 | v0.7.5 | **红队报告后端加固（#156）**：用户可控字符串拒绝孤立 surrogate（login / admin login / 密码申请 / 草稿 content；未预期路径由 `UnicodeEncodeError` handler 兜底为 400）；任务异常必落终态（payload 读取移入 try、父题删除 `QUESTION_NOT_FOUND` 不重试、`error_message` 脱敏、运行期看门狗 `TASK_STALE_RUNNING_S=180` → `TASK_TIMEOUT`）；关闭 `redirect_slashes` 消除 Host 头 307；API 与 nginx 补安全响应头、nginx 点文件 404；限流 429 补 `Retry-After`；`/health`/`/ready` 去掉版本号；`X-Request-ID` 只接受安全字符；并发改密改 CAS（新增 `PASSWORD_CHANGE_CONFLICT`）；无迁移，OpenAPI 快照无变化 | 人机 |
 | 2026-12-03 | v0.7.4 | **管理端写端点补齐（ADM-005/007/008/011）**：用户禁用/启用（禁用 +1 `token_version` 全踢）与强制下线；任务重试（仅 failed、`retry_index < 3`，清 `started_at/finished_at`，父题删除/隐藏拒绝，审计按旧值 +1）与取消（仅 queued）、AI 原始输出查看（截 8000、`Cache-Control: no-store`、审计只记规模、reason 去空白）；审计 CSV 导出（UTF-8 BOM/中文表头/最多 1000 行，`X-Total-Count`/`X-Truncated`，公式前缀转义）；告警 ack/unack（`admin_alert_acks`；失败事件按 `finished_at` 计，确认只对当前事件有效，新事件到达后自动回 active）；写操作与审计同一事务；write 路由先于 read 挂载，避免 `/audit/{id}` 抢 `/audit/export.csv`；OpenAPI 快照重导 | 人机 |
 | 2026-12-03 | v0.7.3 | **BE-015 生成题单题详情 + 重生成**：新增 `GET /generated-questions/{id}`（仅本人、生成题/父题未删除且父题未隐藏，否则 404）与 `POST .../regenerate`（解析 parent+target_index 后复用单段入队，按格替换；父题删除/隐藏/越权 404；NULL 段位的历史行返回 400；历史非法难度按该段默认档归一化）；质量反馈随学生端功能移除，不做端点/表；#105 练习聚合字段仍待实现；无迁移；OpenAPI 快照已重导 | 人机 |
 | 2026-12-03 | v0.7.2 | **合并 main 并接通内容治理**：保留 main 的 ADM-006 内容只读端点与 BE-030 密码重置；叠加本分支 hide/restore/flag/unflag（写审计）与 `questions.hidden_at/hidden_reason/flagged_at/flag_reason`（迁移 `a7c4e9b2d156`）；内容列表/详情沿用 main 的批量计数与 `build_questions(rows)` 签名；隐藏题从学生端列表/详情/统计/待复习/书目计数/练习记录创建统一排除；overview `flagged` 改真实计数；管理端趋势图百分比轴固定 0–100；OpenAPI 快照重导 | 霹雳马桶 / agent |

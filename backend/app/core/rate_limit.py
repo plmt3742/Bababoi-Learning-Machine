@@ -12,6 +12,9 @@
 """
 from __future__ import annotations
 
+import math
+import time
+
 from limits import RateLimitItem, parse, strategies
 from limits.storage import Storage, storage_from_string
 
@@ -107,9 +110,26 @@ class SlidingWindowLimiter:
         self._storage = storage or build_storage()
         self._limiter = strategies.MovingWindowRateLimiter(self._storage)
 
+    def _retry_after(self, *identifiers: str) -> dict[str, str]:
+        """窗口剩余秒数；前端与 CORS 已经 expose 了 Retry-After（05 §6.2）。"""
+        try:
+            stats = self._limiter.get_window_stats(self.item, *identifiers)
+            seconds = max(1, math.ceil(stats.reset_time - time.time()))
+        except Exception:  # noqa: BLE001  # 存储不支持时退回完整窗口，别把 429 变成 500
+            seconds = max(1, self.item.get_expiry())
+        return {"Retry-After": str(seconds)}
+
+    def _limited(self, *identifiers: str) -> ApiError:
+        return ApiError(
+            self.code,
+            self.message,
+            429,
+            headers=self._retry_after(*identifiers),
+        )
+
     def hit(self, *identifiers: str) -> None:
         if not self._limiter.hit(self.item, *identifiers):
-            raise ApiError(self.code, self.message, 429)
+            raise self._limited(*identifiers)
 
     def record(self, *identifiers: str) -> None:
         """记一次；超限由 `check()` 负责报错，这里不抛。"""
@@ -117,7 +137,7 @@ class SlidingWindowLimiter:
 
     def check(self, *identifiers: str) -> None:
         if not self._limiter.test(self.item, *identifiers):
-            raise ApiError(self.code, self.message, 429)
+            raise self._limited(*identifiers)
 
     def reset(self, *identifiers: str) -> None:
         self._limiter.clear(self.item, *identifiers)

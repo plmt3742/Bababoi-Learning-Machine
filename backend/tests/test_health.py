@@ -37,16 +37,14 @@ def dead_engine(monkeypatch):
 def test_health_checks_database_for_real(good_engine) -> None:
     resp = client.get("/api/v1/health")
     assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["status"] == "ok"
-    assert body["version"]
-    assert body["db"] == "ok"
+    # 公网探活只回答活着没有：版本与依赖明细不进 body（#156 / ARTEX L3）
+    assert resp.json() == {"status": "ok"}
 
 
 def test_health_returns_503_when_database_unreachable(dead_engine) -> None:
     resp = client.get("/api/v1/health")
     assert resp.status_code == 503
-    assert resp.json()["db"] == "unavailable"
+    assert resp.json() == {"status": "degraded"}
 
 
 def test_ready_reports_llm_config_without_calling_llm(good_engine, monkeypatch) -> None:
@@ -80,6 +78,35 @@ def test_response_carries_request_id_header() -> None:
 def test_upstream_request_id_is_reused() -> None:
     resp = client.get("/api/v1/health", headers={REQUEST_ID_HEADER: "req_frontend_1"})
     assert resp.headers[REQUEST_ID_HEADER] == "req_frontend_1"
+
+
+def test_invalid_upstream_request_id_is_replaced() -> None:
+    """客户端可控的 request_id 会进日志/审计：只接受单行安全字符（#156 / ARTEX L5）。"""
+    resp = client.get(
+        "/api/v1/health",
+        headers={REQUEST_ID_HEADER: "my custom id !<script>"},
+    )
+    assert resp.status_code == 200
+    assert resp.headers[REQUEST_ID_HEADER].startswith("req_")
+
+
+def test_security_headers_are_present() -> None:
+    resp = client.get("/api/v1/health")
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+    assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["Referrer-Policy"]
+    assert resp.headers["Permissions-Policy"]
+    assert "frame-ancestors 'none'" in resp.headers["Content-Security-Policy"]
+
+
+def test_trailing_slash_does_not_reflect_host() -> None:
+    """redirect_slashes 会用 Host 拼 Location；关掉后直接 404（#156 / ARTEX M4）。"""
+    resp = client.get(
+        "/api/v1/health/",
+        headers={"Host": "evil.example"},
+    )
+    assert resp.status_code == 404
+    assert "location" not in {key.lower() for key in resp.headers}
 
 
 def test_unknown_path_uses_the_same_error_envelope() -> None:

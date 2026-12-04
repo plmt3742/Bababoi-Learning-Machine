@@ -186,3 +186,18 @@ def test_concurrent_first_save_conflicts_not_500(client: TestClient, db, user, m
     got = client.get(ENDPOINT, headers=auth_headers(token))
     assert got.status_code == 200
     assert got.json()["content"] == {"first": True}
+
+
+def test_put_rejects_unpaired_surrogate_in_content(client: TestClient, user) -> None:
+    """#156 / ARTEX #24：content 里的孤立 surrogate 不能变成 500。"""
+    token, _ = user
+    payload = json.dumps(
+        {"content": {"content_md": chr(0xD800)}, "base_version": 0}
+    ).encode("utf-8")
+    resp = client.put(
+        ENDPOINT,
+        content=payload,
+        headers={**auth_headers(token), "Content-Type": "application/json"},
+    )
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == "VALIDATION_ERROR"
