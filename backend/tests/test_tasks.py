@@ -941,3 +941,31 @@ def test_stale_running_task_is_failed_by_watchdog(client, db) -> None:
         assert task.status == "failed"
         assert task.finished_at is not None
         assert task.error_code == "TASK_TIMEOUT"
+
+
+def test_late_success_does_not_overwrite_failed_task(client, db, fake_llm) -> None:
+    """看门狗置 failed 后，仍在跑的 worker 迟到成功不能把状态改回 done（#158 review P3）。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        task.status = "failed"
+        task.finished_at = utcnow()
+        task.error_code = "TASK_TIMEOUT"
+        s.commit()
+
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.status == "failed"
+        assert task.error_code == "TASK_TIMEOUT"
+        rows = s.scalars(
+            select(GeneratedQuestion).where(
+                GeneratedQuestion.parent_question_id == qid,
+                GeneratedQuestion.deleted_at.is_(None),
+            )
+        ).all()
+        assert rows == []

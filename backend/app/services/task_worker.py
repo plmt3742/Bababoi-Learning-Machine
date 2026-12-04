@@ -210,8 +210,8 @@ def execute_task(session_factory: sessionmaker, task_id: int) -> None:
     # 且不能手动 retry（#156 / ARTEX L10）。
     client = None
     try:
-        with session_factory() as session:
-            payload = _question_payload(session, question_id)
+        with session_factory() as payload_session:
+            payload = _question_payload(payload_session, question_id)
             siblings: tuple[str, ...] = ()
             if is_analysis:
                 messages = prompts.analysis_messages(payload)
@@ -222,7 +222,7 @@ def execute_task(session_factory: sessionmaker, task_id: int) -> None:
                 )
                 siblings = tuple(
                     row.content_md
-                    for row in session.scalars(
+                    for row in payload_session.scalars(
                         select(GeneratedQuestion).where(
                             GeneratedQuestion.parent_question_id == question_id,
                             GeneratedQuestion.deleted_at.is_(None),
@@ -257,12 +257,21 @@ def execute_task(session_factory: sessionmaker, task_id: int) -> None:
             retry_limit=0,
         )
         # 写回也在这一段里：落库异常一样得有终态，
-        # 否则任务会永远停在 running，队列里白占一个并发位
+        # 否则任务会永远停在 running，队列里白占一个并发位。
+        # 看门狗可能已在 LLM 调用期间把任务置 failed；迟到结果不再写回。
         if is_analysis:
-            _apply_analysis(session_factory, task_id, result)
+            applied = _apply_analysis(session_factory, task_id, result)
         else:
-            _apply_segment(session_factory, task_id, result, user_id, slot, difficulty,
-                           type_policy)
+            applied = _apply_segment(session_factory, task_id, result, user_id, slot,
+                                     difficulty, type_policy)
+        # 无论是否写回，LLM 调用本身都发生了：成功日志照记，避免成本漏账。
+        _safe_write_call_log(session_factory, task, operation, status="success",
+                             usage=result.usage, raw_text=result.usage.text,
+                             type_policy=type_policy,
+                             key_source=getattr(client, "key_source", None))
+        if not applied:
+            logger.warning("任务 %s 已不在运行中，丢弃迟到的成功结果", task_id)
+            return
     except TaskInputError as exc:
         logger.warning("任务 %s 输入不可用：%s", task_id, exc)
         _safe_write_call_log(session_factory, task, operation, status="error",
@@ -293,24 +302,37 @@ def execute_task(session_factory: sessionmaker, task_id: int) -> None:
         _fail_or_requeue(session_factory, task_id, "INTERNAL_ERROR", _PUBLIC_INTERNAL_ERROR)
         return
 
-    # 成功路径的日志写入也不能把任务卡在 running：日志失败只记 warning。
-    _safe_write_call_log(session_factory, task, operation, status="success",
-                         usage=result.usage, raw_text=result.usage.text,
-                         type_policy=type_policy,
-                         key_source=getattr(client, "key_source", None))
     with session_factory() as session:
-        t = session.get(GenerationTask, task_id)
-        if t is not None:
-            t.status = "done"
-            t.finished_at = utcnow()
-            session.commit()
+        # 条件更新：只有仍是 running 才置 done，避免看门狗已置 failed 后被迟到结果
+        # 反向覆盖成 done（failed→done 跳变会让任务中心状态与用户预期不一致）。
+        result_update = session.execute(
+            update(GenerationTask)
+            .where(
+                GenerationTask.id == task_id,
+                GenerationTask.status.in_(("running", "queued")),
+            )
+            .values(status="done", finished_at=utcnow())
+        )
+        rowcount = result_update.rowcount
+        session.commit()
+    if rowcount != 1:
+        logger.warning("任务 %s 在写回后被置为终态，保留原状态", task_id)
 
 
-def _apply_analysis(session_factory: sessionmaker, task_id: int, result) -> None:
+def _apply_analysis(session_factory: sessionmaker, task_id: int, result) -> bool:
     analysis = result.value
     with session_factory() as session:
         task = session.get(GenerationTask, task_id)
+        if task is None or task.status not in ("running", "queued"):
+            logger.warning(
+                "任务 %s 当前状态为 %s，丢弃迟到的分析结果",
+                task_id,
+                getattr(task, "status", None),
+            )
+            return False
         question = session.get(Question, task.question_id)
+        if question is None:
+            raise TaskInputError(f"关联错题 {task.question_id} 已不存在")
         # answer_md/explanation_md 属于题目本体，不塞进 analysis JSON（确认单 14 号 §3）：
         # 两处都存就会各说各话，前端详情页读的是 question.answer_md。
         question.analysis = analysis.model_dump(exclude={"answer_md", "explanation_md"})
@@ -330,12 +352,13 @@ def _apply_analysis(session_factory: sessionmaker, task_id: int, result) -> None
         # merge=True：AI 知识点是追加，冲掉用户手动标签是数据丢失
         sync_tags(session, question, analysis.knowledge_points, merge=True)
         session.commit()
+        return True
 
 
 def _apply_segment(
     session_factory: sessionmaker, task_id: int, result, user_id: int,
     slot: int, difficulty: str, type_policy: str | None = None,
-) -> None:
+) -> bool:
     """一段成功只写自己那一格（14 号 Q2-A 的按格替换）。
 
     软删范围限定在同一个 target_index：一段成功就删整组会把另外两段刚写好的题抹掉，
@@ -346,6 +369,15 @@ def _apply_segment(
     spec = result.value
     with session_factory() as session:
         task = session.get(GenerationTask, task_id)
+        if task is None or task.status not in ("running", "queued"):
+            logger.warning(
+                "任务 %s 当前状态为 %s，丢弃迟到的生成结果",
+                task_id,
+                getattr(task, "status", None),
+            )
+            return False
+        if session.get(Question, task.question_id) is None:
+            raise TaskInputError(f"关联错题 {task.question_id} 已不存在")
         session.execute(
             update(GeneratedQuestion)
             .where(
@@ -376,6 +408,7 @@ def _apply_segment(
             )
         )
         session.commit()
+        return True
 
 
 # 重试无意义的错误：Key 不换 / 父题已删除，第二次仍是同样的结果，白等一轮还多打一次 LLM
