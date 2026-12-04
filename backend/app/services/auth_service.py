@@ -189,11 +189,28 @@ def change_password(
     if current_password == new_password:
         raise ApiError(ErrorCode.VALIDATION_ERROR, "新密码不能与当前密码相同", 400)
 
-    user.password_hash = hash_password(new_password)
-    # BE-030：改密成功即解除强制改密；临时密码过期时间一并清掉，
-    # 否则门禁已放开但登录还会拿旧的 24h 期限做判断。
-    user.must_change_password = False
-    user.temp_password_expires_at = None
+    # 并发改密用 CAS：两个请求都通过旧密码校验时，只有旧散列仍是读到的那个
+    # 才能写成功；输的一方拿到 409，而不是静默 last-write-wins（#156）。
+    expected_hash = user.password_hash
+    result = session.execute(
+        update(User)
+        .where(User.id == user.id, User.password_hash == expected_hash)
+        .values(
+            password_hash=hash_password(new_password),
+            # BE-030：改密成功即解除强制改密；临时密码过期时间一并清掉，
+            # 否则门禁已放开但登录还会拿旧的 24h 期限做判断。
+            must_change_password=False,
+            temp_password_expires_at=None,
+        )
+    )
+    if result.rowcount != 1:
+        session.rollback()
+        raise ApiError(
+            ErrorCode.PASSWORD_CHANGE_CONFLICT,
+            "密码已被其他请求修改，请重新登录后再试",
+            409,
+        )
+
     # BE-030：回写申请已兑现（与清标记同一事务），管理端据此判断「临时密码是否被用过」
     session.execute(
         update(PasswordResetRequest)
@@ -206,4 +223,5 @@ def change_password(
     )
     user.token_version = bump_token_version(session, user.id)
     session.commit()
+    session.refresh(user)
     change_password_limiter.reset("change-password", key)

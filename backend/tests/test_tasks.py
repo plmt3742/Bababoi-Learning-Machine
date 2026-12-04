@@ -872,3 +872,72 @@ def test_task_out_exposes_slot_and_error_message(client, db, fake_llm) -> None:
     assert sorted(quiz_items) == [1, 2, 3]
     assert quiz_items[2]["difficulty"] == "medium"
     assert quiz_items[2]["error_message"] == "与原题高度重复"
+
+
+def test_missing_question_fails_instead_of_staying_running(client, db) -> None:
+    """父题被物理删除：payload 读取失败也必须落 failed（#156 / ARTEX L10）。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    with db() as s:
+        question = s.get(Question, qid)
+        s.delete(question)
+        s.commit()
+
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.status == "failed"
+        assert task.finished_at is not None
+        assert task.retry_index == 0
+        assert task.error_code == "QUESTION_NOT_FOUND"
+        assert task.error_message == "关联错题已删除，无法继续生成"
+
+
+def test_internal_error_message_is_sanitized(client, db, fake_llm, monkeypatch) -> None:
+    """原始异常只进日志/调用日志，error_message 不暴露 SQL/列名（#156 / ARTEX L9）。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("INSERT INTO generated_questions 失败 secret-param")
+
+    monkeypatch.setattr(task_worker, "_apply_segment", boom)
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.error_code == "INTERNAL_ERROR"
+        assert task.error_message == task_worker._PUBLIC_INTERNAL_ERROR
+        assert "INSERT INTO" not in (task.error_message or "")
+        raw = [
+            log.raw_response
+            for log in s.scalars(select(AiCallLog)).all()
+            if log.error_code == "INTERNAL_ERROR"
+        ]
+        assert any("secret-param" in (text or "") for text in raw)
+
+
+def test_stale_running_task_is_failed_by_watchdog(client, db) -> None:
+    """运行期看门狗：running 超过 TASK_STALE_RUNNING_S 没有终态就置 failed。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        task.status = "running"
+        task.started_at = utcnow() - timedelta(seconds=settings.task_stale_running_s + 5)
+        s.commit()
+
+    changed = task_worker.sweep_stale_running(db)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert changed == 1
+        assert task.status == "failed"
+        assert task.finished_at is not None
+        assert task.error_code == "TASK_TIMEOUT"

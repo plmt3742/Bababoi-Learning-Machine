@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 from datetime import UTC, datetime, timedelta
 
 from PIL import Image
@@ -582,3 +583,20 @@ def test_patch_structure_error_message_is_readable(client) -> None:
     assert resp.status_code == 400, resp.text
     message = resp.json()["detail"]["message"]
     assert "Value error" not in message and "should have" not in message, message
+
+
+def test_create_rejects_unpaired_surrogate_via_global_handler(client) -> None:
+    """未单独加 schema 校验的自由文本字段，也不能在 DB 绑定时变成 500（#156）。"""
+    token = register_user(client)["access_token"]
+    payload = {
+        "subject": "高等数学",
+        "content_md": chr(0xD800),
+        "question_type": "solve",
+    }
+    resp = client.post(
+        "/api/v1/questions",
+        content=json.dumps(payload).encode("utf-8"),
+        headers={**auth_headers(token), "Content-Type": "application/json"},
+    )
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == "VALIDATION_ERROR"

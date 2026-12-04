@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic.alias_generators import to_camel
 
 from app.models import User
+from app.schemas.text import Utf8Text
 
 T = TypeVar("T")
 
@@ -30,7 +31,7 @@ class AdminProfile(BaseModel):
 
 
 class AdminLoginRequest(BaseModel):
-    username: str
+    username: Utf8Text
     password: str
 
 

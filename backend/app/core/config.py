@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     # 自动重排队的时间上限：一段跑了 90s 还没出结果，再排一次只会让用户更久看不到终态，
     # 直接置 failed 让前端出"重试"卡（14 号 D8）。
     task_requeue_deadline_s: int = 90
+    # 运行期看门狗：running 超过它仍没有终态就置 failed。必须大于单次 LLM 超时
+    # （TASK_HARD_TIMEOUT_S=120），否则正常长调用会被误杀。
+    task_stale_running_s: int = 180
     task_workers_enabled: bool = True  # API 测试里关掉，worker 单测直接调同步函数
 
     # 图片（12号 §5；上传兜底 10MB，落库前压到 5MB/2000px）
@@ -156,6 +159,16 @@ class Settings(BaseSettings):
                 "VISION_CALL_TIMEOUT_S 过大：第一跳会吃光整单预算"
                 f"（必须 ≤ 整单 − {slack}，其中结构化最坏 {STRUCTURE_WORST_CASE_S}s"
                 f" + 安全垫 {SAFETY_MARGIN_S}s，见 config 模块常量）"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_task_stale_window(self) -> Settings:
+        """看门狗窗口必须大于单次 LLM 超时，否则正常长调用会被误判卡死。"""
+        if self.task_stale_running_s <= self.task_hard_timeout_s:
+            raise ValueError(
+                "TASK_STALE_RUNNING_S 必须大于 TASK_HARD_TIMEOUT_S"
+                f"（当前 {self.task_stale_running_s} <= {self.task_hard_timeout_s}）"
             )
         return self
 

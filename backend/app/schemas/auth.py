@@ -9,6 +9,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.text import Utf8Text
+
 USERNAME_MIN = 3
 USERNAME_MAX = 32
 PASSWORD_MIN = 8
@@ -24,7 +26,7 @@ class RegisterRequest(BaseModel):
         max_length=128,
         description="UTF-8 最多 72 字节（bcrypt 上限）",
     )
-    email: str | None = Field(default=None, max_length=128)
+    email: Utf8Text | None = Field(default=None, max_length=128)
 
     @field_validator("username")
     @classmethod
@@ -51,16 +53,16 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    username: str
+    username: Utf8Text
     password: str
 
 
 class PasswordResetSubmitRequest(BaseModel):
     """BE-030：公开密码申请。对外固定 202，不区分账号是否存在。"""
 
-    username: str = Field(min_length=USERNAME_MIN, max_length=USERNAME_MAX)
-    email: str | None = Field(default=None, max_length=128)
-    reason: str = Field(default="", max_length=255)
+    username: Utf8Text = Field(min_length=USERNAME_MIN, max_length=USERNAME_MAX)
+    email: Utf8Text | None = Field(default=None, max_length=128)
+    reason: Utf8Text = Field(default="", max_length=255)
 
     @field_validator("email")
     @classmethod
