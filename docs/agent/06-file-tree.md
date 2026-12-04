@@ -191,7 +191,8 @@ BababoiLearningMachine/
 │   │   ├── router/                # base=/admin/；route: /login、/、/users、/password-requests、/questions、/tasks、/ai-logs、/audit、/alerts、/system
 │   │   ├── stores/                # 独立 admin auth（bababoi:admin-token）
 │   │   ├── layouts/               # AdminShell
-│   │   ├── components/            # KPI card/DataTable/StatusTag/ConfirmWithReason
+│   │   ├── components/            # AdminPageHeader/AppIcon/MetricCard/StatusTag/TrendChart/MarkdownContent
+│   │   ├── utils/                 # markdown + latex（与 frontend 同源的渲染管线）、plainText（列表摘要去标记）
 │   │   └── views/                 # Login/Dashboard/Users/PasswordRequests/Questions/Tasks/AiLogs/Audit/Alerts/System
 │   └── README.md
 ├── backend/

@@ -7,6 +7,7 @@ import AdminPageHeader from '../components/AdminPageHeader.vue'
 import AppIcon from '../components/AppIcon.vue'
 import MetricCard from '../components/MetricCard.vue'
 import StatusTag from '../components/StatusTag.vue'
+import { plainText } from '../utils/plainText'
 import { useAdminData } from '../stores/adminData'
 import type { AdminTask, AdminTaskDetail } from '../types'
 
@@ -221,7 +222,7 @@ async function refresh(): Promise<void> {
           <tbody>
             <tr v-for="task in filteredTasks" :key="task.id">
               <td>
-                <div class="adm-table__excerpt">{{ task.question }}</div>
+                <div class="adm-table__excerpt">{{ plainText(task.question) }}</div>
                 <div class="adm-table__sub"><span class="adm-mono">{{ task.code }}</span> · {{ task.username }}</div>
               </td>
               <td>{{ stageLabel(task) }}</td>
@@ -268,7 +269,7 @@ async function refresh(): Promise<void> {
         <p>GET /admin/tasks/{id}</p>
       </div>
       <template v-else-if="detail">
-        <div class="adm-table__primary">{{ detail.question }}</div>
+        <div class="adm-table__primary">{{ plainText(detail.question) }}</div>
         <div class="adm-table__sub"><span class="adm-mono">{{ detail.code }}</span> · {{ detail.username }}</div>
 
         <div class="adm-detail-grid" style="margin-top: 16px">
