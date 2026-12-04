@@ -44,7 +44,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-账号：`admin` / `admin123`。该模式只用于本地看页面，数据不持久化；生产构建必须保持 `VITE_ADMIN_DEMO=false` 或删除 `.env.local`。
+账号：`admin` / `admin123`。该模式只用于本地看页面，数据不持久化。demo 模块只在 `pnpm dev` 下动态加载；`pnpm build` 会连同演示数据与口令一起从产物中剔除，生产包不含 demo 分支。
 
 ## 后端合同
 

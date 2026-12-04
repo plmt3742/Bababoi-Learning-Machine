@@ -1,4 +1,3 @@
-import { handleDemoRequest } from '../mock/demo'
 
 export interface ApiErrorDetail {
   code?: string
@@ -96,8 +95,13 @@ export async function apiFetch(
   init: RequestInit = {},
   options: RequestOptions = {},
 ): Promise<Response> {
-  const demoResponse = await handleDemoRequest(path, init, options)
-  if (demoResponse) return demoResponse
+  // Inline build-time constants (not isDemoMode()) so Rollup can prove the
+  // branch dead and drop the demo chunk in production: it carries credentials.
+  if (import.meta.env.DEV && import.meta.env.VITE_ADMIN_DEMO === 'true') {
+    const { handleDemoRequest } = await import('../mock/demo')
+    const demoResponse = await handleDemoRequest(path, init, options)
+    if (demoResponse) return demoResponse
+  }
 
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), options.timeoutMs ?? REQUEST_TIMEOUT_MS)
