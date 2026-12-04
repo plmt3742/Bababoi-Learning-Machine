@@ -6,6 +6,7 @@ import { RouterLink } from 'vue-router'
 import AdminPageHeader from '../components/AdminPageHeader.vue'
 import AppIcon from '../components/AppIcon.vue'
 import StatusTag from '../components/StatusTag.vue'
+import { plainText } from '../utils/plainText'
 import { useAdminData } from '../stores/adminData'
 import type { AdminUser, AdminUserDetail } from '../types'
 
@@ -291,7 +292,7 @@ function exportUsers(): void {
           <h3>最近任务</h3>
           <ul v-if="detail.recentTasks?.length" class="adm-task-list">
             <li v-for="task in detail.recentTasks ?? []" :key="task.id">
-              <span class="adm-task-list__title">{{ task.question }}</span>
+              <span class="adm-task-list__title">{{ plainText(task.question) }}</span>
               <StatusTag
                 :tone="task.status === 'failed' ? 'danger' : task.status === 'running' ? 'running' : task.status === 'done' ? 'success' : 'neutral'"
                 :label="task.status === 'failed' ? '失败' : task.status === 'running' ? '生成中' : task.status === 'done' ? '完成' : task.status === 'canceled' ? '已取消' : '排队'"

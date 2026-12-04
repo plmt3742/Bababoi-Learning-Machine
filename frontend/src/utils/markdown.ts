@@ -9,6 +9,7 @@ import DOMPurify from 'dompurify'
 import katex from 'katex'
 import MarkdownIt from 'markdown-it'
 import { findClosingDelimiter, wrapBareLatex } from './latex'
+import { mathPlaceholder } from './mathPlaceholder'
 
 interface MathItem {
   placeholder: string
@@ -20,8 +21,6 @@ interface ExtractedMarkdown {
   text: string
   math: MathItem[]
 }
-
-const MATH_PLACEHOLDER_PREFIX = 'BABABOIMATHPLACEHOLDER'
 
 const markdown = new MarkdownIt({
   html: false,
@@ -101,7 +100,7 @@ function extractMath(source: string): ExtractedMarkdown {
 
     // 行内公式里出现换行（分段函数、矩阵）时也要渲染；丢掉这些片段只会把
     // 整段 LaTeX 源码原样漏到页面上。
-    const placeholder = `${MATH_PLACEHOLDER_PREFIX}${math.length}`
+    const placeholder = mathPlaceholder(math.length)
     math.push({ placeholder, tex, display })
     text += display ? `\n\n${placeholder}\n\n` : placeholder
     index = closingIndex + delimiter.length
