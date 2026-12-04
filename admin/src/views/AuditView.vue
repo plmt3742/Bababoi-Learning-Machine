@@ -112,13 +112,13 @@ async function exportAudit(): Promise<void> {
     link.href = url
     link.download = file.filename ?? 'bababoi-audit.csv'
     link.click()
-    URL.revokeObjectURL(url)
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
     const total = file.total ?? null
     if (file.truncated) {
       Message.warning(
         total === null
-          ? '已导出前 1000 条审计，请缩小关键词或结果范围后再次导出'
-          : `已导出前 1000 条审计（共 ${total} 条），请缩小关键词或结果范围后再次导出`,
+          ? '导出结果超过单次上限，只导出了前一部分；请缩小关键词或结果范围后再次导出'
+          : `导出结果超过单次上限，只导出了前一部分（共 ${total} 条）；请缩小关键词或结果范围后再次导出`,
       )
     } else {
       Message.success(total === null ? '审计日志已导出' : `审计日志已导出（${total} 条）`)
