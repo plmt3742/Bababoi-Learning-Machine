@@ -894,7 +894,62 @@ def test_missing_question_fails_instead_of_staying_running(client, db) -> None:
         assert task.finished_at is not None
         assert task.retry_index == 0
         assert task.error_code == "QUESTION_NOT_FOUND"
-        assert task.error_message == "关联错题已删除，无法继续生成"
+        assert task.error_message == task_worker.TaskInputError.public_message
+
+
+def test_soft_deleted_question_fails_quiz_task(client, db) -> None:
+    """父题软删后任务也要落 failed，不能生成一条永远不可达的孤儿题。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    deleted = client.delete(f"/api/v1/questions/{qid}", headers=auth_headers(token))
+    assert deleted.status_code == 204, deleted.text
+
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.status == "failed"
+        assert task.finished_at is not None
+        assert task.error_code == "QUESTION_NOT_FOUND"
+        assert task.error_message == task_worker.TaskInputError.public_message
+        assert (
+            s.scalar(
+                select(GeneratedQuestion.id).where(
+                    GeneratedQuestion.parent_question_id == qid
+                )
+            )
+            is None
+        )
+        log = s.scalar(select(AiCallLog))
+        assert log is not None and log.status == "error"
+        assert log.input_tokens is None and log.output_tokens is None
+
+
+def test_soft_deleted_question_fails_analysis_task(client, db) -> None:
+    """分析任务同理：软删后不能再把分析结果写回已删除的父题。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    with db() as s:
+        task_id = s.scalar(
+            select(GenerationTask.id).where(GenerationTask.stage == "analysis")
+        )
+
+    deleted = client.delete(f"/api/v1/questions/{qid}", headers=auth_headers(token))
+    assert deleted.status_code == 204, deleted.text
+
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.status == "failed"
+        assert task.error_code == "QUESTION_NOT_FOUND"
+        assert task.error_message == task_worker.TaskInputError.public_message
+        assert s.get(Question, qid).analysis is None
+        log = s.scalar(select(AiCallLog))
+        assert log is not None and log.status == "error"
+        assert log.input_tokens is None and log.output_tokens is None
 
 
 def test_internal_error_message_is_sanitized(client, db, fake_llm, monkeypatch) -> None:

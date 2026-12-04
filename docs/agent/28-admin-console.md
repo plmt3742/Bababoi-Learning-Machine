@@ -158,7 +158,7 @@ read_when: 开发/联调 admin 管理端前；评审监控、审计、密码重�
 - 临时密码 24h 有效；过期后登录、业务接口与改密接口返回 403 `TEMP_PASSWORD_EXPIRED`，`/auth/me`、`/auth/logout` 仍放行，学生重新申请。
 - 同一学生只允许一条 `pending` 申请：SQLite 用 partial unique index，MySQL 用生成列 + 唯一索引兜底并发；重复提交对外仍是幂等 202。限流对**未命中、已有 pending、新建**三条路径统一计入用户名与 IP 额度（默认用户名 8/h）——任一分支跳过记账，429/202 的差异就会变成账号存在性信号。
 - 审批/拒绝/重新生成用条件 UPDATE 保证并发只有一个成功；状态非法（重复 approve/reject、对非 approved 请求 regenerate）返回 409 `RESET_REQUEST_STATE_INVALID`。
-- 审批请求字段为 `admin_confirmed`（旧 `verified` 已改名），勾选结果写入审计 `after.admin_confirmed=true`，审计能回答“谁声明已核验”（#156 P1-14）。
+- 审批请求字段为 `admin_confirmed`（旧 `verified` 已改名），勾选结果写入审计 `after.admin_confirmed=true`，审计能回答“谁声明已核验”（#156 P1-14）。**邮箱匹配与提交/注册邮箱不落审计**（设计决定）：管理端弹窗展示 `submitted_email`、`registered_email`、`email_matches` 供人工核验，审计只记录管理员声明；不要求服务端复算邮箱或在审计里快照邮箱，避免把“人工核验”做成服务端控制项。
 - 管理员忘记临时密码只能重新生成；旧临时密码立即失效。重新生成端点见 §5.3；审批响应丢失时也用它恢复，不重复审批。**已兑现（学生已改密，`used_at` 非空）的申请不能再重发**：会顶掉学生刚设的密码并再踢一次所有设备，返回 409 `RESET_REQUEST_STATE_INVALID`，需要重置请让学生重新申请。
 - 审批时目标为管理员/自己/禁用账号则拒绝；提交端仍返回 202，不暴露账号状态。
 - 审计与重置同一事务；审计写失败则回滚，不生成临时密码。

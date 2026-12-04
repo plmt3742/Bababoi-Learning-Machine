@@ -7,7 +7,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 
 # 05 · 架构与契约
 
-> 状态：**v0.7.7**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.7.8**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -404,6 +404,7 @@ erDiagram
 | 409 | `DRAFT_VERSION_CONFLICT` | 草稿版本冲突 |
 | 409 | `PASSWORD_CHANGE_CONFLICT` | 并发改密：旧散列已被另一请求改掉，CAS 失败（#156） |
 | 409 | `PRACTICE_DUPLICATE` | 30 秒内同一生成题重复提交（BE-012） |
+| 409 | `PRACTICE_GRADE_UNAVAILABLE` | 选择题标准答案无法解析，拒绝判分（fail-closed，不接受客户端自评） |
 | 409 | `RESET_REQUEST_STATE_INVALID` | 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）（BE-030） |
 | 404 | `TASK_NOT_FOUND` | 任务不存在 |
 | 413 | `UPLOAD_TOO_LARGE` | 图片超限 |
@@ -462,7 +463,7 @@ erDiagram
 | POST | `/subjects` | 新增学科/空书目：`{name}`（1–32 字符）；重名 409，系统名 400；返回 `SubjectOut` |
 | DELETE | `/subjects/{name}` | 删除书目：把该书目下所有题目的 `subject` 改成 `待分类`（不删题），删除目录行；返回 `{moved}`；系统书目 400、不存在 404 |
 | POST | `/questions/{id}/analyze` | 重新分析，入队 `analysis` 任务；返回 `task_id`。分析结果的 `subject` 只在原题还是 `待分析` 时写回，并自动建目录行；用户已选的学科不被覆盖 |
-| POST | `/questions/{id}/generate` | 生题入队（ADR-006 三段并发）。请求可省：整组 = 排 3 段，难度默认 `easy/medium/hard` 递增，可传 `difficulties`（长度 3，允许重复）覆盖；单段 = 传 `target_index`（1–3）+ 可选 `difficulty`。**#156 P1-6**：已存在 3 道未删除生成题且 `force` 未传时直接返回最近一组 `done` 任务（`reused: true`，不调 LLM）；前端确认覆盖后传 `force: true` 才软删旧组重生成。每用户 24h 内新建 quiz 任务数超过 `GENERATION_DAILY_LIMIT`（默认 20，含排队/已执行）返回 429 `GENERATION_QUOTA_EXCEEDED`；入队前对父题行 `FOR UPDATE` 串行化同题并发。**`target_index` 是格位、`difficulty` 独立**（`target_index=3` + `easy` 合法）；一组任务数可为 **1–3**，前端不得假设恒为 3；**响应只有 `tasks`**：`{"tasks":[{"task_id","target_index","difficulty"}]}`，不再返回单个 `task_id`。整组重生成**入队即软删旧组**（`deleted_at`），每段成功只写自己那一格；旧题的 `practice_records` 保留。**2026-11-28（#114）**：入口先校验归属再写；同题已有 active 段时**不重复软删**（已完成的格保留到该格新任务成功按格替换），软删与 3 段入队同一次提交；worker 按格替换的软删、去重与 `has_active` 查询同样带 `user_id`（纵深防御） |
+| POST | `/questions/{id}/generate` | 生题入队（ADR-006 三段并发）。请求可省：整组 = 排 3 段，难度默认 `easy/medium/hard` 递增，可传 `difficulties`（长度 3，允许重复）覆盖；单段 = 传 `target_index`（1–3）+ 可选 `difficulty`。**#156 P1-6**：已存在 3 道未删除生成题且 `force` 未传时直接返回最近一组 `done` 任务（`reused: true`，不调 LLM）；前端确认覆盖后传 `force: true` 才软删旧组重生成。每用户 24h 内新建 quiz 任务数（按段计；整组 3 段）超过 `GENERATION_DAILY_LIMIT`（默认 20，含排队/已执行）返回 429 `GENERATION_QUOTA_EXCEEDED`；入队前对父题行 `FOR UPDATE` 串行化同题并发。**`target_index` 是格位、`difficulty` 独立**（`target_index=3` + `easy` 合法）；一组任务数可为 **1–3**，前端不得假设恒为 3；**响应只有 `tasks`**：`{"tasks":[{"task_id","target_index","difficulty"}]}`，不再返回单个 `task_id`。整组重生成**入队即软删旧组**（`deleted_at`），每段成功只写自己那一格；旧题的 `practice_records` 保留。**2026-11-28（#114）**：入口先校验归属再写；同题已有 active 段时**不重复软删**（已完成的格保留到该格新任务成功按格替换），软删与 3 段入队同一次提交；worker 按格替换的软删、去重与 `has_active` 查询同样带 `user_id`（纵深防御） |
 | GET | `/questions/{id}/events` | SSE 任务进度（P1；P0 用 `/tasks` 轮询）；见 6.7 |
 
 > 生成题统一通过 `GET /questions/{id}?include=generated` 返回；不单独提供 `/questions/{id}/generated`，避免两套取法。
@@ -482,7 +483,7 @@ erDiagram
 
 三段是三条独立任务：一段 `failed` 不影响其余两段的题，前端把那一张卡显示成失败态 + 单独重试（`POST /tasks/{id}/retry`）。排队中的任务可以取消（`POST /tasks/{id}/cancel` → `canceled`）；`running` 是在途同步请求，打断不了（取消了模型照样扣费），取消请求返回 400（BE-027）。
 
-任何异常都必须把任务落到终态：父题被删除 → `failed` + `QUESTION_NOT_FOUND`（不重试）；未预期异常 → `failed`/重排 + `INTERNAL_ERROR`，`error_message` 只给通用文案，原始异常只进日志与 `ai_call_logs`。运行期看门狗每 30s 扫描一次，`running` 超过 `TASK_STALE_RUNNING_S`（默认 180s，必须大于 `TASK_HARD_TIMEOUT_S`）置 `failed` + `TASK_TIMEOUT`（`#156`）。看门狗置终态后，仍在跑的 worker 迟到的成功结果**不再写回**（置 done 用 `WHERE status IN ('running','queued')` 条件更新，状态保持 failed），避免 failed→done 跳变。
+任何异常都必须把任务落到终态：父题被删除（物理删除或软删） → `failed` + `QUESTION_NOT_FOUND`（不重试；软删也不能再写回孤儿题）；未预期异常 → `failed`/重排 + `INTERNAL_ERROR`，`error_message` 只给通用文案，原始异常只进日志与 `ai_call_logs`。运行期看门狗每 30s 扫描一次，`running` 超过 `TASK_STALE_RUNNING_S`（默认 180s，必须大于 `TASK_HARD_TIMEOUT_S`）置 `failed` + `TASK_TIMEOUT`（`#156`）。看门狗置终态后，仍在跑的 worker 迟到的成功结果**不再写回**（置 done 用 `WHERE status IN ('running','queued')` 条件更新，状态保持 failed），避免 failed→done 跳变。
 
 响应里**只有 `tasks`，没有顶层 `task_id`**（后端从未双发；15 号 §3 那句"兼容旧的单 `task_id` 返回"说的是前端 FE-023 自己留的兜底分支）。FE-023 已把那条兜底删掉（2026-11-10）——核对方式：`grep -rn "task_id" frontend/src | grep -v "tasks"` 之后只剩 `tasks[].task_id` 就是安全的（16 号 §五）。
 
@@ -520,7 +521,7 @@ erDiagram
 |---|---|---|
 | GET | `/generated-questions/{id}` | 单题详情；仅本人、生成题未删除且父题未删除/未隐藏，否则 404；#105 的练习聚合字段仍待实现（见 §6.5c） |
 | POST | `/generated-questions/{id}/regenerate` | 单题重生成（BE-015，已实现）：解析出 `parent_question_id + target_index` 后复用单段入队，只排那一段；成功后 worker 按格替换（软删同格旧行、写新行），不影响其它两段。父题已删除/已隐藏或不属于当前用户时 404；`target_index` 为 NULL 的历史行返回 400 `VALIDATION_ERROR`，请走整组重生成；同段已有 active 任务时复用 |
-| POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds}`；返回 201，响应含 `grading_source`。**#156 P2-16**：选择题按 `answer_md` 解析出的标准选项由服务端判定并覆写 `is_correct`（`server`）；填空/解答无法可靠自动判分，保留学生自评并标 `client` |
+| POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds}`；返回 201，响应含 `grading_source`。**#156 P2-16**：选择题按 `answer_md` 解析出的标准选项由服务端判定并覆写 `is_correct`（`server`）；`（B）`/`D（$1$）`/`(A) ...` 等包裹写法先归一化，解析失败返回 409 `PRACTICE_GRADE_UNAVAILABLE`（fail-closed，不接受客户端自评）；填空/解答无法可靠自动判分，保留学生自评并标 `client` |
 | GET | `/practice-records` | 分页；`?page&page_size`；附加过滤 `?generated_question_id=`（BE-012 新增，练习页回显用） |
 | GET | `/practice/due` | 今日待复习队列；`?limit=6&subject=`；返回 `{items: [{generated_question, parent: {id, subject, excerpt, mastery_status}, last_practiced_at, due_reason}], total}` |
 
@@ -1368,6 +1369,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-12-05 | v0.7.8 | **定向回归修复**：任务 worker 对父题同时判物理删除与 `deleted_at`，软删后不再写回孤儿生成题/分析（落 `QUESTION_NOT_FOUND`）；选择题判分先归一化 `（B）`/`D（$1$）`/`(A) ...` 等包裹答案，解析失败改 fail-closed 409 `PRACTICE_GRADE_UNAVAILABLE`，不再接受客户端自评；生成成功写回时把 choice `answer_md` 归一成单个字母；配额文案改为「{limit} 段（整组 3 段）」；无迁移，OpenAPI 快照重导 | 人机 |
 | 2026-12-04 | v0.7.6 | **分析答案公式格式收口**：`analysis` prompt 增加硬性要求——`answer_md`/`explanation_md`/`solution_summary` 中所有数学表达式必须用 `$...$` / `$$...$$` 包住，禁止裸写 θ/∑/∏/`^`/`_`/`\frac`/`\sum` 等（prompt 级约束；服务端目前只做定界符归一化，不做裸公式拒绝）；`PROMPT_VERSION_ANALYZE` `analyze_v1`→`analyze_v2`；新增提示词单测。已有历史行不自动重写，需人工编辑或重新生成 | 人机 |
 | 2026-12-04 | v0.7.7 | **#156 产品决策落地（方案 B）**：会话改 HttpOnly Cookie + CSRF 双提交（响应体不再回传 token；`AUTH_CSRF_INVALID`；Origin 校验）；admin 角色 TTL 统一 8h（含学生端登录）；`users.username_key` casefold 唯一（迁移 `b2d4e6f8a0c1`，已有同形账号需人工合并）；生成默认复用既有结果、`force` 覆盖、`GENERATION_DAILY_LIMIT` 配额 429；密码审批 `verified` → `admin_confirmed` 并写审计；running 任务可取消且迟到结果不写回；`practice_records.grading_source` 选择题服务端判分；`/questions/{id}` 改 int 转换器；生产关闭 `/docs` `/redoc` `/openapi.json`；`analysis` 可写维持 05 §6.4 契约（P2-17 记录为接受行为）；OpenAPI 快照重导 | 霹雳马桶 / agent |
 | 2026-12-04 | v0.7.5 | **红队报告后端加固（#156）**：用户可控字符串拒绝孤立 surrogate（login / admin login / 密码申请 / 草稿 content；未预期路径由 `UnicodeEncodeError` handler 兜底为 400）；任务异常必落终态（payload 读取移入 try、父题删除 `QUESTION_NOT_FOUND` 不重试、`error_message` 脱敏、运行期看门狗 `TASK_STALE_RUNNING_S=180` → `TASK_TIMEOUT`）；关闭 `redirect_slashes` 消除 Host 头 307；API 与 nginx 补安全响应头、nginx 点文件 404；限流 429 补 `Retry-After`；`/health`/`/ready` 去掉版本号；`X-Request-ID` 只接受安全字符；并发改密改 CAS（新增 `PASSWORD_CHANGE_CONFLICT`）；无迁移，OpenAPI 快照无变化 | 人机 |

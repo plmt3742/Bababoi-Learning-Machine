@@ -10,7 +10,6 @@
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -21,6 +20,7 @@ from app.core.errors import ApiError, ErrorCode
 from app.db.base import utcnow
 from app.models import GeneratedQuestion, PracticeRecord, Question
 from app.schemas.practice import DUPLICATE_WINDOW_SECONDS, PracticeRecordCreate
+from app.utils.choice_answer import parse_choice_answer
 
 
 def _owned_generated_row(
@@ -36,23 +36,23 @@ def _owned_generated_row(
     return row
 
 
-# 与前端 extractChoiceAnswerLabel 同一口径：`选 A` / `答案：B` / `**C**`
-_CHOICE_LABEL = re.compile(
-    r"^(?:选\s*|答案[：:]?\s*|故选\s*|选项\s*)?([A-F])(?=$|[\s.。，,、:：)）])", re.I
-)
-
-
 def _grade_choice(
     generated: GeneratedQuestion, user_answer: str | None, client_is_correct: bool
 ) -> tuple[bool, str]:
-    """选择题能解析出标准答案就服务端判定，否则退回客户端并要求自己核验。"""
+    """选择题能解析出标准答案就服务端判定；解析失败必须 fail-closed。
+
+    不能退回客户端自评：否则学生只要伪造 is_correct，格式异常的选择题就能刷正确率。
+    """
     if generated.question_type != "choice":
         return client_is_correct, "client"
-    cleaned = re.sub(r"[*_`$]", "", generated.answer_md or "").strip()
-    match = _CHOICE_LABEL.match(cleaned)
-    if not match:
-        return client_is_correct, "client"
-    return (user_answer or "").strip().upper() == match.group(1).upper(), "server"
+    label = parse_choice_answer(generated.answer_md)
+    if label is None:
+        raise ApiError(
+            ErrorCode.PRACTICE_GRADE_UNAVAILABLE,
+            "这道题的标准答案格式异常，暂时无法判分，请联系管理员",
+            409,
+        )
+    return (user_answer or "").strip().upper() == label, "server"
 
 
 def create(

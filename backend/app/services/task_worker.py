@@ -29,6 +29,7 @@ from app.models import GeneratedQuestion, GenerationTask, Question, User
 from app.services import ai_log, subject_service
 from app.services.question_service import sync_tags, to_storage
 from app.services.task_service import segment_difficulty
+from app.utils.choice_answer import parse_choice_answer
 
 logger = logging.getLogger(__name__)
 
@@ -40,10 +41,10 @@ _SWEEP_INTERVAL_S = 30.0
 
 
 class TaskInputError(Exception):
-    """任务依赖的数据已不可用（如父题被物理删除）。不重试，直接落 failed。"""
+    """任务依赖的数据已不可用（父题被物理删除或软删）。不重试，直接落 failed。"""
 
     code = "QUESTION_NOT_FOUND"
-    public_message = "关联错题已删除，无法继续生成"
+    public_message = "关联错题已删除或不存在，无法继续处理"
 
 
 def _llm_client(session_factory=None, user_id=None):
@@ -93,12 +94,16 @@ def _claim_next(session: Session) -> GenerationTask | None:
     return session.get(GenerationTask, candidate_id)
 
 
-def _question_payload(session: Session, question_id: int) -> dict:
+def _active_question(session: Session, question_id: int) -> Question:
+    """父题必须物理存在且未软删；软删后不能再写回结果或生成孤儿题。"""
     question = session.get(Question, question_id)
-    if question is None:
-        # 父题在 worker 落库前被物理删除：不能在这里 AttributeError 穿出去，
-        # 否则任务永远停在 running（#156 / ARTEX L10）。
-        raise TaskInputError(f"关联错题 {question_id} 已不存在")
+    if question is None or question.deleted_at is not None:
+        raise TaskInputError(f"关联错题 {question_id} 已删除或不存在")
+    return question
+
+
+def _question_payload(session: Session, question_id: int) -> dict:
+    question = _active_question(session, question_id)
     analysis = question.analysis or {}
     return {
         "subject": question.subject,
@@ -330,9 +335,7 @@ def _apply_analysis(session_factory: sessionmaker, task_id: int, result) -> bool
                 getattr(task, "status", None),
             )
             return False
-        question = session.get(Question, task.question_id)
-        if question is None:
-            raise TaskInputError(f"关联错题 {task.question_id} 已不存在")
+        question = _active_question(session, task.question_id)
         # answer_md/explanation_md 属于题目本体，不塞进 analysis JSON（确认单 14 号 §3）：
         # 两处都存就会各说各话，前端详情页读的是 question.answer_md。
         question.analysis = analysis.model_dump(exclude={"answer_md", "explanation_md"})
@@ -376,8 +379,12 @@ def _apply_segment(
                 getattr(task, "status", None),
             )
             return False
-        if session.get(Question, task.question_id) is None:
-            raise TaskInputError(f"关联错题 {task.question_id} 已不存在")
+        _active_question(session, task.question_id)
+        answer_md = spec.answer_md
+        if spec.question_type == "choice":
+            label = parse_choice_answer(answer_md)
+            if label is not None:
+                answer_md = label
         session.execute(
             update(GeneratedQuestion)
             .where(
@@ -394,7 +401,7 @@ def _apply_segment(
                 user_id=user_id,
                 target_index=slot,
                 content_md=spec.content_md,
-                answer_md=spec.answer_md,
+                answer_md=answer_md,
                 explanation_md=spec.explanation_md,
                 question_type=spec.question_type,
                 options=to_storage(spec.options),
