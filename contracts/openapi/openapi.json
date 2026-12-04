@@ -6682,7 +6682,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
-        "description": "登出只清前端 token，服务端**不吊销**（定案单 2026-11-21 §3）。\n\ntoken_version 是\"整账号作废\"的粗粒度开关：登出若也 +1，手机上点一下退出，\n电脑会跟着掉线。要\"只失效当前设备\"得加 jti + 黑名单，属 P2。",
+        "description": "登出只清当前浏览器的会话 Cookie，服务端**不吊销**（定案单 2026-11-21 §3）。\n\ntoken_version 是\"整账号作废\"的粗粒度开关：登出若也 +1，手机上点一下退出，\n电脑会跟着掉线。要\"只失效当前设备\"得加 jti + 黑名单，属 P2。",
         "operationId": "logout_api_v1_auth_logout_post",
         "responses": {
           "204": {
