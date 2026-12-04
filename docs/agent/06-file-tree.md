@@ -59,10 +59,10 @@ BababoiLearningMachine/
 │   │   └── seed_admin.py                   # ADM-002：创建/提升管理员（无默认口令，生产拒跑）
 │   ├── app/
 │   │   ├── main.py                # 装配路由 + 启动恢复（reset_stale_running）+ 拉起 worker
-│   │   ├── core/                  # config / security / errors / observability / rate_limit
+│   │   ├── core/                  # config / security / errors / observability / rate_limit / http_hardening
 │   │   ├── db/                    # base / session
 │   │   ├── models/                # user / question / subject / generation / records / draft / cache / vision / admin
-│   │   ├── schemas/               # auth / question / subject / image / practice / drafts / stats / settings / vision / admin
+│   │   ├── schemas/               # auth / question / subject / image / practice / drafts / stats / settings / vision / admin / text
 │   │   ├── api/v1/                # health / auth / deps / questions / subjects / tasks / practice / images / drafts / stats / settings / admin/
 │   │   │                          # / generated_questions（单题详情/重生成）
 │   │   │                          # admin/：auth（登录公开）/ read（内容/任务/日志只读）/ write（审批/内容治理/用户与任务写/导出/告警）
