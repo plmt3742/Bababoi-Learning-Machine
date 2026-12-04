@@ -24,6 +24,10 @@ export async function me(): Promise<User> {
   return data
 }
 
+export async function logout(): Promise<void> {
+  await apiClient.post('/auth/logout')
+}
+
 /**
  * FE-038: change the password of the signed-in account.
  * 204 on success; a wrong current password is 401 AUTH_INVALID_CREDENTIALS and

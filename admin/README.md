@@ -104,7 +104,7 @@ admin/
 
 ## 安全边界
 
-- 管理端使用独立 `bababoi:admin-token` / `bababoi:admin-user`，与学生端 localStorage 分开。
+- 管理端会话与学生端一样走 HttpOnly `bababoi_session` Cookie（8h TTL）+ CSRF 双提交（#156 P2-15），localStorage 不保存 token。
 - 不返回 `password_hash`、API Key 密文、完整 Key 或临时密码。
 - 原始 AI 输出需要单独请求并写审计。
 - 所有管理员写操作由后端写审计；前端不做本地伪造。

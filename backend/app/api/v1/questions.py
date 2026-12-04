@@ -71,7 +71,7 @@ def list_questions(
     return QuestionPage(items=items, total=total, page=page, page_size=page_size)
 
 
-@router.get("/{question_id}", response_model=QuestionDetail)
+@router.get("/{question_id:int}", response_model=QuestionDetail)
 def get_question(
     question_id: int,
     include: str | None = Query(default=None),
@@ -91,7 +91,7 @@ def get_question(
     return detail
 
 
-@router.patch("/{question_id}", response_model=QuestionOut)
+@router.patch("/{question_id:int}", response_model=QuestionOut)
 def update_question(
     question_id: int,
     data: QuestionUpdate,
@@ -102,7 +102,7 @@ def update_question(
     return QuestionOut.model_validate(question)
 
 
-@router.delete("/{question_id}", status_code=204)
+@router.delete("/{question_id:int}", status_code=204)
 def delete_question(
     question_id: int,
     user: User = Depends(get_current_user),

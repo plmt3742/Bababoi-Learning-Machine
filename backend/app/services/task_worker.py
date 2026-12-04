@@ -420,6 +420,9 @@ def _fail_or_requeue(session_factory: sessionmaker, task_id: int, code: str, mes
         task = session.get(GenerationTask, task_id)
         if task is None:
             return
+        if task.status not in ("running", "queued"):
+            logger.warning("任务 %s 已是 %s，忽略迟到的失败回写", task_id, task.status)
+            return
         # 14 号 D8：跑过 90s 的段不再自动重排。三段并发下一个坏输出如果排队重试，
         # 用户会在骨架卡上等到 4 分钟；直接 failed 让前端出"这一格可重试"的卡更快有终态。
         ran_s = (utcnow() - task.started_at).total_seconds() if task.started_at else 0.0

@@ -80,7 +80,9 @@ def submit(
     password_reset_ip_limiter.record("password-reset-ip", ip)
     password_reset_user_limiter.record("password-reset-user", username_key)
 
-    user = session.scalar(select(User).where(User.username == username))
+    user = session.scalar(
+        select(User).where(User.username_key == username_key)
+    )
     if user is None:
         return
     pending = session.scalar(
@@ -135,12 +137,12 @@ def approve(
     request_id: int,
     *,
     reason: str,
-    verified: bool,
+    admin_confirmed: bool,
     delivery_channel: str,
     request: Request | None = None,
 ) -> tuple[PasswordResetRequest, str, datetime, int]:
     """通过申请：发临时密码、强制改密、踢掉旧会话；返回明文（只此一次）。"""
-    if not verified:
+    if not admin_confirmed:
         raise ApiError(ErrorCode.VALIDATION_ERROR, "请先核验申请人身份", 400)
     row, user = _load_pair(session, admin, request_id)
 
@@ -187,6 +189,7 @@ def approve(
             "status": "approved",
             "expires_at": expires.isoformat(),
             "delivery_channel": delivery_channel,
+            "admin_confirmed": True,
         },
     )
     session.commit()

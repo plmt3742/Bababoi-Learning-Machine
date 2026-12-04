@@ -233,7 +233,7 @@ note
 3. 用户名不存在：不建单；已存在 pending：不重复建单；已有 pending 的同一用户按幂等处理。
 4. 按 IP/用户名限流，具体阈值与后端确认。
 5. 管理员审批：
-   - 必须校验 reason >= 4 字、verified=true；
+   - 必须校验 reason >= 4 字、admin_confirmed=true，并把该值写入审计 after；
    - 目标不能是 admin，不能是 disabled；
    - 生成 12 位左右临时密码，只返回一次；
    - 写 `users.password_hash`、`must_change_password=true`、`temp_password_expires_at=now+24h`；

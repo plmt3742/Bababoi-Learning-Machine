@@ -21,7 +21,7 @@ async function bootstrap(): Promise<void> {
   const auth = useAuthStore(pinia)
 
   setUnauthorizedHandler(() => {
-    auth.logout()
+    auth.clearSession()
     void router
       .isReady()
       .then(() => {
@@ -52,12 +52,12 @@ async function bootstrap(): Promise<void> {
       })
     },
     onTempPasswordExpired: () => {
-      auth.logout()
+      auth.clearSession()
       if (router.currentRoute.value.name === 'login') return
       void router.replace({ name: 'login', query: { notice: 'temp-password-expired' } })
     },
     onAccountDisabled: () => {
-      auth.logout()
+      auth.clearSession()
       if (router.currentRoute.value.name === 'login') return
       void router.replace({ name: 'login', query: { notice: 'account-disabled' } })
     },

@@ -77,7 +77,8 @@ def test_admin_login_returns_profile_and_writes_audit(client, db):
     resp = _admin_login(client)
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["token_type"] == "bearer"
+    assert "access_token" not in body and "token_type" not in body
+    assert resp.cookies.get("bababoi_session")
     assert body["user"] == {
         "id": body["user"]["id"],
         "username": "admin01",
@@ -97,7 +98,7 @@ def test_admin_login_returns_profile_and_writes_audit(client, db):
 
 def test_admin_token_uses_shorter_ttl(client, db):
     _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
-    token = _admin_login(client).json()["access_token"]
+    token = _admin_login(client).cookies.get("bababoi_session")
     payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
     assert payload["exp"] - payload["iat"] == settings.admin_token_expire_hours * 3600
     assert settings.admin_token_expire_hours == 8
@@ -122,7 +123,7 @@ def test_admin_endpoints_reject_missing_and_student_tokens(client, db):
 
 def test_admin_me_and_logout_work_and_logout_is_audited(client, db):
     _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
-    token = _admin_login(client).json()["access_token"]
+    token = _admin_login(client).cookies.get("bababoi_session")
     headers = auth_headers(token)
 
     me = client.get("/api/v1/admin/me", headers=headers)
@@ -141,7 +142,7 @@ def test_admin_me_and_logout_work_and_logout_is_audited(client, db):
 
 def test_disabled_admin_token_is_rejected_after_login(client, db):
     admin_id = _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
-    token = _admin_login(client).json()["access_token"]
+    token = _admin_login(client).cookies.get("bababoi_session")
 
     # 禁用发生在签发之后：旧 token 仍带着有效签名，但每次请求查 DB 必须拦住
     session = db()
@@ -163,7 +164,7 @@ def test_disabled_admin_token_is_rejected_after_login(client, db):
 
 def test_role_downgrade_takes_effect_without_reissue(client, db):
     admin_id = _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
-    token = _admin_login(client).json()["access_token"]
+    token = _admin_login(client).cookies.get("bababoi_session")
 
     session = db()
     try:
@@ -179,7 +180,7 @@ def test_role_downgrade_takes_effect_without_reissue(client, db):
 
 def test_force_logout_invalidates_old_admin_token(client, db):
     admin_id = _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
-    token = _admin_login(client).json()["access_token"]
+    token = _admin_login(client).cookies.get("bababoi_session")
 
     session = db()
     try:
@@ -210,7 +211,7 @@ def test_disabled_student_cannot_login_or_use_old_token(client, db):
     token = client.post(
         "/api/v1/auth/login",
         json={"username": "student01", "password": "p@ssw0rd9"},
-    ).json()["access_token"]
+    ).cookies.get("bababoi_session")
 
     session = db()
     try:
@@ -234,7 +235,7 @@ def test_disabled_student_cannot_login_or_use_old_token(client, db):
 def test_token_payload_does_not_carry_role(client, db):
     """角色不进 JWT：否则降级后 7 天内旧 token 仍是 admin。"""
     _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
-    token = _admin_login(client).json()["access_token"]
+    token = _admin_login(client).cookies.get("bababoi_session")
     payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
     assert "role" not in payload
     assert decode_access_token(token)[0]  # 签名与 ver 解析正常
@@ -281,9 +282,9 @@ def test_admin_logout_revokes_own_tokens_only(client, db):
     """11-28 定案 B：管理端登出必须吊销 token，但不能波及学生/其他管理员。"""
     _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
     _create_user(db, "admin02", ADMIN_PASSWORD, role="admin")
-    token_a = _admin_login(client).json()["access_token"]  # 设备 1
-    token_b = _admin_login(client).json()["access_token"]  # 设备 2
-    token_other = _admin_login(client, "admin02").json()["access_token"]
+    token_a = _admin_login(client).cookies.get("bababoi_session")  # 设备 1
+    token_b = _admin_login(client).cookies.get("bababoi_session")  # 设备 2
+    token_other = _admin_login(client, "admin02").cookies.get("bababoi_session")
     student = register_user(client, username="student01")
 
     resp = client.post("/api/v1/admin/logout", headers=auth_headers(token_a))
@@ -309,7 +310,7 @@ def test_admin_logout_revokes_own_tokens_only(client, db):
 def test_admin_logout_revokes_even_when_audit_write_fails(client, db, monkeypatch):
     """bump 必须独立 commit：审计打桩抛异常后 token 仍要失效（复核单 §11.1 坑 1）。"""
     _create_user(db, "admin01", ADMIN_PASSWORD, role="admin")
-    token = _admin_login(client).json()["access_token"]
+    token = _admin_login(client).cookies.get("bababoi_session")
 
     from app.services import audit_service
 
@@ -419,9 +420,10 @@ def test_seed_admin_promotes_existing_student(tmp_path):
     db_path = _migrated_db(tmp_path)
     conn = sqlite3.connect(db_path)
     conn.execute(
-        "insert into users (username, password_hash, role, must_change_password,"
-        " enforce_same_question_type, token_version, created_at, updated_at)"
-        " values ('student01', 'x', 'student', 0, 1, 0,"
+        "insert into users (username, username_key, password_hash, role,"
+        " must_change_password, enforce_same_question_type, token_version,"
+        " created_at, updated_at)"
+        " values ('student01', 'student01', 'x', 'student', 0, 1, 0,"
         " '2026-11-01 00:00:00', '2026-11-01 00:00:00')"
     )
     conn.commit()

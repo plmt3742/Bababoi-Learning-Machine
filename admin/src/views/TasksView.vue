@@ -120,10 +120,16 @@ async function retryTask(task: AdminTask): Promise<void> {
 
 async function cancelTask(task: AdminTask): Promise<void> {
   if (busyTaskId.value !== null) return
+  if (
+    task.status === 'running' &&
+    !window.confirm('任务正在执行，取消后本次结果会被丢弃。确定继续？')
+  ) {
+    return
+  }
   busyTaskId.value = task.id
   try {
     await data.cancelTask(task.id)
-    Message.success(`已取消 ${task.code} 的排队`)
+    Message.success(`已取消 ${task.code}`)
     if (detail.value?.id === task.id) {
       detail.value = await data.loadTaskDetail(task.id)
     }
@@ -149,7 +155,7 @@ async function refresh(): Promise<void> {
     <AdminPageHeader
       eyebrow="AI 运维 · 任务"
       title="任务中心"
-      description="查看分析/生题任务的队列与错误；失败可重试，排队中可取消，running 不强行中断。"
+      description="查看分析/生题任务的队列与错误；失败可重试，排队中与运行中都可取消（运行中的结果会被丢弃）。"
     >
       <template #actions>
         <button class="adm-btn adm-btn--outline" type="button" @click="refresh">
@@ -242,13 +248,13 @@ async function refresh(): Promise<void> {
                     重试
                   </button>
                   <button
-                    v-else-if="task.status === 'queued'"
+                    v-else-if="task.status === 'queued' || task.status === 'running'"
                     class="adm-btn adm-btn--quiet adm-btn--sm"
                     type="button"
                     :disabled="busyTaskId === task.id"
                     @click="cancelTask(task)"
                   >
-                    取消
+                    {{ task.status === 'running' ? '强制取消' : '取消' }}
                   </button>
                   <button class="adm-btn adm-btn--quiet adm-btn--sm" type="button" @click="openTask(task)">详情</button>
                 </div>
@@ -317,13 +323,13 @@ async function refresh(): Promise<void> {
               重试任务
             </button>
             <button
-              v-else-if="detail.status === 'queued'"
+              v-else-if="detail.status === 'queued' || detail.status === 'running'"
               class="adm-btn adm-btn--outline"
               type="button"
               :disabled="busyTaskId === detail.id"
               @click="cancelTask(detail)"
             >
-              取消排队
+              {{ detail.status === 'running' ? '强制取消' : '取消排队' }}
             </button>
             <RouterLink class="adm-btn adm-btn--quiet" to="/ai-logs">查看 AI 调用日志</RouterLink>
           </div>

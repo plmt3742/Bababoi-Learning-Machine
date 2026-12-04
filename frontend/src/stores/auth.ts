@@ -1,12 +1,10 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as authApi from '../api/auth'
-import { clearAuthToken, getAuthToken, setAuthToken } from '../api/authToken'
 import { normalizeApiError } from '../api/errors'
 import type { AuthResponse, LoginPayload, RegisterPayload, User } from '../api/types'
 
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref<string | null>(getAuthToken())
   const user = ref<User | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -16,11 +14,9 @@ export const useAuthStore = defineStore('auth', () => {
   // the backend TEMP_PASSWORD_EXPIRED 403 remains the authoritative fallback.
   const tempPasswordExpiresAt = ref<string | null>(null)
 
-  const isAuthenticated = computed(() => token.value !== null)
+  const isAuthenticated = computed(() => user.value !== null)
 
   function applySession(response: AuthResponse): void {
-    token.value = response.access_token
-    setAuthToken(response.access_token)
     user.value = response.user
     mustChangePassword.value =
       response.must_change_password === true || response.user.must_change_password === true
@@ -30,13 +26,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function clearSession(): void {
-    token.value = null
     user.value = null
     error.value = null
     errorCode.value = null
     mustChangePassword.value = false
     tempPasswordExpiresAt.value = null
-    clearAuthToken()
   }
 
   async function login(payload: LoginPayload): Promise<User> {
@@ -76,12 +70,6 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function fetchMe(): Promise<User | null> {
-    token.value = getAuthToken()
-    if (!token.value) {
-      user.value = null
-      return null
-    }
-
     loading.value = true
     try {
       const currentUser = await authApi.me()
@@ -102,18 +90,17 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function logout(): void {
+  async function logout(): Promise<void> {
+    try {
+      await authApi.logout()
+    } catch {
+      // The cookie may already be gone; the local session must still clear.
+    }
     clearSession()
   }
 
-  /** Boot-time restore: keep a valid token, drop one the backend rejects. */
+  /** Boot-time restore: the HttpOnly cookie is the only source of truth. */
   async function restore(): Promise<void> {
-    token.value = getAuthToken()
-    if (!token.value) {
-      user.value = null
-      return
-    }
-
     try {
       await fetchMe()
     } catch {
@@ -132,7 +119,6 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    token,
     user,
     isAuthenticated,
     loading,
@@ -144,6 +130,7 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     fetchMe,
     logout,
+    clearSession,
     restore,
     clearError,
     markPasswordChangeRequired,

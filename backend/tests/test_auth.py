@@ -26,10 +26,15 @@ def _register(client, username: str = "小明_01", password: str = "p@ssw0rd9") 
     return register_user(client, username, password)
 
 
-def test_register_returns_token_and_user(client) -> None:
-    body = _register(client)
-    assert body["token_type"] == "bearer"
-    assert body["access_token"]
+def test_register_returns_user_and_sets_session_cookie(client) -> None:
+    resp = client.post(
+        "/api/v1/auth/register",
+        json={"username": "小明_01", "password": "p@ssw0rd9"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert "access_token" not in body and "token_type" not in body
+    assert resp.cookies.get("bababoi_session")
     assert body["user"]["username"] == "小明_01"
     assert body["user"]["email"] is None
     assert "password_hash" not in body["user"]
@@ -80,7 +85,7 @@ def test_login_success_then_me(client) -> None:
         "/api/v1/auth/login", json={"username": "小明_01", "password": "p@ssw0rd9"}
     )
     assert resp.status_code == 200
-    token = resp.json()["access_token"]
+    token = resp.cookies.get("bababoi_session")
 
     me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200

@@ -185,7 +185,10 @@ def cancel_task(
     before = {"status": task.status}
     result = session.execute(
         update(GenerationTask)
-        .where(GenerationTask.id == task_id, GenerationTask.status == "queued")
+        .where(
+            GenerationTask.id == task_id,
+            GenerationTask.status.in_(("queued", "running")),
+        )
         .values(
             status="canceled",
             finished_at=utcnow(),

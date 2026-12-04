@@ -31,8 +31,6 @@ export interface User {
 }
 
 export interface AuthResponse {
-  access_token: string
-  token_type: string
   user: User
   /** BE-030: mirrors `user.must_change_password` so login can gate immediately. */
   must_change_password: boolean
@@ -247,6 +245,8 @@ export interface PracticeRecord {
   generated_question_id: number
   user_answer: string | null
   is_correct: boolean
+  /** server = 选择题由后端判定；client = 填空/解答保留学生自评（#156 P2-16）。 */
+  grading_source: 'server' | 'client'
   duration_seconds: number
   created_at: string
 }
@@ -403,6 +403,8 @@ export interface GenerateQuestionsPayload {
   target_index?: GenerationTargetIndex
   /** Difficulty tier for a single `target_index`; never valid on its own. */
   difficulty?: Difficulty
+  /** 覆盖已生成结果（#156 P1-6）；未传时后端复用既有题目。 */
+  force?: boolean
 }
 
 export interface GenerateTaskRef {
@@ -413,6 +415,7 @@ export interface GenerateTaskRef {
 
 export interface GenerateTasksResponse {
   tasks: GenerateTaskRef[]
+  reused?: boolean
 }
 
 /* ---------------------------------------------------------------------------

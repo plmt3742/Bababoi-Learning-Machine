@@ -331,6 +331,8 @@ class GeneratedTaskRef(BaseModel):
 
 class GenerateTasksOut(BaseModel):
     tasks: list[GeneratedTaskRef]
+    # #156 P1-6：未带 force 且已有完整结果时直接复用，前端据此跳过“生成中”动画。
+    reused: bool = False
 
 
 class GenerateRequest(BaseModel):
@@ -345,6 +347,8 @@ class GenerateRequest(BaseModel):
     target_index: int | None = Field(default=None, ge=1, le=3)
     difficulty: SegmentDifficulty | None = None
     difficulties: list[SegmentDifficulty] | None = None
+    # 已生成过时默认复用既有结果；前端确认“覆盖已有题目”后才传 true。
+    force: bool = False
 
     @model_validator(mode="after")
     def shape_matches_scope(self) -> GenerateRequest:

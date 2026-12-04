@@ -7,7 +7,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 
 # 05 · 架构与契约
 
-> 状态：**v0.7.6**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.7.7**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -176,7 +176,8 @@ erDiagram
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | id | BIGINT PK | |
-| username | VARCHAR(32) UNIQUE | 登录名，3–32 字符 |
+| username | VARCHAR(32) UNIQUE | 登录名，3–32 字符；显示保留原大小写 |
+| username_key | VARCHAR(32) UNIQUE | `casefold(username)`，登录/查重用；唯一索引 `ux_users_username_key`（#156 P1-8） |
 | email | VARCHAR(128) NULL | 可选；不做验证 |
 | password_hash | VARCHAR(255) | bcrypt/argon2 |
 | created_at / updated_at | DATETIME | UTC |
@@ -426,9 +427,9 @@ erDiagram
 
 | 方法 | 路径 | 请求 | 响应 |
 |---|---|---|---|
-| POST | `/auth/register` | `{username, password, email?}` | `{access_token, token_type, user}` |
-| POST | `/auth/login` | `{username, password}` | `{access_token, token_type, user, must_change_password?}` |
-| POST | `/auth/logout` | — | `204`；学生端**只清前端**、服务端不吊销（多设备共存）；管理端 `/admin/logout` 吊销 token |
+| POST | `/auth/register` | `{username, password, email?}` | `{user}` + **Set-Cookie** 会话；响应体不含 token |
+| POST | `/auth/login` | `{username, password}` | `{user, must_change_password?}` + **Set-Cookie** 会话；响应体不含 token |
+| POST | `/auth/logout` | — | `204` 并清会话 Cookie；学生端服务端不吊销（多设备共存）；管理端 `/admin/logout` 吊销 token |
 | POST | `/auth/change-password` | 已登录；`{current_password, new_password}` | `204`；旧密码错 401 `AUTH_INVALID_CREDENTIALS`；新旧相同/长度不合规 400 `VALIDATION_ERROR`；频繁 429 `AUTH_RATE_LIMITED`；并发改密输家 409 `PASSWORD_CHANGE_CONFLICT`（CAS，`#156`）；新密码至少 8 位且 ≤72 字节（BE-029） |
 | GET | `/auth/me` | — | `{id, username, email, created_at, role, must_change_password}` |
 
@@ -438,7 +439,10 @@ erDiagram
 - 临时密码过期（`temp_password_expires_at < now`）：登录、业务接口与 `/auth/change-password` 返回 403 `TEMP_PASSWORD_EXPIRED`；`GET /auth/me`、`POST /auth/logout` 仍放行，学生需重新申请（28 §5.2/§5.4；BE-030）。
 - 密码申请审批状态非法（重复 approve/reject、对非 approved 请求 regenerate）返回 409 `RESET_REQUEST_STATE_INVALID`；审批用条件 UPDATE 保证并发只有一个成功（28 §5.3；BE-030）。
 - 临时密码登录时 `POST /auth/login` 响应顶层与 `user` 内都带 `must_change_password: true`；`GET /auth/me` 也返回该字段，供刷新/恢复会话后的路由守卫使用。改密前只放行 `GET /auth/me`、`POST /auth/logout`、`POST /auth/change-password`，其他业务接口 403 `PASSWORD_CHANGE_REQUIRED`（门禁在 `get_current_user` 全局默认拒绝，白名单用端点标记；28 §5.4）。
-- JWT `sub=user_id`、`ver=token_version`，`exp=7d`；MVP 不做 refresh token。
+- **会话存储（#156 P2-15 方案 B）**：JWT 只放 HttpOnly `bababoi_session`（`SameSite=Lax`、`Path=/`、HTTPS 后置 `SESSION_COOKIE_SECURE=true`），前端 JS 读不到；登录/注册响应不再回传 `access_token`。Bearer 仍保留给测试/命令行客户端（`get_current_user` 优先读 Bearer，且 Bearer 请求不需要 CSRF）。
+- **CSRF（双提交）**：非 HttpOnly 的 `bababoi_csrf` 由任一响应自动种下，前端把它放进 `X-CSRF-Token`；Cookie 认证的 POST/PUT/PATCH/DELETE 缺头或不一致返回 403 `AUTH_CSRF_INVALID`。所有非安全方法的 `Origin` 必须命中 `CORS_ORIGINS` 或与请求 Host 同源，否则同样 403（登录 CSRF 也挡）。
+- JWT `sub=user_id`、`ver=token_version`；TTL 按角色派生：学生 `exp=7d`，`role=admin` 无论走 `/auth/login` 还是 `/admin/auth/login` 都是 8h（#156 P1-7，堵住“学生端登录拿 7 天 token 再访问管理端”）；MVP 不做 refresh token。
+- **用户名大小写（#156 P1-8）**：登录、注册查重、密码申请都按 `username_key = username.casefold()`；显示仍用原大小写。SQLite 下 `ADMIN`/`admin` 不再能形成两个账号；已有同形账号会让迁移 `b2d4e6f8a0c1` 的唯一索引失败，需人工合并后再升级。
 - **多设备共存（BE-028，2026-11-21 定案单 §3）**：`users.token_version` 只在**全踢**动作时 +1——改密（BE-029）、未来的管理员强制下线。**登录不 +1**（手机拍题 + 电脑做题互不打扰），**登出也不 +1**（否则手机上退出会把电脑踢下线）。`get_current_user` 发现 `ver` 与库里不一致即 401 `AUTH_TOKEN_EXPIRED`（复用该码，前端本来就是"401 清 token 回登录页"）。改密成功后**所有设备（含当前）都要重新登录**，这正是"密码被同学知道后自救"的机制。**没有 `ver` 的老 token 按 0 处理**，部署本身不会集体踢人，用户第一次改密后旧 token 才失效。
 - 登录失败按**账号 5 次/分钟 + IP 300 次/小时**双层限流：账号桶是主防线（防单账号爆破），IP 桶限总成本（防换用户名横向撞库）；**成功登录只清该账号的计数，不清 IP 桶**。管理端同理（账号 5/60s + IP 20/900s），两端命名空间独立、互不影响；用户名比较**大小写不敏感**（与 `users.username` 的 `_ci` 行为一致）。计数用 `limits` 的 **MovingWindow**（精确滑动窗口，不是固定窗口——边界突刺会在两秒内放行 2×额度）；默认进程内存存储，只对单实例成立；多实例把 `RATE_LIMIT_STORAGE_URL` 换成 `redis://…`（需 `limits[redis]`），调用点不用改。管理端 IP 桶只作兜底（演示期管理端仅一个账号、口令 ≥12 位）：若被恶意打满，**重启 `bababoi-api` 即清零**（默认 `memory://` 存储），JWT 与 `token_version` 均不变，不影响任何人的登录态。
 - **注册按 IP 30 次/小时**（`REGISTER_RATE_LIMIT` / `REGISTER_RATE_WINDOW_S`）：注册是零成本的，不挡就能批量开号。默认取 30 而不是 3：实验室考核全班通常共用一个 NAT 出口，3/小时会把正常注册挡在外面；公开部署想收紧再调小。**30 是硬上限**：全班同一出口时第 31 个成功注册会 429，需等窗口滑过或临时调高；重名 409 不扣额度（额度在重名检查之后扣），所以"打错用户名重试"不会吃掉名额；重名探测另有独立桶 `register-probe`（20 次/小时/IP），409 不扣注册额度但探测会记账，防止零成本用户名枚举。
@@ -458,7 +462,7 @@ erDiagram
 | POST | `/subjects` | 新增学科/空书目：`{name}`（1–32 字符）；重名 409，系统名 400；返回 `SubjectOut` |
 | DELETE | `/subjects/{name}` | 删除书目：把该书目下所有题目的 `subject` 改成 `待分类`（不删题），删除目录行；返回 `{moved}`；系统书目 400、不存在 404 |
 | POST | `/questions/{id}/analyze` | 重新分析，入队 `analysis` 任务；返回 `task_id`。分析结果的 `subject` 只在原题还是 `待分析` 时写回，并自动建目录行；用户已选的学科不被覆盖 |
-| POST | `/questions/{id}/generate` | 生题入队（ADR-006 三段并发）。请求可省：整组 = 排 3 段，难度默认 `easy/medium/hard` 递增，可传 `difficulties`（长度 3，允许重复）覆盖；单段 = 传 `target_index`（1–3）+ 可选 `difficulty`。**`target_index` 是格位、`difficulty` 独立**（`target_index=3` + `easy` 合法）；一组任务数可为 **1–3**，前端不得假设恒为 3；**响应只有 `tasks`**：`{"tasks":[{"task_id","target_index","difficulty"}]}`，不再返回单个 `task_id`。整组重生成**入队即软删旧组**（`deleted_at`），每段成功只写自己那一格；旧题的 `practice_records` 保留。**2026-11-28（#114）**：入口先校验归属再写；同题已有 active 段时**不重复软删**（已完成的格保留到该格新任务成功按格替换），软删与 3 段入队同一次提交；worker 按格替换的软删、去重与 `has_active` 查询同样带 `user_id`（纵深防御） |
+| POST | `/questions/{id}/generate` | 生题入队（ADR-006 三段并发）。请求可省：整组 = 排 3 段，难度默认 `easy/medium/hard` 递增，可传 `difficulties`（长度 3，允许重复）覆盖；单段 = 传 `target_index`（1–3）+ 可选 `difficulty`。**#156 P1-6**：已存在 3 道未删除生成题且 `force` 未传时直接返回最近一组 `done` 任务（`reused: true`，不调 LLM）；前端确认覆盖后传 `force: true` 才软删旧组重生成。每用户 24h 内新建 quiz 任务数超过 `GENERATION_DAILY_LIMIT`（默认 20，含排队/已执行）返回 429 `GENERATION_QUOTA_EXCEEDED`；入队前对父题行 `FOR UPDATE` 串行化同题并发。**`target_index` 是格位、`difficulty` 独立**（`target_index=3` + `easy` 合法）；一组任务数可为 **1–3**，前端不得假设恒为 3；**响应只有 `tasks`**：`{"tasks":[{"task_id","target_index","difficulty"}]}`，不再返回单个 `task_id`。整组重生成**入队即软删旧组**（`deleted_at`），每段成功只写自己那一格；旧题的 `practice_records` 保留。**2026-11-28（#114）**：入口先校验归属再写；同题已有 active 段时**不重复软删**（已完成的格保留到该格新任务成功按格替换），软删与 3 段入队同一次提交；worker 按格替换的软删、去重与 `has_active` 查询同样带 `user_id`（纵深防御） |
 | GET | `/questions/{id}/events` | SSE 任务进度（P1；P0 用 `/tasks` 轮询）；见 6.7 |
 
 > 生成题统一通过 `GET /questions/{id}?include=generated` 返回；不单独提供 `/questions/{id}/generated`，避免两套取法。
@@ -516,7 +520,7 @@ erDiagram
 |---|---|---|
 | GET | `/generated-questions/{id}` | 单题详情；仅本人、生成题未删除且父题未删除/未隐藏，否则 404；#105 的练习聚合字段仍待实现（见 §6.5c） |
 | POST | `/generated-questions/{id}/regenerate` | 单题重生成（BE-015，已实现）：解析出 `parent_question_id + target_index` 后复用单段入队，只排那一段；成功后 worker 按格替换（软删同格旧行、写新行），不影响其它两段。父题已删除/已隐藏或不属于当前用户时 404；`target_index` 为 NULL 的历史行返回 400 `VALIDATION_ERROR`，请走整组重生成；同段已有 active 任务时复用 |
-| POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds}`；返回 201 |
+| POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds}`；返回 201，响应含 `grading_source`。**#156 P2-16**：选择题按 `answer_md` 解析出的标准选项由服务端判定并覆写 `is_correct`（`server`）；填空/解答无法可靠自动判分，保留学生自评并标 `client` |
 | GET | `/practice-records` | 分页；`?page&page_size`；附加过滤 `?generated_question_id=`（BE-012 新增，练习页回显用） |
 | GET | `/practice/due` | 今日待复习队列；`?limit=6&subject=`；返回 `{items: [{generated_question, parent: {id, subject, excerpt, mastery_status}, last_practiced_at, due_reason}], total}` |
 
@@ -1256,6 +1260,11 @@ DATABASE_URL=sqlite:///./bababoi.db
 # 生产：mysql+pymysql://bababoi:change-me@127.0.0.1:3306/bababoi?charset=utf8mb4（sync 驱动，不是 aiomysql）
 JWT_SECRET=change-me-to-a-random-32-byte-string
 ACCESS_TOKEN_EXPIRE_DAYS=7
+# 管理员（含学生端登录）统一 8h；会话 Cookie 与 CSRF（#156 P2-15）
+ADMIN_TOKEN_EXPIRE_HOURS=8
+SESSION_COOKIE_NAME=bababoi_session
+CSRF_COOKIE_NAME=bababoi_csrf
+SESSION_COOKIE_SECURE=false   # HTTPS 上线后改 true；纯 HTTP staging 误开会导致登录失败
 LOGIN_RATE_LIMIT=5
 LOGIN_RATE_WINDOW_S=60
 # 第二层（IP 总成本）：一小时同出口总失败上限；不因某次成功登录清零
@@ -1288,6 +1297,7 @@ TASK_HARD_TIMEOUT_S=120       # 单段/单任务服务端硬超时
 TASK_REQUEUE_DEADLINE_S=90    # 跑过 90s 的段不再自动重排队，直接 failed
 TASK_STALE_RUNNING_S=180      # 运行期看门狗：running 超它无终态 → failed（须 > HARD_TIMEOUT）
 TASK_RETRY_LIMIT=1
+GENERATION_DAILY_LIMIT=20      # 每用户 24h 新建 quiz 任务上限（含排队/已执行）
 RECOGNIZE_CLIENT_TIMEOUT_S=180 # 旧同步端点的单次调用上限（不是整单）
 # --- 识图任务化（B 档）---
 VISION_CALL_TIMEOUT_S=100      # 单次调用上限；≤ RUN_DEADLINE-35（105），否则第一跳吃光预算
@@ -1359,6 +1369,7 @@ VITE_API_BASE_URL=/api/v1
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
 | 2026-12-04 | v0.7.6 | **分析答案公式格式收口**：`analysis` prompt 增加硬性要求——`answer_md`/`explanation_md`/`solution_summary` 中所有数学表达式必须用 `$...$` / `$$...$$` 包住，禁止裸写 θ/∑/∏/`^`/`_`/`\frac`/`\sum` 等（prompt 级约束；服务端目前只做定界符归一化，不做裸公式拒绝）；`PROMPT_VERSION_ANALYZE` `analyze_v1`→`analyze_v2`；新增提示词单测。已有历史行不自动重写，需人工编辑或重新生成 | 人机 |
+| 2026-12-04 | v0.7.7 | **#156 产品决策落地（方案 B）**：会话改 HttpOnly Cookie + CSRF 双提交（响应体不再回传 token；`AUTH_CSRF_INVALID`；Origin 校验）；admin 角色 TTL 统一 8h（含学生端登录）；`users.username_key` casefold 唯一（迁移 `b2d4e6f8a0c1`，已有同形账号需人工合并）；生成默认复用既有结果、`force` 覆盖、`GENERATION_DAILY_LIMIT` 配额 429；密码审批 `verified` → `admin_confirmed` 并写审计；running 任务可取消且迟到结果不写回；`practice_records.grading_source` 选择题服务端判分；`/questions/{id}` 改 int 转换器；生产关闭 `/docs` `/redoc` `/openapi.json`；`analysis` 可写维持 05 §6.4 契约（P2-17 记录为接受行为）；OpenAPI 快照重导 | 霹雳马桶 / agent |
 | 2026-12-04 | v0.7.5 | **红队报告后端加固（#156）**：用户可控字符串拒绝孤立 surrogate（login / admin login / 密码申请 / 草稿 content；未预期路径由 `UnicodeEncodeError` handler 兜底为 400）；任务异常必落终态（payload 读取移入 try、父题删除 `QUESTION_NOT_FOUND` 不重试、`error_message` 脱敏、运行期看门狗 `TASK_STALE_RUNNING_S=180` → `TASK_TIMEOUT`）；关闭 `redirect_slashes` 消除 Host 头 307；API 与 nginx 补安全响应头、nginx 点文件 404；限流 429 补 `Retry-After`；`/health`/`/ready` 去掉版本号；`X-Request-ID` 只接受安全字符；并发改密改 CAS（新增 `PASSWORD_CHANGE_CONFLICT`）；无迁移，OpenAPI 快照无变化 | 人机 |
 | 2026-12-03 | v0.7.4 | **管理端写端点补齐（ADM-005/007/008/011）**：用户禁用/启用（禁用 +1 `token_version` 全踢）与强制下线；任务重试（仅 failed、`retry_index < 3`，清 `started_at/finished_at`，父题删除/隐藏拒绝，审计按旧值 +1）与取消（仅 queued）、AI 原始输出查看（截 8000、`Cache-Control: no-store`、审计只记规模、reason 去空白）；审计 CSV 导出（UTF-8 BOM/中文表头/最多 1000 行，`X-Total-Count`/`X-Truncated`，公式前缀转义）；告警 ack/unack（`admin_alert_acks`；失败事件按 `finished_at` 计，确认只对当前事件有效，新事件到达后自动回 active）；写操作与审计同一事务；write 路由先于 read 挂载，避免 `/audit/{id}` 抢 `/audit/export.csv`；OpenAPI 快照重导 | 人机 |
 | 2026-12-03 | v0.7.3 | **BE-015 生成题单题详情 + 重生成**：新增 `GET /generated-questions/{id}`（仅本人、生成题/父题未删除且父题未隐藏，否则 404）与 `POST .../regenerate`（解析 parent+target_index 后复用单段入队，按格替换；父题删除/隐藏/越权 404；NULL 段位的历史行返回 400；历史非法难度按该段默认档归一化）；质量反馈随学生端功能移除，不做端点/表；#105 练习聚合字段仍待实现；无迁移；OpenAPI 快照已重导 | 人机 |

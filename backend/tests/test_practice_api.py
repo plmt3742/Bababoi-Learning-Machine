@@ -64,6 +64,7 @@ def test_create_and_get_record(client, db, user, generated_question) -> None:
     body = resp.json()
     assert body["generated_question_id"] == generated_question.id
     assert body["is_correct"] is True
+    assert body["grading_source"] == "client"
     assert body["duration_seconds"] == 45
 
     page = client.get(
@@ -151,3 +152,48 @@ def test_record_on_regenerated_old_question_is_gone(client, db, user, generated_
     resp = _post(client, token)
     assert resp.status_code == 404
     assert resp.json()["detail"]["code"] == "NOT_FOUND"
+
+
+def test_choice_grade_overrides_client_claim(client, db, user) -> None:
+    """#156 P2-16：选择题按标准答案判定，学生自报的 is_correct 会被覆写。"""
+    token, user_id = user
+    with db() as s:
+        parent = Question(
+            user_id=user_id,
+            subject="数学",
+            content_md="1+1=?",
+            question_type="choice",
+            options=[
+                {"label": "A", "text": "1"},
+                {"label": "B", "text": "2"},
+            ],
+        )
+        s.add(parent)
+        s.flush()
+        gq = GeneratedQuestion(
+            parent_question_id=parent.id,
+            user_id=user_id,
+            content_md="2+2=?",
+            answer_md="选 B",
+            explanation_md="",
+            question_type="choice",
+            options=[
+                {"label": "A", "text": "3"},
+                {"label": "B", "text": "4"},
+            ],
+        )
+        s.add(gq)
+        s.commit()
+        gq_id = gq.id
+
+    resp = _post(
+        client,
+        token,
+        generated_question_id=gq_id,
+        user_answer="A",
+        is_correct=True,
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["is_correct"] is False
+    assert body["grading_source"] == "server"

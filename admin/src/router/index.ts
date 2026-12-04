@@ -87,7 +87,7 @@ router.beforeEach(async (to) => {
     }
     return true
   }
-  if (to.name === 'login' && auth.token) {
+  if (to.name === 'login') {
     const authenticated = await auth.ensureSession()
     if (authenticated) return { name: 'dashboard' }
   }

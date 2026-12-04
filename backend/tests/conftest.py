@@ -84,7 +84,19 @@ def register_user(
         "/api/v1/auth/register", json={"username": username, "password": password}
     )
     assert resp.status_code == 200, resp.text
-    return resp.json()
+    return _with_token(client, resp)
+
+
+def _with_token(client: TestClient, resp) -> dict:
+    """同时给出 Cookie 里的 token（测试统一用 Bearer）并清掉 Cookie jar。
+
+    清 jar 是为了让“未登录应 401”的用例不受前一步登录影响；Cookie 路径本身
+    由 test_session_cookie.py 单独覆盖。
+    """
+    body = resp.json()
+    token = resp.cookies.get(settings.session_cookie_name)
+    client.cookies.clear()
+    return {**body, "access_token": token}
 
 
 def auth_headers(token: str) -> dict:
@@ -98,7 +110,7 @@ def create_admin(
     client: TestClient, db, username: str = "admin01", password: str = ADMIN_TEST_PASSWORD,
     **fields,
 ) -> dict:
-    """直接建 admin 账号并走管理端登录，返回登录响应（含 access_token）。"""
+    """直接建 admin 账号并走管理端登录，返回登录响应（access_token 取自 Cookie 供测试用）。"""
     from app.core.security import hash_password
     from app.models import User
 
@@ -122,7 +134,7 @@ def create_admin(
         json={"username": username, "password": password},
     )
     assert resp.status_code == 200, resp.text
-    return resp.json()
+    return _with_token(client, resp)
 
 
 def admin_headers(client: TestClient, db, username: str = "admin01") -> dict:

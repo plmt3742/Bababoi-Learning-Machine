@@ -3,17 +3,21 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean, DateTime, Index, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db.base import Base, BigIntPK, TimestampMixin, utcnow
 
 
 class User(Base, TimestampMixin):
     __tablename__ = "users"
+    __table_args__ = (Index("ux_users_username_key", "username_key", unique=True),)
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    # #156 P1-8：登录/查重走 casefold 键，显示仍用原大小写；唯一索引落在键上。
+    # MySQL 的 _ci collation 本来就不区分大小写，SQLite 下靠这一列补齐同一语义。
+    username_key: Mapped[str] = mapped_column(String(32), nullable=False)
     email: Mapped[str | None] = mapped_column(String(128), nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -54,3 +58,8 @@ class User(Base, TimestampMixin):
     temp_password_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime, nullable=True
     )
+
+    @validates("username")
+    def _sync_username_key(self, _key: str, value: str) -> str:
+        self.username_key = value.casefold()
+        return value

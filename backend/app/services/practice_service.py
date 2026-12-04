@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -22,7 +23,9 @@ from app.models import GeneratedQuestion, PracticeRecord, Question
 from app.schemas.practice import DUPLICATE_WINDOW_SECONDS, PracticeRecordCreate
 
 
-def _owned_generated(session: Session, user_id: int, generated_question_id: int) -> None:
+def _owned_generated_row(
+    session: Session, user_id: int, generated_question_id: int
+) -> GeneratedQuestion:
     """生成题必须存在、属于当前用户、未删除且父题未被隐藏；否则一律 404。"""
     row = session.get(GeneratedQuestion, generated_question_id)
     if row is None or row.user_id != user_id or row.deleted_at is not None:
@@ -30,12 +33,35 @@ def _owned_generated(session: Session, user_id: int, generated_question_id: int)
     parent = session.get(Question, row.parent_question_id)
     if parent is None or parent.deleted_at is not None or parent.status == "hidden":
         raise ApiError(ErrorCode.NOT_FOUND, "生成题不存在", 404)
+    return row
+
+
+# 与前端 extractChoiceAnswerLabel 同一口径：`选 A` / `答案：B` / `**C**`
+_CHOICE_LABEL = re.compile(
+    r"^(?:选\s*|答案[：:]?\s*|故选\s*|选项\s*)?([A-F])(?=$|[\s.。，,、:：)）])", re.I
+)
+
+
+def _grade_choice(
+    generated: GeneratedQuestion, user_answer: str | None, client_is_correct: bool
+) -> tuple[bool, str]:
+    """选择题能解析出标准答案就服务端判定，否则退回客户端并要求自己核验。"""
+    if generated.question_type != "choice":
+        return client_is_correct, "client"
+    cleaned = re.sub(r"[*_`$]", "", generated.answer_md or "").strip()
+    match = _CHOICE_LABEL.match(cleaned)
+    if not match:
+        return client_is_correct, "client"
+    return (user_answer or "").strip().upper() == match.group(1).upper(), "server"
 
 
 def create(
     session: Session, user_id: int, data: PracticeRecordCreate
 ) -> PracticeRecord:
-    _owned_generated(session, user_id, data.generated_question_id)
+    generated = _owned_generated_row(session, user_id, data.generated_question_id)
+    is_correct, grading_source = _grade_choice(
+        generated, data.user_answer, data.is_correct
+    )
 
     window_start = utcnow() - timedelta(seconds=DUPLICATE_WINDOW_SECONDS)
     dup = session.scalar(
@@ -52,7 +78,8 @@ def create(
         user_id=user_id,
         generated_question_id=data.generated_question_id,
         user_answer=data.user_answer,
-        is_correct=data.is_correct,
+        is_correct=is_correct,
+        grading_source=grading_source,
         duration_seconds=data.duration_seconds,
     )
     session.add(record)

@@ -1,3 +1,4 @@
+import { getCsrfToken, needsCsrf } from './csrf'
 
 export interface ApiErrorDetail {
   code?: string
@@ -24,8 +25,6 @@ export class ApiError extends Error {
 }
 
 const API_BASE = '/api/v1'
-const TOKEN_KEY = 'bababoi:admin-token'
-const USER_KEY = 'bababoi:admin-user'
 const REQUEST_TIMEOUT_MS = 20_000
 
 export type QueryValue = string | number | boolean | undefined | null
@@ -34,15 +33,6 @@ export interface RequestOptions {
   query?: Record<string, QueryValue>
   redirectOnUnauthorized?: boolean
   timeoutMs?: number
-}
-
-export function getAdminToken(): string {
-  return localStorage.getItem(TOKEN_KEY) ?? ''
-}
-
-export function clearAdminSession(): void {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(USER_KEY)
 }
 
 function adminLoginPath(): string {
@@ -110,12 +100,16 @@ export async function apiFetch(
   if (init.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const token = getAdminToken()
-  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (needsCsrf(init.method)) headers.set('X-CSRF-Token', getCsrfToken())
 
   let response: Response
   try {
-    response = await fetch(buildUrl(path, options.query), { ...init, headers, signal: controller.signal })
+    response = await fetch(buildUrl(path, options.query), {
+      ...init,
+      headers,
+      credentials: 'include',
+      signal: controller.signal,
+    })
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === 'AbortError') {
       throw new ApiError('请求超时，请稍后重试', 0)
@@ -126,7 +120,6 @@ export async function apiFetch(
   }
 
   if (response.status === 401 && options.redirectOnUnauthorized !== false) {
-    clearAdminSession()
     if (!isOnLoginPath()) window.location.assign(adminLoginPath())
     throw new ApiError('登录已过期，请重新登录', 401)
   }

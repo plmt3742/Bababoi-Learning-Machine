@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-12-03
+last_updated: 2026-12-04
 status: active
 read_when: 每天开工领取任务；每天收工更新状态；周会同步进度
 ---
@@ -38,6 +38,7 @@ ID:
 > 2026-11-14 同步：staging 已上线 `http://47.107.30.226`（宿主机 nginx + api 容器，真 Key 已切并跑通真图识图）；#71 已合 `7ab9cf9`；待合 #66、部署 PR #72。
 > 2026-11-15 同步：main 已合 #71（识图缓存）、#73（BYOK）、#66（16/17 归档）；staging 已写入 `SETTINGS_ENCRYPTION_KEY`，待重建镜像启用 BYOK；部署脚手架 #72 已合（`bbdb7e1`）。
 > 2026-12-03 晚同步：**前端完整性收口**——FE-040 找回密码/强制改密、403 密码门禁/账号禁用、413 上传文案、BYOK 503 降级已落地，`pnpm lint/typecheck/test/build` 全绿；后端剩余需求（`/auth/me` 到期时间、统计时长、生成题练习字段、`/practice/due` 学科聚合）见 `32-frontend-backend-requirements-20261203.md`，新增 BE-033~034。
+> 2026-12-04 晚同步：**#156 产品决策落地**——会话改 HttpOnly Cookie + CSRF 双提交（学生端/管理端不再用 localStorage 存 token，登录响应不再回传 `access_token`）；admin 角色统一 8h TTL；用户名 casefold 唯一；生成默认复用既有结果、`force` 覆盖、24h 配额 429；审批 `admin_confirmed` 写审计；running 任务可强制取消；选择题服务端判分（`grading_source`）；生产关 `/docs`。管理端 demo 层已由 #161 从生产 bundle 剥离。
 > 2026-12-04 同步：**管理端写操作接线**——后端 8 个写端点已由 #149 合入 main；`admin` 前端移除 `requireBackendWrite()` 拦截，禁用/强制下线、密码审批、任务重试/取消、AI raw、审计导出、告警 ack/unack 直连真实接口，三处「待接入」文案与密码页旧提示同步。
 > 2026-12-03 同步：**管理端内容治理接通真实后端**——`GET /admin/questions`、详情、hide/restore/flag/unflag 与迁移 `a7c4e9b2d156` 已落地；隐藏题从学生端列表/详情/统计/待复习/书目计数统一排除；管理端趋势图百分比轴固定 0–100；录入页学科下拉改读 `/subjects`（含自建书目），产出页相似题生成改为自动轮询到 3 道完成。
 > 2026-12-02 同步：**章节（chapter）功能全局下线（ADR-013）**——`questions.chapter` 删除（迁移 `f4b8d2c61a90`），创建/更新/详情/列表/打印/草稿/识图出参与提示词全部移除；详情页标题改为学科名、不显示内部错题编号；OpenAPI 与 05/03 文档已同步。

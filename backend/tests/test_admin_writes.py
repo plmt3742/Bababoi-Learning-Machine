@@ -240,8 +240,8 @@ def test_task_cancel_rules_and_audit(client, db):
     assert "task.cancel" in _audit_actions(db)
 
     running = client.post(f"{TASKS}/{ids['running']}/cancel", headers=headers)
-    assert running.status_code == 400
-    assert running.json()["detail"]["message"] == "任务已开始执行，无法取消"
+    assert running.status_code == 200, running.text
+    assert running.json()["task"]["status"] == "canceled"
     assert client.post(f"{TASKS}/{ids['failed']}/cancel", headers=headers).status_code == 400
 
 

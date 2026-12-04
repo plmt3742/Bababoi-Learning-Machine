@@ -59,7 +59,7 @@ BababoiLearningMachine/
 │   │   └── seed_admin.py                   # ADM-002：创建/提升管理员（无默认口令，生产拒跑）
 │   ├── app/
 │   │   ├── main.py                # 装配路由 + 启动恢复（reset_stale_running）+ 拉起 worker
-│   │   ├── core/                  # config / security / errors / observability / rate_limit / http_hardening
+│   │   ├── core/                  # config / security / session（Cookie+CSRF） / errors / observability / rate_limit / http_hardening
 │   │   ├── db/                    # base / session
 │   │   ├── models/                # user / question / subject / generation / records / draft / cache / vision / admin
 │   │   ├── schemas/               # auth / question / subject / image / practice / drafts / stats / settings / vision / admin / text
@@ -248,7 +248,7 @@ BababoiLearningMachine/
 | `docs/adr/` | 不可逆/跨模块决策 | 日常小决定 |
 | `docs/interaction/` | 交互参考 demo（历史参考，非契约） | 业务代码、API 字段定义 |
 | `admin/` | 内部运维台（独立 Vue app，进入 11.29 演示）：总览/用户/内容/任务/AI 日志/审计/密码申请 | 学生端功能、教师端、密钥、完整 RBAC |
-| `frontend/src/api/` | Axios 实例、端点函数、请求/响应类型 | 业务组件、页面状态 |
+| `frontend/src/api/` | Axios 实例、端点函数、请求/响应类型、CSRF Cookie 读取（`csrf.ts`） | 业务组件、页面状态 |
 | `frontend/src/components/` | 可复用展示/交互组件 | 页面级数据请求（放 views/composables） |
 | `frontend/src/components/common/` | 共享 UI（PageHeader/Empty/Error/Loading/Markdown/Tag/CursorOrb 光标光球） | 业务组件、API 调用 |
 | `frontend/src/components/home/` | 首页工作台、7 天曲线、3D 小纸（Three.js） | 页面级数据请求（放 views/composables） |

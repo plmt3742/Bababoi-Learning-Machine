@@ -26,6 +26,11 @@ class PracticeRecord(Base, TimestampMixin):
     )
     user_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    # #156 P2-16：判定来源。选择题由服务端按标准答案覆写为 server；
+    # 填空/解答无法可靠自动判分，保留学生自评并标为 client，统计口径可区分。
+    grading_source: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="client", server_default="client"
+    )
     duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     generated_question: Mapped[GeneratedQuestion] = relationship(lazy="selectin")

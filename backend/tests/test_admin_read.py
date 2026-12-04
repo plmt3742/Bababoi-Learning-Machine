@@ -394,7 +394,7 @@ def test_hidden_question_is_invisible_to_student_surfaces(client, db):
         json={"username": "alpha", "password": "p@ssw0rd9"},
     )
     assert login.status_code == 200, login.text
-    student = auth_headers(login.json()["access_token"])
+    student = auth_headers(login.cookies.get("bababoi_session"))
 
     visible = client.get("/api/v1/questions", headers=student).json()
     assert visible["total"] == 1

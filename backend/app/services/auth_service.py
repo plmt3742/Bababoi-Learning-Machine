@@ -96,12 +96,16 @@ register_probe_limiter = SlidingWindowLimiter(
 
 
 def register(session: Session, data: RegisterRequest, ip: str) -> User:
-    exists = session.scalar(select(User).where(User.username == data.username))
+    exists = session.scalar(
+        select(User).where(User.username_key == data.username.casefold())
+    )
     if exists is not None:
         # 重名不扣注册额度，但要单独记账：否则 409 与 200 可区分又无限速，
         # 注册接口就成了零成本用户名枚举器。
         register_probe_limiter.hit("register-probe", ip)
-        raise ApiError(ErrorCode.USERNAME_TAKEN, "用户名已被占用", 409)
+        raise ApiError(
+            ErrorCode.USERNAME_TAKEN, "用户名已被占用（用户名不区分大小写）", 409
+        )
 
     # 扣额度放在重名检查之后：实验室全班共用一个出口 IP，
     # 一个人把用户名打错重试几次，不该吃掉全班的名额。
@@ -125,7 +129,9 @@ _DUMMY_HASH = hash_password("timing-equalizer-not-a-real-password")
 
 def login(session: Session, ip: str, username: str, password: str) -> User:
     login_limiter.check(ip, username)
-    user = session.scalar(select(User).where(User.username == username))
+    user = session.scalar(
+        select(User).where(User.username_key == username.casefold())
+    )
 
     # 用户不存在和密码错误返回同一个错误，耗时也要对齐（#135）
     if user is None:
