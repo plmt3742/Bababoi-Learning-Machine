@@ -68,6 +68,13 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   return serialized ? `${url}?${serialized}` : url
 }
 
+function retryAfterHint(response: Response, message: string): string {
+  if (response.status !== 429) return message
+  const seconds = Number(response.headers.get('Retry-After'))
+  const base = message || '请求过于频繁，请稍后再试'
+  return Number.isFinite(seconds) && seconds > 0 ? `${base}（请在 ${Math.ceil(seconds)} 秒后重试）` : base
+}
+
 async function readError(response: Response): Promise<ApiError> {
   const body = (await response.json().catch(() => null)) as ApiErrorBody | null
   const detail = body?.detail
@@ -81,7 +88,7 @@ async function readError(response: Response): Promise<ApiError> {
   } else if (typeof detail === 'string' && detail) {
     message = detail
   }
-  return new ApiError(message, response.status, code, requestId)
+  return new ApiError(retryAfterHint(response, message), response.status, code, requestId)
 }
 
 export async function apiFetch(

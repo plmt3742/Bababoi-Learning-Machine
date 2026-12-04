@@ -27,6 +27,35 @@ describe('normalizeApiError', () => {
     expect(error.requestId).toBe('req-1')
   })
 
+  it('accepts a Retry-After cooldown on 429 responses', () => {
+    const error = normalizeApiError({
+      isAxiosError: true,
+      message: 'Request failed with status code 429',
+      response: {
+        status: 429,
+        data: {
+          detail: { code: 'AUTH_RATE_LIMITED', message: '登录失败次数过多，请稍后再试' },
+        },
+        headers: { 'retry-after': '42' },
+      },
+    })
+
+    expect(error.status).toBe(429)
+    expect(error.code).toBe('AUTH_RATE_LIMITED')
+    expect(error.message).toBe('登录失败次数过多，请稍后再试（请在 42 秒后重试）')
+  })
+
+  it('falls back to a readable 429 message when the proxy sends no envelope', () => {
+    const error = normalizeApiError({
+      isAxiosError: true,
+      message: 'Request failed with status code 429',
+      response: { status: 429, data: '', headers: {} },
+    })
+
+    expect(error.code).toBe('RATE_LIMITED')
+    expect(error.message).toBe('请求过于频繁，请稍后再试')
+  })
+
   it('turns a proxy 413 into the upload-size message', () => {
     const error = normalizeApiError(axiosError(413, '<html>413 Request Entity Too Large</html>'))
 
