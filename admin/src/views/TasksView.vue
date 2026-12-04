@@ -7,6 +7,7 @@ import AdminPageHeader from '../components/AdminPageHeader.vue'
 import AppIcon from '../components/AppIcon.vue'
 import MetricCard from '../components/MetricCard.vue'
 import StatusTag from '../components/StatusTag.vue'
+import { plainText } from '../utils/plainText'
 import { useAdminData } from '../stores/adminData'
 import type { AdminTask, AdminTaskDetail } from '../types'
 
@@ -148,7 +149,7 @@ async function refresh(): Promise<void> {
     <AdminPageHeader
       eyebrow="AI 运维 · 任务"
       title="任务中心"
-      description="查看分析/生题任务的队列与错误；失败可重试，排队中可取消，running 不强行中断（真实后端写接口待接入，当前只读）。"
+      description="查看分析/生题任务的队列与错误；失败可重试，排队中可取消，running 不强行中断。"
     >
       <template #actions>
         <button class="adm-btn adm-btn--outline" type="button" @click="refresh">
@@ -221,7 +222,7 @@ async function refresh(): Promise<void> {
           <tbody>
             <tr v-for="task in filteredTasks" :key="task.id">
               <td>
-                <div class="adm-table__excerpt">{{ task.question }}</div>
+                <div class="adm-table__excerpt">{{ plainText(task.question) }}</div>
                 <div class="adm-table__sub"><span class="adm-mono">{{ task.code }}</span> · {{ task.username }}</div>
               </td>
               <td>{{ stageLabel(task) }}</td>
@@ -268,7 +269,7 @@ async function refresh(): Promise<void> {
         <p>GET /admin/tasks/{id}</p>
       </div>
       <template v-else-if="detail">
-        <div class="adm-table__primary">{{ detail.question }}</div>
+        <div class="adm-table__primary">{{ plainText(detail.question) }}</div>
         <div class="adm-table__sub"><span class="adm-mono">{{ detail.code }}</span> · {{ detail.username }}</div>
 
         <div class="adm-detail-grid" style="margin-top: 16px">

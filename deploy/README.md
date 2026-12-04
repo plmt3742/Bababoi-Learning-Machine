@@ -180,3 +180,35 @@ ls -lh /srv/bababoi/backup/
 - **mock 期缓存不与真 Key 互通**：缓存键含 model（mock 记 `"mock"`），切真 Key 后第一次识图必慢、第二次才命中。
 - **容器以 root 运行**：`/srv/bababoi/data` 里的文件属主是 root，宿主机备份要 sudo；将来改非 root 用户必须先 `chown -R` 数据目录。
 - 11.14 前必须有可访问地址；11.28 冻结部署。
+
+## SPA 路由白名单（issue #156 P1-11）
+
+nginx 目前用 `try_files $uri /index.html` 兜底，任意非点路径都会 200。若改成前缀白名单，前端实际可达的路由如下（静态资源 `assets/`、`admin/assets/` 仍需单独放行）：
+
+学生端（`frontend/src/router/index.ts`，部署在 `/`）：
+
+- `/login`、`/forgot-password`
+- `/`、`/questions`、`/questions/new`、`/questions/print`、`/questions/:id`、`/questions/:id/edit`
+- `/practice`、`/practice/:id`、`/stats`、`/settings`
+- 兜底 `/:pathMatch(.*)*` 是应用内 404 页，可按需决定是否放行
+
+管理端（`admin/src/router/index.ts`，base `/admin/`）：
+
+- `/admin/login`
+- `/admin/`、`/admin/users`、`/admin/password-requests`、`/admin/questions`、`/admin/tasks`、`/admin/ai-logs`、`/admin/audit`、`/admin/alerts`、`/admin/system`
+- 兜底 `/admin/:pathMatch(.*)*` 重定向到 `/admin/`
+
+示例（需与现有 `location /assets/`、`/admin/assets/`、`/api/` 合并，`^~` 优先级按实际调整）：
+
+```nginx
+location ~ /\. { deny all; }
+location = /       { try_files /index.html =404; }
+location ~ ^/(login|forgot-password|questions|practice|stats|settings)(/.*)?$ {
+    try_files $uri /index.html;
+}
+location = /admin            { try_files /admin/index.html =404; }
+location ~ ^/admin/(login|users|password-requests|questions|tasks|ai-logs|audit|alerts|system)?(/.*)?$ {
+    try_files $uri /admin/index.html;
+}
+location / { return 404; }
+```

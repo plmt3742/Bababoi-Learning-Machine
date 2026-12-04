@@ -4,7 +4,9 @@ import { Message } from '@arco-design/web-vue'
 
 import AdminPageHeader from '../components/AdminPageHeader.vue'
 import AppIcon from '../components/AppIcon.vue'
+import MarkdownContent from '../components/MarkdownContent.vue'
 import StatusTag from '../components/StatusTag.vue'
+import { plainText } from '../utils/plainText'
 import { useAdminData } from '../stores/adminData'
 import type { QuestionModerationPayload } from '../api/admin'
 import type { AdminQuestion, AdminQuestionDetail } from '../types'
@@ -200,7 +202,7 @@ async function confirmModeration(): Promise<void> {
           <tbody>
             <tr v-for="question in filteredQuestions" :key="question.id">
               <td>
-                <div class="adm-table__excerpt">{{ question.excerpt }}</div>
+                <div class="adm-table__excerpt">{{ plainText(question.excerpt) }}</div>
                 <div v-if="question.flagReason" class="adm-table__sub">
                   {{ question.flagReason }}
                 </div>
@@ -242,8 +244,8 @@ async function confirmModeration(): Promise<void> {
           <StatusTag v-if="detail.flagged" tone="warning" label="已标记 bad output" :dot="false" />
         </div>
 
-        <div class="adm-detail-copy" style="margin-top: 14px; color: var(--adm-ink); font-size: 13px">
-          {{ detail.contentMd || detail.excerpt }}
+        <div class="adm-md-box" style="margin-top: 14px">
+          <MarkdownContent :content="detail.contentMd || detail.excerpt" />
         </div>
 
         <div class="adm-detail-grid" style="margin-top: 14px">
@@ -259,17 +261,23 @@ async function confirmModeration(): Promise<void> {
 
         <div class="adm-detail-section">
           <h3>AI 分析摘要</h3>
-          <div class="adm-detail-copy" style="font-size: 12px">{{ detail.analysis || '—' }}</div>
+          <div class="adm-md-box">
+            <MarkdownContent :content="detail.analysis || '—'" compact />
+          </div>
         </div>
 
         <div v-if="detail.answerMd" class="adm-detail-section">
           <h3>答案</h3>
-          <div class="adm-detail-copy" style="font-size: 12px">{{ detail.answerMd }}</div>
+          <div class="adm-md-box">
+            <MarkdownContent :content="detail.answerMd" />
+          </div>
         </div>
 
         <div v-if="detail.explanationMd" class="adm-detail-section">
           <h3>解析</h3>
-          <div class="adm-detail-copy" style="font-size: 12px">{{ detail.explanationMd }}</div>
+          <div class="adm-md-box">
+            <MarkdownContent :content="detail.explanationMd" />
+          </div>
         </div>
 
         <div v-if="detail.tags?.length" class="adm-detail-section">
@@ -288,7 +296,9 @@ async function confirmModeration(): Promise<void> {
           <h3>生成题（{{ detail.generatedQuestions?.length ?? 0 }}）</h3>
           <ul class="adm-task-list">
             <li v-for="generated in detail.generatedQuestions ?? []" :key="generated.id">
-              <span class="adm-task-list__title">{{ generated.contentMd }}</span>
+              <div class="adm-task-list__rich">
+                <MarkdownContent :content="generated.contentMd" compact />
+              </div>
               <StatusTag
                 :tone="generated.validationStatus === 'passed' ? 'success' : 'warning'"
                 :label="generated.validationStatus || '未知'"

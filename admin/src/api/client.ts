@@ -68,6 +68,13 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   return serialized ? `${url}?${serialized}` : url
 }
 
+function retryAfterHint(response: Response, message: string): string {
+  if (response.status !== 429) return message
+  const seconds = Number(response.headers.get('Retry-After'))
+  const base = message || '请求过于频繁，请稍后再试'
+  return Number.isFinite(seconds) && seconds > 0 ? `${base}（请在 ${Math.ceil(seconds)} 秒后重试）` : base
+}
+
 async function readError(response: Response): Promise<ApiError> {
   const body = (await response.json().catch(() => null)) as ApiErrorBody | null
   const detail = body?.detail
@@ -81,7 +88,7 @@ async function readError(response: Response): Promise<ApiError> {
   } else if (typeof detail === 'string' && detail) {
     message = detail
   }
-  return new ApiError(message, response.status, code, requestId)
+  return new ApiError(retryAfterHint(response, message), response.status, code, requestId)
 }
 
 export async function apiFetch(
@@ -133,7 +140,30 @@ export async function apiRequest<T>(
   return (await response.json()) as T
 }
 
-export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+export interface FileResponse {
+  blob: Blob
+  /** Server's X-Total-Count (full match count before the row cap), when sent. */
+  total: number | null
+  /** Server's X-Truncated: the file only contains the first page of matches. */
+  truncated: boolean
+  /** Content-Disposition filename, when sent. */
+  filename: string | null
+}
+
+function filenameFrom(header: string | null): string | null {
+  if (!header) return null
+  const match = /filename="?([^";]+)"?/.exec(header)
+  return match?.[1] ?? null
+}
+
+export async function apiFile(path: string, options: RequestOptions = {}): Promise<FileResponse> {
   const response = await apiFetch(path, {}, options)
-  return response.blob()
+  const header = response.headers.get('X-Total-Count')
+  const total = header === null ? null : Number(header)
+  return {
+    blob: await response.blob(),
+    total: total !== null && Number.isFinite(total) ? total : null,
+    truncated: response.headers.get('X-Truncated') === 'true',
+    filename: filenameFrom(response.headers.get('Content-Disposition')),
+  }
 }

@@ -1494,6 +1494,18 @@ svg {
   white-space: pre-wrap;
 }
 
+.adm-md-box {
+  padding: 12px 14px;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface-soft);
+}
+
+.adm-task-list__rich {
+  min-width: 0;
+  color: var(--adm-ink);
+}
+
 .adm-code-block {
   max-height: 240px;
   overflow: auto;
