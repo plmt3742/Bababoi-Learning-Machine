@@ -4,7 +4,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 
 import AppIcon from '../components/AppIcon.vue'
-import { isDemoMode } from '../mock/demo'
+import { isDemoMode } from '../env'
 import { useAdminAuth } from '../stores/auth'
 import { useAdminData } from '../stores/adminData'
 
