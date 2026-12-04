@@ -1082,7 +1082,7 @@ function systemPayload(): AdminSystem {
   }
 }
 
-const MOCK_TOKEN = 'demo-admin-token'
+let demoAuthenticated = false
 
 export function isDemoMode(): boolean {
   return import.meta.env.VITE_ADMIN_DEMO === 'true'
@@ -1099,12 +1099,20 @@ export async function handleDemoRequest(
   if (path === '/admin/auth/login' && method === 'POST') {
     const body = bodyOf(init)
     if (body.username === 'admin' && body.password === 'admin123') {
-      return json({ access_token: MOCK_TOKEN, token_type: 'bearer', user: ADMIN })
+      demoAuthenticated = true
+      return json({ user: ADMIN })
     }
     return failure(401, '用户名或密码错误', 'AUTH_INVALID_CREDENTIALS')
   }
-  if (path === '/admin/me') return json(ADMIN)
-  if (path === '/admin/logout') return noContent()
+  if (path === '/admin/me') {
+    return demoAuthenticated
+      ? json(ADMIN)
+      : failure(401, '登录已过期，请重新登录', 'AUTH_TOKEN_EXPIRED')
+  }
+  if (path === '/admin/logout') {
+    demoAuthenticated = false
+    return noContent()
+  }
 
   const userId = path.match(/^\/admin\/users\/(\d+)$/)
   if (userId && method === 'GET') {

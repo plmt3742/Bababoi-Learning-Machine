@@ -21,6 +21,7 @@ export interface MockState {
   tasks: Task[]
   practiceRecords: PracticeRecord[]
   drafts: Map<number, Draft>
+  sessionUserId: number | null
   nextUserId: number
   nextQuestionId: number
   nextTagId: number
@@ -263,6 +264,7 @@ export function createMockState(): MockState {
       generated_question_id: 301,
       user_answer: '极大值 27，极小值 -5',
       is_correct: true,
+      grading_source: 'client',
       duration_seconds: 185,
       created_at: '2026-11-05T10:02:00Z',
     },
@@ -271,6 +273,7 @@ export function createMockState(): MockState {
       generated_question_id: 302,
       user_answer: '极大值 3，极小值 -2',
       is_correct: false,
+      grading_source: 'client',
       duration_seconds: 240,
       created_at: '2026-11-05T10:08:00Z',
     },
@@ -294,6 +297,7 @@ export function createMockState(): MockState {
     tasks,
     practiceRecords,
     drafts: new Map<number, Draft>(),
+    sessionUserId: null,
     nextUserId: 2,
     nextQuestionId: 105,
     nextTagId: 9,

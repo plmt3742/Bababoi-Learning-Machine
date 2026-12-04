@@ -54,7 +54,7 @@ def test_login_keeps_other_sessions(client) -> None:
     first = register_user(client)["access_token"]
     assert _me(client, first).status_code == 200
 
-    second = _login(client, "小明_01").json()["access_token"]
+    second = _login(client, "小明_01").cookies.get("bababoi_session")
     assert _me(client, first).status_code == 200
     assert _me(client, second).status_code == 200
 
@@ -92,7 +92,7 @@ def test_change_password_revokes_all_tokens(client) -> None:
     assert _login(client, "小明_01").status_code == 401
     fresh = _login(client, "小明_01", NEW_PASSWORD)
     assert fresh.status_code == 200
-    assert _me(client, fresh.json()["access_token"]).status_code == 200
+    assert _me(client, fresh.cookies.get("bababoi_session")).status_code == 200
 
 
 def test_change_password_wrong_current_keeps_session(client) -> None:

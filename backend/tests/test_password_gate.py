@@ -79,7 +79,7 @@ def test_change_password_clears_flag_and_revokes_old_token(client, db):
     )
     assert login.status_code == 200
     assert login.json()["must_change_password"] is False
-    new_token = login.json()["access_token"]
+    new_token = login.cookies.get("bababoi_session")
 
     assert client.get("/api/v1/questions", headers=auth_headers(new_token)).status_code == 200
 

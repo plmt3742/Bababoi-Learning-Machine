@@ -71,6 +71,9 @@
    cp /srv/bababoi/repo/deploy/.env.example /srv/bababoi/.env
    chmod 600 /srv/bababoi/.env
    # 填 JWT_SECRET（≥32 字节）、DEMO_PASSWORD、CORS_ORIGINS=["http://<IP>"]
+   # 会话走 HttpOnly Cookie（#156 P2-15）：HTTPS 上线后把 SESSION_COOKIE_SECURE=true；
+   # 纯 HTTP staging 保持 false，否则浏览器不会回传 Cookie、直接登不上。
+   # JWT_SECRET 轮换会让所有会话失效，按“改密 + 通知”窗口执行。
    # TRUSTED_PROXIES 保持 JSON 数组，且必须含后端看到的对端网段（Docker 下是网桥网关，
    # 支持 CIDR，例如 ["127.0.0.1", "172.16.0.0/12"]）；只写 127.0.0.1 会让限流变全站一个桶
    ```

@@ -31,6 +31,7 @@ class PracticeRecordOut(BaseModel):
     generated_question_id: int
     user_answer: str | None
     is_correct: bool
+    grading_source: str = "client"
     duration_seconds: int
     created_at: datetime
 

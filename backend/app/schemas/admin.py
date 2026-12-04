@@ -36,8 +36,8 @@ class AdminLoginRequest(BaseModel):
 
 
 class AdminTokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+    """管理端登录响应：token 只进 HttpOnly Cookie（#156 P2-15）。"""
+
     user: AdminProfile
 
 
@@ -156,11 +156,12 @@ class QuestionModerationResult(BaseModel):
 class ApprovePasswordRequest(BaseModel):
     """审批通过：核验说明必填、需显式确认已核验身份（前端已要求勾选）。
 
-    `delivery_channel` 与前端 `PasswordResetModal.vue` 的下拉一致（审计里不各写各的）。
+    `admin_confirmed` 会写入审计（#156 P1-14）：旧字段 `verified` 只在请求期判断，
+    审计无法回答“谁声明已核验”。`delivery_channel` 与前端下拉一致。
     """
 
     reason: str = Field(min_length=4, max_length=255)
-    verified: bool = False
+    admin_confirmed: bool = False
     delivery_channel: Literal["wechat", "phone", "email", "other"] = "wechat"
 
 

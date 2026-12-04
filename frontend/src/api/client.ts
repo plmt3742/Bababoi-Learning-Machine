@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { clearAuthToken, getAuthToken } from './authToken'
+import { getCsrfToken, needsCsrf } from './csrf'
 import { ApiError, normalizeApiError } from './errors'
 
 const DEFAULT_BASE_URL = '/api/v1'
@@ -16,6 +16,7 @@ const AUTH_ENDPOINTS_WITH_OWN_AUTH_ERRORS = [
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL?.trim() || DEFAULT_BASE_URL,
   timeout: REQUEST_TIMEOUT_MS,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -80,7 +81,6 @@ function handleAuthGate(apiError: ApiError, url: string | undefined): void {
     return
   }
 
-  clearAuthToken()
   if (action === 'temp-password-expired') authGateHandlers?.onTempPasswordExpired?.()
   if (action === 'account-disabled') authGateHandlers?.onAccountDisabled?.()
 }
@@ -101,9 +101,8 @@ function redirectToLoginFallback(): void {
 }
 
 apiClient.interceptors.request.use((config) => {
-  const token = getAuthToken()
-  if (token) {
-    config.headers.set('Authorization', `Bearer ${token}`)
+  if (needsCsrf(config.method)) {
+    config.headers.set('X-CSRF-Token', getCsrfToken())
   }
   return config
 })
@@ -115,7 +114,6 @@ apiClient.interceptors.response.use(
     const url = axios.isAxiosError(error) ? error.config?.url : undefined
 
     if (apiError.status === 401 && !isAuthEndpoint(url)) {
-      clearAuthToken()
       if (unauthorizedHandler) unauthorizedHandler(apiError)
       else redirectToLoginFallback()
     }

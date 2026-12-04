@@ -138,7 +138,7 @@ def approve_password_request(
         admin,
         request_id,
         reason=body.reason,
-        verified=body.verified,
+        admin_confirmed=body.admin_confirmed,
         delivery_channel=body.delivery_channel,
         request=request,
     )

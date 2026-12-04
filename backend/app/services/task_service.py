@@ -5,9 +5,12 @@ active-task 去重按 12号 §3.3 在 service 层做（DB 没有部分索引，�
 """
 from __future__ import annotations
 
-from sqlalchemy import select, update
+from datetime import timedelta
+
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import ApiError, ErrorCode
 from app.db.base import utcnow
 from app.models import GeneratedQuestion, GenerationTask, Question
@@ -35,9 +38,13 @@ def _check_target_index(target_index: int | None) -> None:
         )
 
 
-def get_owned_question(session: Session, user_id: int, question_id: int) -> Question:
+def get_owned_question(
+    session: Session, user_id: int, question_id: int, *, for_update: bool = False
+) -> Question:
     """复用 BE-004 的归属校验；这里单独写一份避免 service 间互相 import 太深。"""
-    question = session.get(Question, question_id)
+    # P1-6：入队前锁住父题行，串行化同题的 SELECT-then-INSERT，避免并发双建。
+    # SQLite 忽略 FOR UPDATE，但它本来就只有单写者。
+    question = session.get(Question, question_id, with_for_update=for_update)
     if (
         question is None
         or question.deleted_at is not None
@@ -98,11 +105,88 @@ def enqueue(
     difficulty: str | None = None,
 ) -> GenerationTask:
     """入队一个任务；同 question+stage+target_index 已有 active 任务时直接复用它（防重复入队）。"""
-    get_owned_question(session, user_id, question_id)
+    get_owned_question(session, user_id, question_id, for_update=True)
     task = _enqueue_segment(session, user_id, question_id, stage, target_index, difficulty)
     session.commit()
     session.refresh(task)
     return task
+
+
+def _reusable_completed(
+    session: Session, user_id: int, question_id: int
+) -> list[GenerationTask] | None:
+    """已有完整 3 道未删题时复用最近一次成功任务，不再重复计费。"""
+    generated_count = session.scalar(
+        select(func.count())
+        .select_from(GeneratedQuestion)
+        .where(
+            GeneratedQuestion.parent_question_id == question_id,
+            GeneratedQuestion.user_id == user_id,
+            GeneratedQuestion.deleted_at.is_(None),
+        )
+    )
+    if not generated_count or generated_count < SEGMENT_COUNT:
+        return None
+    done = list(
+        session.scalars(
+            select(GenerationTask)
+            .where(
+                GenerationTask.question_id == question_id,
+                GenerationTask.user_id == user_id,
+                GenerationTask.stage == "quiz",
+                GenerationTask.status == "done",
+            )
+            .order_by(GenerationTask.created_at.desc(), GenerationTask.id.desc())
+        )
+    )
+    if not done:
+        return None
+    by_slot: dict[int, GenerationTask] = {}
+    for task in done:
+        by_slot.setdefault(task.target_index or 0, task)
+    picked = [by_slot[slot] for slot in range(1, SEGMENT_COUNT + 1) if slot in by_slot]
+    return picked if len(picked) == SEGMENT_COUNT else done[:SEGMENT_COUNT]
+
+
+def _check_generation_quota(session: Session, user_id: int, planned: int) -> None:
+    if planned <= 0:
+        return
+    window_start = utcnow() - timedelta(days=1)
+    used = (
+        session.scalar(
+            select(func.count())
+            .select_from(GenerationTask)
+            .where(
+                GenerationTask.user_id == user_id,
+                GenerationTask.stage == "quiz",
+                GenerationTask.created_at >= window_start,
+                or_(
+                    GenerationTask.started_at.is_not(None),
+                    GenerationTask.status.in_(ACTIVE_STATUSES),
+                ),
+            )
+        )
+        or 0
+    )
+    if used + planned > settings.generation_daily_limit:
+        raise ApiError(
+            ErrorCode.GENERATION_QUOTA_EXCEEDED,
+            f"24 小时内最多生成 {settings.generation_daily_limit} 次，请稍后再试",
+            429,
+        )
+
+
+def _active_slots(session: Session, user_id: int, question_id: int) -> set[int | None]:
+    return set(
+        session.scalars(
+            select(GenerationTask.target_index).where(
+                GenerationTask.question_id == question_id,
+                GenerationTask.user_id == user_id,
+                GenerationTask.stage == "quiz",
+                GenerationTask.status.in_(ACTIVE_STATUSES),
+            )
+        )
+    )
 
 
 def enqueue_generation(
@@ -113,6 +197,7 @@ def enqueue_generation(
     target_index: int | None = None,
     difficulties: list[str] | None = None,
     difficulty: str | None = None,
+    force: bool = False,
 ) -> list[GenerationTask]:
     """生题入队，返回本次涉及的段任务（14 号 D1）。
 
@@ -122,10 +207,20 @@ def enqueue_generation(
     _check_target_index(target_index)
     # 归属校验必须先于任何写操作：整组入口会软删旧组，
     # 放到 enqueue() 里做的话，越权请求会先删掉别人的生成题再拿到 403（issue #114）
-    get_owned_question(session, user_id, question_id)
+    get_owned_question(session, user_id, question_id, for_update=True)
+
+    active = _active_slots(session, user_id, question_id)
+    # 有 active 段时不能用旧结果顶掉：用户刚点的单段重生成还在跑，
+    # 这里返回 done 会让前端以为已经完成，在跑的那一格永远不会被等待。
+    if target_index is None and not force and not active:
+        reusable = _reusable_completed(session, user_id, question_id)
+        if reusable is not None:
+            return reusable
 
     if target_index is not None:
         slot = target_index
+        planned = 0 if (slot in active or None in active) else 1
+        _check_generation_quota(session, user_id, planned)
         return [enqueue(session, user_id, question_id, "quiz", slot,
                         segment_difficulty(slot, difficulty))]
 
@@ -136,22 +231,17 @@ def enqueue_generation(
             f"整组生成需要 {SEGMENT_COUNT} 个难度档，实际 {len(picked)} 个",
             400,
         )
+    planned = sum(
+        1 for slot in range(1, SEGMENT_COUNT + 1)
+        if slot not in active and None not in active
+    )
+    _check_generation_quota(session, user_id, planned)
     # 14 号 Q2-A：整组重生成入队即软删旧组，前端显示 3 张骨架卡，每段成功再写自己那格。
     # 只软删不物理删，已有的 practice_records 外键还要指回这些行。
     # 单段重生成不走这里——一段成功删整组会把另外两段的成果一起抹掉。
     # 例外：已有 active 段（重复点、部分在跑）时跳过软删——那些任务会被复用，
     # 已完成格若先删掉就会在新任务写好之前凭空消失；新任务成功时 worker 仍按格替换。
-    has_active = session.scalar(
-        select(GenerationTask.id)
-        .where(
-            GenerationTask.question_id == question_id,
-            GenerationTask.user_id == user_id,
-            GenerationTask.stage == "quiz",
-            GenerationTask.status.in_(ACTIVE_STATUSES),
-        )
-        .limit(1)
-    )
-    if has_active is None:
+    if not active:
         session.execute(
             update(GeneratedQuestion)
             .where(
@@ -216,7 +306,6 @@ def retry(session: Session, user_id: int, task_id: int) -> GenerationTask:
 # 取消被拒时的文案：前端直接把 message 显示给用户，一句「只有排队中的任务可以取消」
 # 分不清是「已经在跑（等一下就好）」还是「已经结束（不用等了）」
 CANCEL_BLOCKED_MESSAGES = {
-    "running": "任务已开始执行，无法取消",
     "done": "任务已完成，无法取消",
     "failed": "任务已失败，无法取消",
     "canceled": "任务已取消，无需重复操作",
@@ -224,16 +313,19 @@ CANCEL_BLOCKED_MESSAGES = {
 
 
 def cancel(session: Session, user_id: int, task_id: int) -> GenerationTask:
-    """取消排队中的任务（BE-027）。
+    """取消排队中或运行中的任务（BE-027 / #156 P0-2）。
 
-    只认 `queued`：`running` 是在途同步请求，打断不了（取消了模型也照样扣费），
-    所以直接拒绝。条件 UPDATE 和 worker 的 `_claim_next` 抢同一行时只能有一个成功，
-    另一个拿到 rowcount=0，不会出现「取消了但任务还在跑」。
+    running 允许取消：模型调用无法打断（照样扣费），但结果会在写回时被丢弃，
+    卡死/跑偏的任务不必等到硬超时。_claim_next / _fail_or_requeue 也只看
+    当前状态，所以取消后不会被迟到的成功/失败结果翻回其它状态。
     """
     task = get_owned_task(session, user_id, task_id)
     result = session.execute(
         update(GenerationTask)
-        .where(GenerationTask.id == task.id, GenerationTask.status == "queued")
+        .where(
+            GenerationTask.id == task.id,
+            GenerationTask.status.in_(ACTIVE_STATUSES),
+        )
         # error_* 一起清：自动重排后的任务还带着上一轮失败原因，
         # 取消后前端/接口不该再显示一条和「已取消」矛盾的错误（retry 同样会清）
         .values(

@@ -19,7 +19,7 @@ const emit = defineEmits<{
 const data = useAdminData()
 
 const step = ref<'confirm' | 'result'>('confirm')
-const verified = ref(false)
+const adminConfirmed = ref(false)
 const reason = ref('')
 const deliveryChannel = ref('wechat')
 const tempPassword = ref('')
@@ -36,14 +36,14 @@ const channelOptions = [
 ]
 
 const canApprove = computed(
-  () => verified.value && reason.value.trim().length >= 4 && !submitting.value,
+  () => adminConfirmed.value && reason.value.trim().length >= 4 && !submitting.value,
 )
 
 const emailMismatch = computed(() => props.request?.emailMatches === false)
 
 function reset(): void {
   step.value = 'confirm'
-  verified.value = false
+  adminConfirmed.value = false
   reason.value = ''
   deliveryChannel.value = 'wechat'
   tempPassword.value = ''
@@ -66,7 +66,7 @@ function close(): void {
 
 async function approve(): Promise<void> {
   if (!props.request) return
-  if (!verified.value) {
+  if (!adminConfirmed.value) {
     error.value = '请先确认已核验账号信息。'
     return
   }
@@ -79,7 +79,7 @@ async function approve(): Promise<void> {
   try {
     const result = await data.approvePasswordRequest(props.request.id, {
       reason: reason.value.trim(),
-      verified: true,
+      admin_confirmed: true,
       delivery_channel: deliveryChannel.value,
     })
     tempPassword.value = result.temporary_password
@@ -162,7 +162,7 @@ async function copyPassword(): Promise<void> {
           </span>
         </div>
 
-        <a-checkbox v-model="verified">已核验用户名与注册邮箱，确认是本人申请</a-checkbox>
+        <a-checkbox v-model="adminConfirmed">已核验用户名与注册邮箱，确认是本人申请</a-checkbox>
 
         <div class="adm-field">
           <label for="approval-channel">临时密码发送渠道</label>

@@ -176,6 +176,9 @@ async function handleSubmit(): Promise<void> {
             </template>
           </a-input>
         </a-form-item>
+        <p v-if="isRegister" class="login-view__field-hint">
+          用户名不区分大小写，注册后按原样显示。
+        </p>
 
         <a-form-item field="password" label="密码">
           <a-input-password
@@ -395,6 +398,13 @@ async function handleSubmit(): Promise<void> {
 
 .login-view__forgot-link:hover {
   color: var(--color-primary-hover);
+}
+
+.login-view__field-hint {
+  margin: calc(var(--space-2) * -1) 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm-leading);
 }
 
 .login-view__switch {

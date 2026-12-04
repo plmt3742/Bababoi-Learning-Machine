@@ -419,13 +419,13 @@ async function handleGrade(isCorrect: boolean, userAnswer: string | null): Promi
   const durationSeconds = readElapsedSeconds()
 
   try {
-    await createPracticeRecord({
+    const saved = await createPracticeRecord({
       generated_question_id: current.id,
       user_answer: userAnswer,
       is_correct: isCorrect,
       duration_seconds: durationSeconds,
     })
-    recordAndAdvance(current.id, userAnswer, isCorrect, durationSeconds)
+    recordAndAdvance(current.id, userAnswer, saved.is_correct, durationSeconds)
   } catch (cause) {
     const apiError = normalizeApiError(cause)
     if (resolvePracticeSubmitOutcome(apiError.code) === 'advance') {

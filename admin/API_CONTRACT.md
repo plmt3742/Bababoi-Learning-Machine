@@ -26,12 +26,10 @@ Body `{"username":"admin","password":"..."}`.
 Uses the same login limiter as student login; if user is not admin or is disabled -> 403.
 Writes `admin.login` audit on success.
 
-Response:
+Response sets an HttpOnly `bababoi_session` cookie (8h) and returns:
 
 ```json
 {
-  "access_token": "...",
-  "token_type": "bearer",
   "user": {
     "id": 1,
     "username": "admin",
@@ -48,7 +46,7 @@ Returns the same `user` object. 401 if invalid/expired; 403 if not admin/disable
 
 ### POST `/api/v1/admin/logout`
 
-204; writes `admin.logout` audit (best-effort). Client clears its own token.
+204; server clears the session cookie and writes `admin.logout` audit (best-effort).
 
 ### POST `/api/v1/auth/password-reset-requests` (public)
 
@@ -174,8 +172,8 @@ temporary password or password hash here.
 
 ### POST `/api/v1/admin/password-requests/{id}/approve`
 
-Body `{"reason":"...","verified":true,"delivery_channel":"wechat"}`.
-- only pending; reason >= 4 chars; verified must be true.
+Body `{"reason":"...","admin_confirmed":true,"delivery_channel":"wechat"}`.
+- only pending; reason >= 4 chars; admin_confirmed must be true and is written to the audit `after`.
 - target must not be admin, must exist, must not be disabled.
 - generate a 12-char temporary password, hash it into `users.password_hash`, set
   `must_change_password=true`, `temp_password_expires_at=now+24h`, increment `token_version`.

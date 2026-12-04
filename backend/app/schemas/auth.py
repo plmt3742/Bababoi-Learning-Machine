@@ -110,8 +110,8 @@ class UserResponse(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+    """登录/注册响应：JWT 只走 HttpOnly Cookie，响应体不再回传 token（#156）。"""
+
     user: UserResponse
     # BE-030：前端登录后无需再请求 /me 就能判断是否必须改密
     must_change_password: bool = False

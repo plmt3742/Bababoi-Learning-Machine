@@ -75,8 +75,8 @@ def test_cancel_queued_task_keeps_it_from_running(client, db) -> None:
         assert task_worker._claim_next(s) is None, "canceled 不能被 worker 领取"
 
 
-def test_cancel_running_task_is_rejected(client, db) -> None:
-    """在途同步请求打断不了：running 取消直接 400，避免「取消了但还在扣费」。"""
+def test_cancel_running_task_discards_late_result(client, db) -> None:
+    """#156 P0-2：running 也允许取消，模型调用照样扣费但结果不再写回。"""
     token = register_user(client)["access_token"]
     _create_question(client, token)
     with db() as s:
@@ -85,11 +85,12 @@ def test_cancel_running_task_is_rejected(client, db) -> None:
         task_id = claimed.id
 
     resp = _cancel(client, token, task_id)
-    assert resp.status_code == 400, resp.text
-    assert resp.json()["detail"]["code"] == "VALIDATION_ERROR"
-    assert "已开始执行" in resp.json()["detail"]["message"]
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "canceled"
+
+    task_worker._fail_or_requeue(db, task_id, "AI_TIMEOUT", "迟到的失败")
     with db() as s:
-        assert s.get(GenerationTask, task_id).status == "running"
+        assert s.get(GenerationTask, task_id).status == "canceled"
 
 
 def test_cancel_done_task_is_rejected(client, db, fake_llm) -> None:
@@ -319,7 +320,7 @@ def test_group_regenerate_soft_deletes_old_group_on_enqueue(client, db, fake_llm
         task_worker.execute_task(db, task["task_id"])
     assert len(_generated_rows(db, qid)) == 3
 
-    _generate(client, token, qid)  # 只入队，一段都还没跑
+    _generate(client, token, qid, force=True)  # 只入队，一段都还没跑；默认复用需要显式覆盖
     assert _generated_rows(db, qid) == []
     # 软删不物理删：practice_records 的外键还要指回这些行
     assert len(_generated_rows(db, qid, alive_only=False)) == 3
@@ -388,7 +389,7 @@ def test_dirty_foreign_task_does_not_block_regenerate_or_leak_id(client, db, fak
         s.commit()
         dirty_id = dirty.id
 
-    tasks = _generate(client, token_a, qid)
+    tasks = _generate(client, token_a, qid, force=True)
     assert dirty_id not in [t["task_id"] for t in tasks], "把别人的 task_id 返回给了本用户"
     assert _generated_rows(db, qid) == []  # 脏行没把 has_active 顶成 true
 
@@ -969,3 +970,122 @@ def test_late_success_does_not_overwrite_failed_task(client, db, fake_llm) -> No
             )
         ).all()
         assert rows == []
+
+
+def _seed_done_generation(db, qid: int) -> set[int]:
+    with db() as s:
+        question = s.get(Question, qid)
+        for slot in (1, 2, 3):
+            s.add(
+                GeneratedQuestion(
+                    parent_question_id=qid,
+                    user_id=question.user_id,
+                    content_md=f"历史题 {slot}",
+                    answer_md="A",
+                    explanation_md="",
+                    target_index=slot,
+                )
+            )
+            s.add(
+                GenerationTask(
+                    question_id=qid,
+                    user_id=question.user_id,
+                    stage="quiz",
+                    status="done",
+                    target_index=slot,
+                    started_at=utcnow(),
+                    finished_at=utcnow(),
+                )
+            )
+        s.commit()
+        return set(
+            s.scalars(
+                select(GenerationTask.id).where(
+                    GenerationTask.question_id == qid,
+                    GenerationTask.stage == "quiz",
+                )
+            )
+        )
+
+
+def test_generate_reuses_completed_result_without_force(client, db) -> None:
+    """#156 P1-6：已有完整 3 道题时默认不重复调用 LLM。"""
+    token = register_user(client, username="reuse_gen")["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    seeded = _seed_done_generation(db, qid)
+
+    resp = client.post(
+        f"/api/v1/questions/{qid}/generate", json={}, headers=auth_headers(token)
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["reused"] is True
+    assert {task["task_id"] for task in body["tasks"]} == seeded
+
+    with db() as s:
+        assert s.scalar(
+            select(GenerationTask.id).where(
+                GenerationTask.question_id == qid,
+                GenerationTask.stage == "quiz",
+                GenerationTask.status.in_(("queued", "running")),
+            )
+        ) is None
+
+
+def test_generate_force_creates_new_tasks(client, db) -> None:
+    token = register_user(client, username="force_gen")["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    seeded = _seed_done_generation(db, qid)
+
+    resp = client.post(
+        f"/api/v1/questions/{qid}/generate",
+        json={"force": True},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["reused"] is False
+    assert len(body["tasks"]) == 3
+    assert {task["task_id"] for task in body["tasks"]}.isdisjoint(seeded)
+
+
+def test_generate_daily_quota_returns_429(client, db, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "generation_daily_limit", 3)
+    token = register_user(client, username="quota_gen")["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    _seed_done_generation(db, qid)
+
+    resp = client.post(
+        f"/api/v1/questions/{qid}/generate",
+        json={"force": True},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 429, resp.text
+    assert resp.json()["detail"]["code"] == "GENERATION_QUOTA_EXCEEDED"
+
+
+def test_active_segment_wins_over_reuse(client, db) -> None:
+    """有在跑的单段时，整组点击不能被旧 done 结果顶掉（#156 P1-6）。"""
+    token = register_user(client, username="active_reuse")["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    _seed_done_generation(db, qid)
+
+    with db() as s:
+        question = s.get(Question, qid)
+        s.add(
+            GenerationTask(
+                question_id=qid,
+                user_id=question.user_id,
+                stage="quiz",
+                status="running",
+                target_index=2,
+                started_at=utcnow(),
+            )
+        )
+        s.commit()
+
+    resp = client.post(
+        f"/api/v1/questions/{qid}/generate", json={}, headers=auth_headers(token)
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["reused"] is False

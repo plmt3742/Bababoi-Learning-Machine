@@ -25,8 +25,6 @@ export interface Page<T> {
 }
 
 export interface AdminLoginResponse {
-  access_token: string
-  token_type: string
   user: AdminProfile
 }
 
@@ -76,7 +74,7 @@ export interface ListAuditParams {
 
 export interface ApprovePasswordPayload {
   reason: string
-  verified: boolean
+  admin_confirmed: boolean
   delivery_channel: string
 }
 
