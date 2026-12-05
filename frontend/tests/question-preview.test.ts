@@ -28,6 +28,7 @@ describe('questionTextPreview', () => {
 
   it('falls back when the stem has no readable text', () => {
     expect(questionTextPreview(String.raw`$\left( \right)$`)).toBe('题干待补全')
+    expect(questionTextPreview(String.raw`$\left\right$`)).toBe('题干待补全')
     expect(questionTextPreview('   ')).toBe('题干待补全')
   })
 

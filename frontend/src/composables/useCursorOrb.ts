@@ -93,6 +93,18 @@ const MODES: Record<CursorOrbMode, ModeSpec> = {
   error: { rgb: [176, 78, 66], alpha: 0.125, breath: 0.01, rate: 1.2 },
 }
 
+function modeWave(active: CursorOrbMode, time: number): number {
+  if (active === 'generating') return Math.sin(time * 2)
+  if (active === 'thinking') return Math.sin(time * 1.35)
+  return 0
+}
+
+function modeDepth(active: CursorOrbMode, wave: number): number {
+  if (active === 'generating') return 1 + 0.42 * wave
+  if (active === 'thinking') return 1 + 0.3 * wave
+  return 1
+}
+
 const HOVER_SELECTOR = 'a, button, [role="button"], label, input, textarea, select'
 
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v)
@@ -538,7 +550,6 @@ export function useCursorOrb(
     if (active !== prevMode) {
       if (active === 'error') {
         spawnBurst(st.x, st.y, R * st.scale)
-        st.scaleV -= 0.09
       } else if (active === 'success') {
         st.scaleV += 0.08
       }
@@ -546,12 +557,7 @@ export function useCursorOrb(
     }
 
     // Deep-to-pale wave while the AI is thinking or writing; otherwise still.
-    const wave =
-      active === 'generating'
-        ? Math.sin(time * 2)
-        : active === 'thinking'
-          ? Math.sin(time * 1.35)
-          : 0
+    const wave = modeWave(active, time)
     let tr = cfg.rgb[0]
     let tg = cfg.rgb[1]
     let tb = cfg.rgb[2]
@@ -613,7 +619,8 @@ export function useCursorOrb(
     const rx = st.x
     const ry = st.y
     shatter = Math.max(0, shatter - dt / 0.5)
-    const rRaw = R * st.scale * breathe * (1 - 0.22 * shatter)
+    const regrow = smoothstep(1 - shatter)
+    const rRaw = R * st.scale * breathe * (0.28 + 0.72 * regrow)
     const rOrb = rRaw
     const mirrors = edgeMirrors(rx, ry, rRaw)
 
@@ -626,7 +633,7 @@ export function useCursorOrb(
     const capsules = trackCapsules(rx, ry, rOrb, cardRects, dt)
 
     const intro = Math.min(1, (now - startedAt) / 900)
-    const depthPulse = active === 'generating' ? 1 + 0.42 * wave : active === 'thinking' ? 1 + 0.3 * wave : 1
+    const depthPulse = modeDepth(active, wave)
     const opacity = clamp(
       st.alpha *
         intro *
@@ -634,7 +641,7 @@ export function useCursorOrb(
         (1 + st.hover * 0.06) *
         (1 + st.breathAmp * 0.8 * Math.sin(st.phase)) *
         depthPulse *
-        (1 - shatter),
+        regrow,
       0,
       1,
     )
@@ -653,7 +660,7 @@ export function useCursorOrb(
     stepShards(dt)
 
     if (opacity <= 0.001) {
-      drawShards(topCtx, st.color)
+      drawShards(topCtx, active === 'error' ? MODES.error.rgb : st.color)
       return
     }
 
@@ -665,7 +672,7 @@ export function useCursorOrb(
     const fw = x1 - x0
     const fh = y1 - y0
     if (fw <= 0 || fh <= 0) {
-      drawShards(topCtx, st.color)
+      drawShards(topCtx, active === 'error' ? MODES.error.rgb : st.color)
       return
     }
 
@@ -740,7 +747,7 @@ export function useCursorOrb(
     paint(ctx, 1, false, mirrors)
     if (topCtx) {
       paint(topCtx, CARD_SHARE, true, mirrors)
-      drawShards(topCtx, st.color)
+      drawShards(topCtx, active === 'error' ? MODES.error.rgb : st.color)
     }
   }
 
@@ -843,7 +850,14 @@ export function useCursorOrb(
 
     const intro = Math.min(1, (now - startedAt) / 900)
     const orbOn = pointerOn && st.presence > 0.02
-    const alpha = clamp(st.alpha * intro * st.presence * (1 - shatter), 0, 1)
+    const active = mode()
+    const depthPulse = modeDepth(active, modeWave(active, time))
+    const breathe = 1 + st.breathAmp * 0.8 * Math.sin(st.phase)
+    const alpha = clamp(
+      st.alpha * intro * st.presence * breathe * depthPulse * smoothstep(1 - shatter),
+      0,
+      1,
+    )
     const baseAlpha = Math.max(alpha, BODY_ALPHA * intro)
     const cardRects = pointerOn ? collectCardRects(box) : []
     const capsules = pointerOn ? trackCapsules(st.x, st.y, rOrb, cardRects, dt) : []
@@ -1082,6 +1096,41 @@ export function useCursorOrb(
         if (drop.life <= 0 || outside) state.drops.splice(i, 1)
       }
     }
+
+    if (pointerOn) {
+      stepShards(dt)
+      drawShards(topCtx, active === 'error' ? MODES.error.rgb : st.color)
+    }
+  }
+
+  function roundedPolygon(
+    target: CanvasRenderingContext2D,
+    points: Array<{ x: number; y: number }>,
+    radius: number,
+  ): void {
+    const count = points.length
+    if (count < 3) return
+    target.beginPath()
+    for (let i = 0; i < count; i++) {
+      const prev = points[(i - 1 + count) % count]!
+      const curr = points[i]!
+      const next = points[(i + 1) % count]!
+      const inX = prev.x - curr.x
+      const inY = prev.y - curr.y
+      const outX = next.x - curr.x
+      const outY = next.y - curr.y
+      const inLen = Math.hypot(inX, inY) || 1
+      const outLen = Math.hypot(outX, outY) || 1
+      const corner = Math.min(radius, inLen / 2, outLen / 2)
+      const startX = curr.x + (inX / inLen) * corner
+      const startY = curr.y + (inY / inLen) * corner
+      const endX = curr.x + (outX / outLen) * corner
+      const endY = curr.y + (outY / outLen) * corner
+      if (i === 0) target.moveTo(startX, startY)
+      else target.lineTo(startX, startY)
+      target.quadraticCurveTo(curr.x, curr.y, endX, endY)
+    }
+    target.closePath()
   }
 
   function spawnBurst(cx: number, cy: number, radius: number): void {
@@ -1133,10 +1182,14 @@ export function useCursorOrb(
       target.translate(s.x, s.y)
       target.rotate(s.ang)
       target.globalAlpha = life * 0.55
-      target.beginPath()
-      target.moveTo(0, 0)
-      target.arc(0, 0, s.rad * (0.55 + 0.45 * life), s.a0, s.a1)
-      target.closePath()
+      const rad = s.rad * (0.55 + 0.45 * life)
+      const points: Array<{ x: number; y: number }> = [{ x: 0, y: 0 }]
+      const steps = 4
+      for (let k = 0; k <= steps; k++) {
+        const angle = s.a0 + ((s.a1 - s.a0) * k) / steps
+        points.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad })
+      }
+      roundedPolygon(target, points, rad * 0.2)
       target.fill()
       target.restore()
     }
