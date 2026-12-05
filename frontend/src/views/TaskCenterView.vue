@@ -7,6 +7,7 @@ import '@arco-design/web-vue/es/message/style/css.js'
 import EmptyState from '../components/common/EmptyState.vue'
 import ErrorState from '../components/common/ErrorState.vue'
 import MarkdownRenderer from '../components/common/MarkdownRenderer.vue'
+import QuestionStemPreview from '../components/question/QuestionStemPreview.vue'
 import StatusChip from '../components/common/StatusChip.vue'
 import SegmentCard from '../components/ai/SegmentCard.vue'
 import HomeMascot from '../components/home/HomeMascot.vue'
@@ -294,21 +295,16 @@ const lastUpdatedText = computed(() => {
   return `更新于 ${formatClock(lastUpdatedAt.value.toISOString())}`
 })
 
+const draftContent = computed(() => {
+  const rawContent = draft.value?.content.content_md
+  return typeof rawContent === 'string' ? rawContent.trim() : ''
+})
+
 const draftExcerpt = computed(() => {
-  const content = draft.value?.content
-  if (!content) return '有未完成的录入草稿'
-
-  const rawContent = content.content_md
-  if (typeof rawContent === 'string') {
-    const compact = rawContent.replace(/\s+/g, ' ').trim()
-    if (compact) return compact.length > 60 ? `${compact.slice(0, 60)}…` : compact
-  }
-
-  const rawSubject = content.subject
+  const rawSubject = draft.value?.content.subject
   if (typeof rawSubject === 'string' && rawSubject.trim()) {
     return `${rawSubject.trim()} · 未完成的录入草稿`
   }
-
   return '有未完成的录入草稿'
 })
 
@@ -739,7 +735,16 @@ onBeforeUnmount(() => {
         <span class="tag tag--draft">草稿</span>
         <span class="draft__body">
           <span class="draft__title">未完成草稿 · 继续编辑</span>
-          <span class="draft__excerpt">{{ draftExcerpt }}</span>
+          <span class="draft__excerpt">
+            <QuestionStemPreview
+              v-if="draftContent"
+              :content="draftContent"
+              :limit="80"
+              :lines="2"
+              fallback="草稿题干还没写完，点继续编辑补全。"
+            />
+            <template v-else>{{ draftExcerpt }}</template>
+          </span>
         </span>
         <span class="draft__meta">
           <time class="draft__time" :datetime="draft.updated_at">{{ draftUpdatedAt }}</time>
