@@ -13,17 +13,27 @@ export type TaskStage = 'analysis' | 'quiz'
 export type TaskStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
 export type ValidationStatus = 'valid' | 'invalid' | 'fallback'
 
+export type UserRole = 'student' | 'admin'
+
 export interface User {
   id: number
   username: string
   email: string | null
   created_at: string
+  role: UserRole
+  /** BE-030: true while the account still uses a temporary password. */
+  must_change_password: boolean
+  /**
+   * BE-030: optional expiry exposed by /auth/me so the client can distinguish
+   * "must change now" from "temporary password already expired".
+   */
+  temp_password_expires_at?: string | null
 }
 
 export interface AuthResponse {
-  access_token: string
-  token_type: string
   user: User
+  /** BE-030: mirrors `user.must_change_password` so login can gate immediately. */
+  must_change_password: boolean
 }
 
 export interface LoginPayload {
@@ -41,6 +51,17 @@ export interface RegisterPayload {
 export interface ChangePasswordPayload {
   current_password: string
   new_password: string
+}
+
+/** FE-040 / BE-030: public password-reset application. */
+export interface PasswordResetSubmitPayload {
+  username: string
+  email?: string | null
+  reason?: string
+}
+
+export interface PasswordResetSubmitResponse {
+  message: string
 }
 
 export interface PaginatedResponse<T> {
@@ -224,15 +245,22 @@ export interface PracticeRecord {
   generated_question_id: number
   user_answer: string | null
   is_correct: boolean
+  /** server = 选择题由后端判定；client = 填空/解答保留学生自评（#156 P2-16）。 */
+  grading_source: 'server' | 'client'
   duration_seconds: number
+  /** #127：点「不会」时可选的一键错因。 */
+  error_reason: PracticeErrorReason | null
   created_at: string
 }
+
+export type PracticeErrorReason = 'stuck' | 'formula' | 'careless' | 'misread'
 
 export interface PracticeRecordCreate {
   generated_question_id: number
   user_answer?: string | null
   is_correct: boolean
   duration_seconds: number
+  error_reason?: PracticeErrorReason | null
 }
 
 export type PracticeDueReason = 'never' | 'unmastered_1d' | 'reviewing_3d' | 'mastered_7d'
@@ -380,6 +408,8 @@ export interface GenerateQuestionsPayload {
   target_index?: GenerationTargetIndex
   /** Difficulty tier for a single `target_index`; never valid on its own. */
   difficulty?: Difficulty
+  /** 覆盖已生成结果（#156 P1-6）；未传时后端复用既有题目。 */
+  force?: boolean
 }
 
 export interface GenerateTaskRef {
@@ -390,6 +420,7 @@ export interface GenerateTaskRef {
 
 export interface GenerateTasksResponse {
   tasks: GenerateTaskRef[]
+  reused?: boolean
 }
 
 /* ---------------------------------------------------------------------------

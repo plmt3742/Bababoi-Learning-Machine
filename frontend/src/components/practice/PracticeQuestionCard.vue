@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { Analysis, GeneratedQuestion } from '../../api/types'
+import type { Analysis, GeneratedQuestion, PracticeErrorReason } from '../../api/types'
 import { difficultyLabel, questionTypeLabel } from '../../utils/question'
 import {
   blankAnswerCount,
@@ -21,9 +21,17 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  grade: [isCorrect: boolean, userAnswer: string | null]
+  grade: [isCorrect: boolean, userAnswer: string | null, errorReason?: PracticeErrorReason | null]
   retry: []
 }>()
+
+const errorReasons: { value: PracticeErrorReason; label: string }[] = [
+  { value: 'stuck', label: '思路卡壳' },
+  { value: 'formula', label: '公式忘背' },
+  { value: 'careless', label: '计算粗心' },
+  { value: 'misread', label: '审题漏条件' },
+]
+const pendingWrong = ref(false)
 
 const choiceAnswer = ref('')
 const blankAnswers = ref<string[]>(
@@ -89,6 +97,7 @@ function resetAnswer(): void {
   blankAnswers.value = Array.from({ length: blankAnswerCount(props.question) }, () => '')
   solveAnswer.value = ''
   revealStage.value = 0
+  pendingWrong.value = false
 }
 
 function advanceReveal(): void {
@@ -166,6 +175,10 @@ function handleKeydown(event: KeyboardEvent): void {
   }
 
   event.preventDefault()
+  if (!shortcut.correct && pendingWrong.value) {
+    submitWrong(null)
+    return
+  }
   grade(shortcut.correct)
 }
 
@@ -174,16 +187,30 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
 function grade(isCorrect: boolean): void {
   if (props.submitting || !gradeAvailable.value) return
+  if (!isCorrect) {
+    // #127：点「不会」先出可选错因条；再点一次「不会」= 跳过错因直接提交。
+    if (pendingWrong.value) {
+      submitWrong(null)
+      return
+    }
+    pendingWrong.value = true
+    return
+  }
+  emit('grade', true, currentAnswer())
+}
 
-  emit(
-    'grade',
-    isCorrect,
-    buildPracticeUserAnswer(effectiveType.value, {
-      choice: choiceAnswer.value,
-      blanks: blankAnswers.value,
-      solve: solveAnswer.value,
-    }),
-  )
+function currentAnswer(): string | null {
+  return buildPracticeUserAnswer(effectiveType.value, {
+    choice: choiceAnswer.value,
+    blanks: blankAnswers.value,
+    solve: solveAnswer.value,
+  })
+}
+
+function submitWrong(reason: PracticeErrorReason | null): void {
+  if (props.submitting) return
+  pendingWrong.value = false
+  emit('grade', false, currentAnswer(), reason)
 }
 
 watch(() => props.question.id, resetAnswer)
@@ -342,6 +369,28 @@ watch(() => props.question.id, resetAnswer)
               @click="grade(true)"
             >
               会
+            </button>
+          </div>
+
+          <div v-if="pendingWrong" class="reason-picker" role="group" aria-label="错因（可选）">
+            <span class="reason-picker__hint">哪里卡住了？（可选）</span>
+            <button
+              v-for="reason in errorReasons"
+              :key="reason.value"
+              class="reason-chip"
+              type="button"
+              :disabled="submitting"
+              @click="submitWrong(reason.value)"
+            >
+              {{ reason.label }}
+            </button>
+            <button
+              class="reason-skip"
+              type="button"
+              :disabled="submitting"
+              @click="submitWrong(null)"
+            >
+              跳过
             </button>
           </div>
         </div>
@@ -701,6 +750,54 @@ watch(() => props.question.id, resetAnswer)
 
 .grade-btn {
   min-width: 74px;
+}
+
+.reason-picker {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--color-primary);
+  background: var(--color-primary-softer);
+  animation: calm-pop-in 0.18s ease both;
+}
+
+.reason-picker__hint {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm-leading);
+}
+
+.reason-chip,
+.reason-skip {
+  padding: 3px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm-leading);
+  cursor: pointer;
+}
+
+.reason-chip:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.reason-skip {
+  margin-left: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-3);
+}
+
+.reason-chip:disabled,
+.reason-skip:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .keyboard-hint {

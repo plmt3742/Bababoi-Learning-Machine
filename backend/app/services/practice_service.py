@@ -13,16 +13,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, ErrorCode
 from app.db.base import utcnow
 from app.models import GeneratedQuestion, PracticeRecord, Question
 from app.schemas.practice import DUPLICATE_WINDOW_SECONDS, PracticeRecordCreate
+from app.schemas.question import GeneratedQuestionOut
+from app.utils.choice_answer import parse_choice_answer
 
 
-def _owned_generated(session: Session, user_id: int, generated_question_id: int) -> None:
+def _owned_generated_row(
+    session: Session, user_id: int, generated_question_id: int
+) -> GeneratedQuestion:
     """生成题必须存在、属于当前用户、未删除且父题未被隐藏；否则一律 404。"""
     row = session.get(GeneratedQuestion, generated_question_id)
     if row is None or row.user_id != user_id or row.deleted_at is not None:
@@ -30,12 +34,69 @@ def _owned_generated(session: Session, user_id: int, generated_question_id: int)
     parent = session.get(Question, row.parent_question_id)
     if parent is None or parent.deleted_at is not None or parent.status == "hidden":
         raise ApiError(ErrorCode.NOT_FOUND, "生成题不存在", 404)
+    return row
+
+
+def _grade_choice(
+    generated: GeneratedQuestion, user_answer: str | None, client_is_correct: bool
+) -> tuple[bool, str]:
+    """选择题能解析出标准答案就服务端判定；解析失败必须 fail-closed。
+
+    不能退回客户端自评：否则学生只要伪造 is_correct，格式异常的选择题就能刷正确率。
+    """
+    if generated.question_type != "choice":
+        return client_is_correct, "client"
+    label = parse_choice_answer(generated.answer_md)
+    if label is None:
+        raise ApiError(
+            ErrorCode.PRACTICE_GRADE_UNAVAILABLE,
+            "这道题的标准答案格式异常，暂时无法判分，请联系管理员",
+            409,
+        )
+    return (user_answer or "").strip().upper() == label, "server"
+
+
+def generated_out(
+    session: Session, user_id: int, rows: list[GeneratedQuestion]
+) -> list[GeneratedQuestionOut]:
+    """生成题输出 + #105 练习聚合字段（练习次数 / 答对次数 / 最近练习时间）。"""
+    if not rows:
+        return []
+    ids = [row.id for row in rows]
+    totals = session.execute(
+        select(
+            PracticeRecord.generated_question_id,
+            func.count(PracticeRecord.id),
+            func.coalesce(func.sum(case((PracticeRecord.is_correct, 1), else_=0)), 0),
+            func.max(PracticeRecord.created_at),
+        )
+        .where(
+            PracticeRecord.user_id == user_id,
+            PracticeRecord.generated_question_id.in_(ids),
+        )
+        .group_by(PracticeRecord.generated_question_id)
+    ).all()
+    stats = {
+        generated_id: {
+            "practice_count": int(practice_count),
+            "correct_count": int(correct_count),
+            "last_practiced_at": last_practiced_at,
+        }
+        for generated_id, practice_count, correct_count, last_practiced_at in totals
+    }
+    return [
+        GeneratedQuestionOut.model_validate(row).model_copy(update=stats.get(row.id, {}))
+        for row in rows
+    ]
 
 
 def create(
     session: Session, user_id: int, data: PracticeRecordCreate
 ) -> PracticeRecord:
-    _owned_generated(session, user_id, data.generated_question_id)
+    generated = _owned_generated_row(session, user_id, data.generated_question_id)
+    is_correct, grading_source = _grade_choice(
+        generated, data.user_answer, data.is_correct
+    )
 
     window_start = utcnow() - timedelta(seconds=DUPLICATE_WINDOW_SECONDS)
     dup = session.scalar(
@@ -52,8 +113,10 @@ def create(
         user_id=user_id,
         generated_question_id=data.generated_question_id,
         user_answer=data.user_answer,
-        is_correct=data.is_correct,
+        is_correct=is_correct,
+        grading_source=grading_source,
         duration_seconds=data.duration_seconds,
+        error_reason=data.error_reason,
     )
     session.add(record)
     session.commit()

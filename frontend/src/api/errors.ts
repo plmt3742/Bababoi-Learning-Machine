@@ -47,9 +47,36 @@ function fallbackCodeForStatus(status: number): string {
   if (status === 403) return 'FORBIDDEN'
   if (status === 404) return 'NOT_FOUND'
   if (status === 409) return 'CONFLICT'
+  if (status === 413) return 'UPLOAD_TOO_LARGE'
   if (status === 429) return 'RATE_LIMITED'
   if (status >= 500) return 'INTERNAL_ERROR'
   return 'REQUEST_FAILED'
+}
+
+/** 429 的 Retry-After（秒）；issue #156 P1-9，后端补上该头后前端自动提示冷却。 */
+function readRetryAfter(headers: unknown): number | null {
+  if (!isRecord(headers)) return null
+  const raw =
+    typeof headers['retry-after'] === 'string'
+      ? headers['retry-after']
+      : typeof headers.get === 'function'
+        ? headers.get.call(headers, 'retry-after')
+        : null
+  const seconds = Number(raw)
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null
+}
+
+function withRetryHint(status: number, message: string, retryAfter: number | null): string {
+  if (status !== 429) return message
+  const base = message || '请求过于频繁，请稍后再试'
+  return retryAfter === null ? base : `${base}（请在 ${retryAfter} 秒后重试）`
+}
+
+/** 413 often comes from nginx without the JSON envelope, so keep a human message. */
+function fallbackMessageForStatus(status: number, message: string): string {
+  if (status === 413) return '图片太大，请压缩或裁剪后重试'
+  if (status === 429) return '请求过于频繁，请稍后再试'
+  return message || FALLBACK_MESSAGE
 }
 
 export function normalizeApiError(error: unknown): ApiError {
@@ -64,7 +91,7 @@ export function normalizeApiError(error: unknown): ApiError {
       return new ApiError(
         status,
         data.detail.code,
-        data.detail.message,
+        withRetryHint(status, data.detail.message, readRetryAfter(error.response?.headers)),
         data.detail.request_id || requestId,
       )
     }
@@ -94,7 +121,11 @@ export function normalizeApiError(error: unknown): ApiError {
     return new ApiError(
       status,
       fallbackCodeForStatus(status),
-      error.message || FALLBACK_MESSAGE,
+      withRetryHint(
+        status,
+        fallbackMessageForStatus(status, error.message),
+        readRetryAfter(error.response?.headers),
+      ),
       requestId,
     )
   }

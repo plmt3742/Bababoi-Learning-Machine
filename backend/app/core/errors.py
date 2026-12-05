@@ -20,6 +20,7 @@ class ErrorCode(StrEnum):
     VALIDATION_ERROR = "VALIDATION_ERROR"
     AUTH_INVALID_CREDENTIALS = "AUTH_INVALID_CREDENTIALS"
     AUTH_TOKEN_EXPIRED = "AUTH_TOKEN_EXPIRED"
+    AUTH_CSRF_INVALID = "AUTH_CSRF_INVALID"  # #156 P2-15：Cookie 会话的 CSRF/Origin 校验失败（403）
     QUESTION_FORBIDDEN = "QUESTION_FORBIDDEN"
     QUESTION_NOT_FOUND = "QUESTION_NOT_FOUND"
     USERNAME_TAKEN = "USERNAME_TAKEN"
@@ -46,8 +47,11 @@ class ErrorCode(StrEnum):
     RESET_REQUEST_STATE_INVALID = "RESET_REQUEST_STATE_INVALID"  # BE-030：审批状态非法（重复 approve/reject、对非 approved regenerate），409
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"  # 框架 405
     TASK_NOT_FOUND = "TASK_NOT_FOUND"  # 05 §6.2 早有成文，BE-006/007 起初误用了 NOT_FOUND
+    GENERATION_QUOTA_EXCEEDED = "GENERATION_QUOTA_EXCEEDED"  # #156 P1-6：24h 生成次数超限（429）
     PRACTICE_DUPLICATE = "PRACTICE_DUPLICATE"  # BE-012：30 秒内同一生成题重复提交（05 §6.4）
+    PRACTICE_GRADE_UNAVAILABLE = "PRACTICE_GRADE_UNAVAILABLE"  # 选择题标准答案无法解析：fail-closed，不允许客户端自评（409）
     DRAFT_VERSION_CONFLICT = "DRAFT_VERSION_CONFLICT"  # BE-018：草稿乐观锁冲突（05 §6.5b）
+    PASSWORD_CHANGE_CONFLICT = "PASSWORD_CHANGE_CONFLICT"  # #156：并发改密，旧散列已被另一请求改掉（409）
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
 
@@ -131,6 +135,28 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             _body(request, code, str(exc.detail)),
             status_code=exc.status_code,
+        )
+
+    @app.exception_handler(UnicodeEncodeError)
+    async def handle_invalid_unicode(
+        request: Request, exc: UnicodeEncodeError
+    ) -> JSONResponse:
+        # 兜底：schema 已对已知入口做 UTF-8 可编码性校验；其他自由文本字段若带
+        # 孤立 surrogate，会到 SQLite 绑定/日志编码时才炸——按入参错误返回 400，
+        # 不再落成 500（#156 / ARTEX #23/#24）。
+        logger.warning(
+            "非法 Unicode 入参 rid=%s path=%s：%s",
+            getattr(request.state, "request_id", ""),
+            request.url.path,
+            exc,
+        )
+        return JSONResponse(
+            _body(
+                request,
+                ErrorCode.VALIDATION_ERROR,
+                "输入包含无法编码的 Unicode 字符",
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     @app.exception_handler(Exception)

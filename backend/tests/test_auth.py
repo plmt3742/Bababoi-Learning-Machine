@@ -6,6 +6,7 @@ fixture 在 tests/conftest.py。
 """
 from __future__ import annotations
 
+import json
 import time
 from datetime import timedelta
 
@@ -13,9 +14,10 @@ import jwt as pyjwt
 import pytest
 
 from app.core.errors import ApiError, ErrorCode
-from app.core.security import PASSWORD_MAX_BYTES, verify_password
+from app.core.security import PASSWORD_MAX_BYTES, hash_password, verify_password
 from app.db.base import utcnow
 from app.models import User
+from app.services import auth_service
 from app.services.auth_service import LoginRateLimiter
 from tests.conftest import TEST_SECRET, auth_headers, register_user
 
@@ -24,10 +26,15 @@ def _register(client, username: str = "小明_01", password: str = "p@ssw0rd9") 
     return register_user(client, username, password)
 
 
-def test_register_returns_token_and_user(client) -> None:
-    body = _register(client)
-    assert body["token_type"] == "bearer"
-    assert body["access_token"]
+def test_register_returns_user_and_sets_session_cookie(client) -> None:
+    resp = client.post(
+        "/api/v1/auth/register",
+        json={"username": "小明_01", "password": "p@ssw0rd9"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert "access_token" not in body and "token_type" not in body
+    assert resp.cookies.get("bababoi_session")
     assert body["user"]["username"] == "小明_01"
     assert body["user"]["email"] is None
     assert "password_hash" not in body["user"]
@@ -78,7 +85,7 @@ def test_login_success_then_me(client) -> None:
         "/api/v1/auth/login", json={"username": "小明_01", "password": "p@ssw0rd9"}
     )
     assert resp.status_code == 200
-    token = resp.json()["access_token"]
+    token = resp.cookies.get("bababoi_session")
 
     me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
@@ -156,6 +163,10 @@ def test_login_rate_limit_after_five_failures(client) -> None:
     )
     assert limited.status_code == 429
     assert limited.json()["detail"]["code"] == str(ErrorCode.AUTH_RATE_LIMITED)
+    # 429 必须带 Retry-After（CORS 已 expose；前端据此显示冷却）
+    retry_after = limited.headers.get("Retry-After")
+    assert retry_after is not None and retry_after.isdigit()
+    assert 1 <= int(retry_after) <= 60
 
 
 def test_rate_limit_counts_ips_independently() -> None:
@@ -442,3 +453,81 @@ def test_login_unknown_user_still_runs_bcrypt(client, monkeypatch) -> None:
     )
     assert resp.status_code == 401
     assert calls == [auth_service._DUMMY_HASH]
+
+
+def _post_raw_json(client, path: str, payload: dict):
+    """json.dumps 默认 ensure_ascii=True，才能把 chr(0xD800) 作为转义序列发出去。"""
+    return client.post(
+        path,
+        content=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+
+
+def test_login_rejects_unpaired_surrogate_username(client) -> None:
+    """#156 / ARTEX #23：Pydantic 放行孤立 surrogate，数据库绑定时才 500。"""
+    resp = _post_raw_json(
+        client, "/api/v1/auth/login", {"username": chr(0xD800), "password": "x"}
+    )
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == str(ErrorCode.VALIDATION_ERROR)
+
+
+def test_admin_login_rejects_unpaired_surrogate_username(client) -> None:
+    resp = _post_raw_json(
+        client, "/api/v1/admin/auth/login", {"username": chr(0xD800), "password": "x"}
+    )
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == str(ErrorCode.VALIDATION_ERROR)
+
+
+def test_password_reset_rejects_unpaired_surrogate_username(client) -> None:
+    """三个 surrogate 能过 min_length=3，必须在 schema 边界拒绝。"""
+    resp = _post_raw_json(
+        client,
+        "/api/v1/auth/password-reset-requests",
+        {"username": chr(0xD800) * 3},
+    )
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == str(ErrorCode.VALIDATION_ERROR)
+
+
+def test_concurrent_password_change_gets_conflict(client, db) -> None:
+    """两个请求都通过旧密码校验时，CAS 只让一个写成功（#156 / ARTEX #28）。"""
+    body = register_user(client, "race_user_01", "old-pass-1")
+    user_id = body["user"]["id"]
+
+    stale = db()
+    stale_user = stale.get(User, user_id)
+    assert stale_user is not None
+
+    winner = db()
+    winner_user = winner.get(User, user_id)
+    winner_user.password_hash = hash_password("new-pass-1")
+    winner.commit()
+    winner.close()
+
+    with pytest.raises(ApiError) as exc:
+        auth_service.change_password(stale, stale_user, "old-pass-1", "another-pass-1")
+    assert exc.value.code == ErrorCode.PASSWORD_CHANGE_CONFLICT
+    stale.close()
+
+    # 并发赢家的新口令仍然有效，输家没有把它覆盖掉
+    resp = client.post(
+        "/api/v1/auth/login",
+        json={"username": "race_user_01", "password": "new-pass-1"},
+    )
+    assert resp.status_code == 200, resp.text
+
+
+def test_surrogate_password_is_401_not_500(client) -> None:
+    """password 面已安全：UnicodeEncodeError 是 ValueError 子类，verify_password 会吞掉。
+
+    #23 只需要给 username 加严格校验；不要顺手把 password 也改成 400/500。
+    """
+    _register(client, "sur_pw_user")
+    for path in ("/api/v1/auth/login", "/api/v1/admin/auth/login"):
+        resp = _post_raw_json(
+            client, path, {"username": "sur_pw_user", "password": chr(0xD800)}
+        )
+        assert resp.status_code == 401, (path, resp.text)

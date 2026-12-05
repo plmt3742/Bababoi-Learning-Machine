@@ -13,6 +13,7 @@ from app.api.v1 import (
     admin,
     auth,
     drafts,
+    generated_questions,
     health,
     images,
     practice,
@@ -28,8 +29,10 @@ from app.api.v1 import (
 from app.api.v1.settings import router as settings_router
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
+from app.core.http_hardening import register_security_headers
 from app.core.observability import register_observability, setup_logging
 from app.core.rate_limit import validate_rate_limit_config
+from app.core.session import SessionCookieMiddleware
 from app.db.session import SessionLocal
 from app.services import task_worker, vision_job_service, vision_worker
 
@@ -65,19 +68,34 @@ async def lifespan(app: FastAPI):
         vision_worker.stop_workers(vision_stop, vision_threads)
 
 
-app = FastAPI(title=settings.project_name, version=settings.version, lifespan=lifespan)
+_docs_enabled = settings.app_env != "production"
+
+app = FastAPI(
+    title=settings.project_name,
+    version=settings.version,
+    lifespan=lifespan,
+    # 尾斜杠 307 会用请求 Host 拼绝对 Location，未认证即可回显任意域名
+    # （#156 / ARTEX M4）。宁可直接 404，也不做这条重定向。
+    redirect_slashes=False,
+    # P2-19：生产不暴露 schema；本地/测试保留 /docs 方便调试。
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-CSRF-Token"],
     # 跨源直连时浏览器默认读不到 Retry-After（同源/nginx 代理部署不受影响）
-    expose_headers=["Retry-After"],
+    expose_headers=["Retry-After", "X-Total-Count", "X-Truncated"],
 )
 
+app.add_middleware(SessionCookieMiddleware)
 register_observability(app)
+register_security_headers(app)
 register_exception_handlers(app)
 
 app.include_router(health.router, prefix=settings.api_prefix)
@@ -90,6 +108,7 @@ app.include_router(subjects.router, prefix=settings.api_prefix)
 # images 里也有 /questions/from-image，放在 questions 之后，避免抢走 /questions/{id} 的形状
 app.include_router(images.router, prefix=settings.api_prefix)
 app.include_router(tasks.router, prefix=settings.api_prefix)
+app.include_router(generated_questions.router, prefix=settings.api_prefix)
 app.include_router(practice.router, prefix=settings.api_prefix)
 app.include_router(practice.due_router, prefix=settings.api_prefix)
 app.include_router(drafts.router, prefix=settings.api_prefix)

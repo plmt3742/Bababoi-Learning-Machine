@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Message } from '@arco-design/web-vue'
+import { Message, Modal } from '@arco-design/web-vue'
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -19,6 +19,11 @@ import MarkdownRenderer from '../components/common/MarkdownRenderer.vue'
 import QuestionSourceImage from '../components/question/QuestionSourceImage.vue'
 import HomeMascot from '../components/home/HomeMascot.vue'
 import { clearOrbStatus, setOrbStatus, type OrbStatus } from '../composables/useOrbStatus'
+import {
+  buildQuestionTrailCrumbs,
+  clearNavTrail,
+  setNavTrail,
+} from '../composables/useNavTrail'
 import StatusChip from '../components/common/StatusChip.vue'
 import GenerationProgress from '../components/ai/GenerationProgress.vue'
 import GenerationSegments from '../components/ai/GenerationSegments.vue'
@@ -348,6 +353,7 @@ async function loadQuestion(): Promise<void> {
     notFound.value = true
     errorMessage.value = ''
     question.value = null
+    clearNavTrail()
     return
   }
 
@@ -385,6 +391,7 @@ async function loadQuestion(): Promise<void> {
       errorCode.value = apiError.code
       question.value = null
     }
+    clearNavTrail()
   } finally {
     if (token === loadToken) loading.value = false
   }
@@ -427,6 +434,19 @@ async function refreshQuestion(options: { silent?: boolean } = {}): Promise<void
   }
 }
 
+function confirmOverwriteGenerated(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Modal.confirm({
+      title: '覆盖已有相似题？',
+      content: '重新生成会替换现有 3 道相似题，旧题的练习记录会保留。',
+      okText: '重新生成',
+      cancelText: '取消',
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    })
+  })
+}
+
 async function handleGenerate(): Promise<void> {
   const current = question.value
   if (!current || submittingGeneration.value || generationBusy.value) return
@@ -435,7 +455,13 @@ async function handleGenerate(): Promise<void> {
   actionError.value = ''
 
   try {
-    const result = await generateQuestions(current.id)
+    const overwrite = generatedCount.value >= 3
+    if (overwrite && !(await confirmOverwriteGenerated())) return
+    const result = await generateQuestions(current.id, overwrite ? { force: true } : undefined)
+    if (result.reused) {
+      Message.info('已生成过 3 道相似题，本次未重复调用 AI')
+      return
+    }
     const hasSegmentTargets = result.tasks.some((task) => task.target_index !== null)
 
     generationMode.value = hasSegmentTargets ? 'segments' : 'legacy'
@@ -500,7 +526,7 @@ async function handleCancelTask(taskId: number): Promise<void> {
 
   try {
     await cancelTask(taskId)
-    Message.success('已取消排队')
+    Message.success('任务已取消')
     await refreshTasks()
   } catch (cause) {
     actionError.value = normalizeApiError(cause).message
@@ -609,6 +635,7 @@ watch(
 watch(questionId, () => void loadQuestion(), { immediate: true })
 watch(question, (value) => {
   selectedSubject.value = value?.subject ?? ''
+  if (value) setNavTrail(buildQuestionTrailCrumbs(value, { currentQuestion: true }))
 })
 
 onBeforeUnmount(() => {

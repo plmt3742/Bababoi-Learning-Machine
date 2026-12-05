@@ -1,4 +1,4 @@
-import { handleDemoRequest } from '../mock/demo'
+import { getCsrfToken, needsCsrf } from './csrf'
 
 export interface ApiErrorDetail {
   code?: string
@@ -25,8 +25,6 @@ export class ApiError extends Error {
 }
 
 const API_BASE = '/api/v1'
-const TOKEN_KEY = 'bababoi:admin-token'
-const USER_KEY = 'bababoi:admin-user'
 const REQUEST_TIMEOUT_MS = 20_000
 
 export type QueryValue = string | number | boolean | undefined | null
@@ -35,15 +33,6 @@ export interface RequestOptions {
   query?: Record<string, QueryValue>
   redirectOnUnauthorized?: boolean
   timeoutMs?: number
-}
-
-export function getAdminToken(): string {
-  return localStorage.getItem(TOKEN_KEY) ?? ''
-}
-
-export function clearAdminSession(): void {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(USER_KEY)
 }
 
 function adminLoginPath(): string {
@@ -68,6 +57,13 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   return serialized ? `${url}?${serialized}` : url
 }
 
+function retryAfterHint(response: Response, message: string): string {
+  if (response.status !== 429) return message
+  const seconds = Number(response.headers.get('Retry-After'))
+  const base = message || '请求过于频繁，请稍后再试'
+  return Number.isFinite(seconds) && seconds > 0 ? `${base}（请在 ${Math.ceil(seconds)} 秒后重试）` : base
+}
+
 async function readError(response: Response): Promise<ApiError> {
   const body = (await response.json().catch(() => null)) as ApiErrorBody | null
   const detail = body?.detail
@@ -81,7 +77,7 @@ async function readError(response: Response): Promise<ApiError> {
   } else if (typeof detail === 'string' && detail) {
     message = detail
   }
-  return new ApiError(message, response.status, code, requestId)
+  return new ApiError(retryAfterHint(response, message), response.status, code, requestId)
 }
 
 export async function apiFetch(
@@ -89,8 +85,13 @@ export async function apiFetch(
   init: RequestInit = {},
   options: RequestOptions = {},
 ): Promise<Response> {
-  const demoResponse = await handleDemoRequest(path, init, options)
-  if (demoResponse) return demoResponse
+  // Inline build-time constants (not isDemoMode()) so Rollup can prove the
+  // branch dead and drop the demo chunk in production: it carries credentials.
+  if (import.meta.env.DEV && import.meta.env.VITE_ADMIN_DEMO === 'true') {
+    const { handleDemoRequest } = await import('../mock/demo')
+    const demoResponse = await handleDemoRequest(path, init, options)
+    if (demoResponse) return demoResponse
+  }
 
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), options.timeoutMs ?? REQUEST_TIMEOUT_MS)
@@ -99,12 +100,16 @@ export async function apiFetch(
   if (init.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const token = getAdminToken()
-  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (needsCsrf(init.method)) headers.set('X-CSRF-Token', getCsrfToken())
 
   let response: Response
   try {
-    response = await fetch(buildUrl(path, options.query), { ...init, headers, signal: controller.signal })
+    response = await fetch(buildUrl(path, options.query), {
+      ...init,
+      headers,
+      credentials: 'include',
+      signal: controller.signal,
+    })
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === 'AbortError') {
       throw new ApiError('请求超时，请稍后重试', 0)
@@ -115,7 +120,6 @@ export async function apiFetch(
   }
 
   if (response.status === 401 && options.redirectOnUnauthorized !== false) {
-    clearAdminSession()
     if (!isOnLoginPath()) window.location.assign(adminLoginPath())
     throw new ApiError('登录已过期，请重新登录', 401)
   }
@@ -133,7 +137,30 @@ export async function apiRequest<T>(
   return (await response.json()) as T
 }
 
-export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+export interface FileResponse {
+  blob: Blob
+  /** Server's X-Total-Count (full match count before the row cap), when sent. */
+  total: number | null
+  /** Server's X-Truncated: the file only contains the first page of matches. */
+  truncated: boolean
+  /** Content-Disposition filename, when sent. */
+  filename: string | null
+}
+
+function filenameFrom(header: string | null): string | null {
+  if (!header) return null
+  const match = /filename="?([^";]+)"?/.exec(header)
+  return match?.[1] ?? null
+}
+
+export async function apiFile(path: string, options: RequestOptions = {}): Promise<FileResponse> {
   const response = await apiFetch(path, {}, options)
-  return response.blob()
+  const header = response.headers.get('X-Total-Count')
+  const total = header === null ? null : Number(header)
+  return {
+    blob: await response.blob(),
+    total: total !== null && Number.isFinite(total) ? total : null,
+    truncated: response.headers.get('X-Truncated') === 'true',
+    filename: filenameFrom(response.headers.get('Content-Disposition')),
+  }
 }

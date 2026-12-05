@@ -12,7 +12,6 @@ from app.core.config import settings
 from app.db.session import get_session
 from app.models import User
 from app.schemas.question import (
-    GeneratedQuestionOut,
     MasterStatus,
     QuestionCreate,
     QuestionCreateOut,
@@ -22,7 +21,7 @@ from app.schemas.question import (
     QuestionUpdate,
     TaskOut,
 )
-from app.services import question_service
+from app.services import practice_service, question_service
 
 router = APIRouter(prefix="/questions", tags=["questions"])
 
@@ -71,7 +70,7 @@ def list_questions(
     return QuestionPage(items=items, total=total, page=page, page_size=page_size)
 
 
-@router.get("/{question_id}", response_model=QuestionDetail)
+@router.get("/{question_id:int}", response_model=QuestionDetail)
 def get_question(
     question_id: int,
     include: str | None = Query(default=None),
@@ -84,14 +83,15 @@ def get_question(
         TaskOut.model_validate(t) for t in question_service.list_tasks(session, question.id)
     ]
     if include and "generated" in include.split(","):
-        detail.generated_questions = [
-            GeneratedQuestionOut.model_validate(g)
-            for g in question_service.list_generated(session, user.id, question.id)
-        ]
+        detail.generated_questions = practice_service.generated_out(
+            session,
+            user.id,
+            question_service.list_generated(session, user.id, question.id),
+        )
     return detail
 
 
-@router.patch("/{question_id}", response_model=QuestionOut)
+@router.patch("/{question_id:int}", response_model=QuestionOut)
 def update_question(
     question_id: int,
     data: QuestionUpdate,
@@ -102,7 +102,7 @@ def update_question(
     return QuestionOut.model_validate(question)
 
 
-@router.delete("/{question_id}", status_code=204)
+@router.delete("/{question_id:int}", status_code=204)
 def delete_question(
     question_id: int,
     user: User = Depends(get_current_user),

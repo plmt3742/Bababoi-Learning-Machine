@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyDueMasteryGroups,
+  buildDueMasteryGroups,
   extractChoiceAnswerLabel,
   resolveDueReason,
   resolvePracticeShortcut,
+  resolvePracticeSubmitOutcome,
 } from '../src/utils/practice'
 
 describe('extractChoiceAnswerLabel', () => {
@@ -74,6 +77,55 @@ describe('resolvePracticeShortcut', () => {
         submitting: true,
       }),
     ).toBeNull()
+  })
+})
+
+describe('due mastery sync', () => {
+  const dueItems = [
+    { generated_question: { id: 11 }, parent: { id: 101 } },
+    { generated_question: { id: 12 }, parent: { id: 101 } },
+    { generated_question: { id: 21 }, parent: { id: 102 } },
+  ]
+  const results = [
+    { generated_question_id: 11, user_answer: null, is_correct: true, duration_seconds: 1 },
+    { generated_question_id: 12, user_answer: null, is_correct: false, duration_seconds: 1 },
+    { generated_question_id: 21, user_answer: null, is_correct: true, duration_seconds: 1 },
+    { generated_question_id: 99, user_answer: null, is_correct: true, duration_seconds: 1 },
+  ]
+
+  it('groups a mixed round by parent and ignores unknown generated questions', () => {
+    expect(buildDueMasteryGroups(results, dueItems)).toEqual([
+      { parentId: 101, status: 'reviewing' },
+      { parentId: 102, status: 'mastered' },
+    ])
+  })
+
+  it('reports the synced count and stops at the first failed parent', async () => {
+    const calls: Array<[number, string]> = []
+    const outcome = await applyDueMasteryGroups(
+      [
+        { parentId: 101, status: 'reviewing' },
+        { parentId: 102, status: 'mastered' },
+      ],
+      async (parentId, status) => {
+        calls.push([parentId, status])
+        if (parentId === 102) throw new Error('network')
+      },
+    )
+
+    expect(calls).toEqual([
+      [101, 'reviewing'],
+      [102, 'mastered'],
+    ])
+    expect(outcome.synced).toBe(1)
+    expect(outcome.failedParentId).toBe(102)
+    expect(outcome.error).toBeInstanceOf(Error)
+  })
+
+  it('treats a duplicate practice record as already recorded', () => {
+    expect(resolvePracticeSubmitOutcome('PRACTICE_DUPLICATE')).toBe('advance')
+    expect(resolvePracticeSubmitOutcome('NETWORK_ERROR')).toBe('retry')
+    expect(resolvePracticeSubmitOutcome(null)).toBe('retry')
   })
 })
 

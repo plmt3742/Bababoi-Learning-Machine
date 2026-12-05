@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 status: active
 read_when: 新建文件/目录前；review 目录结构时；agent 不确定文件该放哪时
 ---
@@ -59,18 +59,20 @@ BababoiLearningMachine/
 │   │   └── seed_admin.py                   # ADM-002：创建/提升管理员（无默认口令，生产拒跑）
 │   ├── app/
 │   │   ├── main.py                # 装配路由 + 启动恢复（reset_stale_running）+ 拉起 worker
-│   │   ├── core/                  # config / security / errors / observability / rate_limit
+│   │   ├── core/                  # config / security / session（Cookie+CSRF） / errors / observability / rate_limit / http_hardening
 │   │   ├── db/                    # base / session
 │   │   ├── models/                # user / question / subject / generation / records / draft / cache / vision / admin
-│   │   ├── schemas/               # auth / question / subject / image / practice / drafts / stats / settings / vision / admin
+│   │   ├── schemas/               # auth / question / subject / image / practice / drafts / stats / settings / vision / admin / text
 │   │   ├── api/v1/                # health / auth / deps / questions / subjects / tasks / practice / images / drafts / stats / settings / admin/
-│   │   │                          # admin/：auth（登录公开）/ read（内容/任务/日志只读）/ write（审批/内容治理）
+│   │   │                          # / generated_questions（单题详情/重生成）
+│   │   │                          # admin/：auth（登录公开）/ read（内容/任务/日志只读）/ write（审批/内容治理/用户与任务写/导出/告警）
 │   │   ├── services/              # auth_service / question_service / task_service / task_worker
-│   │   │                          # / vision_job_service / vision_worker
+│   │   │                          # / vision_job_service / vision_worker / generated_question_service
 │   │   │                          # / practice_service + image_service / extraction_service / ai_log
 │   │   │                          # / draft_service / stats_service / audit_service / admin_auth_service
 │   │   │                          # / subject_service（书目目录：新增/计数/删书归待分类）
 │   │   │                          # / admin_serializers / admin_stats_service / admin_actions
+│   │   │                          # / admin_write_service（用户/任务/AI raw/告警/导出）
 │   │   │                          # / password_reset_service（BE-030 申请/审批/临时密码）
 │   │   ├── ai/                    # client / prompts / parser / pipeline / validator / errors
 │   │   └── utils/                 # client_ip（反代后取真实来源 IP）/ admin_time（UTC+8 展示格式）/ search（LIKE 转义）
@@ -163,21 +165,21 @@ BababoiLearningMachine/
 │   │   ├── api/                   # HTTP 客户端、端点、类型（含 questions/subjects 书目目录）
 │   │   ├── assets/                # 图片/字体等静态资源
 │   │   ├── components/
-│   │   │   ├── layout/            # AppShell/AppTopBar/BrandMark/navigation（Calm 顶部 appbar，无 sidebar）
+│   │   │   ├── layout/            # AppShell/AppTopBar/NavTrail/BrandMark/navigation（Calm 顶部 appbar，无 sidebar；NavTrail 展示当前书目/题目层级）
 │   │   │   ├── question/          # QuestionCard/TagList/QuestionBookShelf（3D 书架入口 + 书目管理：新增学科/删除到待分类）/QuestionBookDetail（3D 书本详情）/QuestionEntryRow（错题行，首页与错题本共用）/QuestionStemPreview（题干摘要，KaTeX 安全渲染）/QuestionSourceImage（图片题原图+大图）/image/ImageIntakeStage（图片录入三阶段过场）/IntakeChoiceStage（录入方式光球选择）/MathInserter（符号插入器）/MathEditor（渲染态↔源码态混合输入）
 │   │   │   ├── practice/          # PracticeQuestionCard/PracticeResultPanel/DueReviewRow（宽行待复习卡）/PracticeLaunchHero（今日队列 + 开始混刷）
 │   │   │   ├── stats/             # StatInsightHero（掌握率洞察）/StatsSkeleton/WeakPointList（宽行薄弱点卡）
 │   │   │   ├── ai/                # AIGenerationPanel/StreamStatus
 │   │   │   ├── upload/            # ImageInput/图片预览/拍照相册入口
 │   │   │   └── common/            # EmptyState/ErrorState/Loading/SectionHead（3px 主蓝 + mono 编号的区块头）/CursorOrb
-│   │   ├── composables/           # useAuth/useSSE/useImagePicker/usePagination/useCursorOrb/useOrbStatus（全局光球状态源）
+│   │   ├── composables/           # useAuth/useSSE/useImagePicker/usePagination/useCursorOrb/useOrbStatus（全局光球状态源）/useNavTrail（顶栏层级面包屑）
 │   │   ├── router/
 │   │   ├── stores/
 │   │   ├── styles/                # tokens/arco/global
 │   │   ├── types/
-│   │   ├── utils/                 # markdown/sanitize/format/error/notebook（3D 本子）/questionBooks（学科书架聚合）/questionStats（近 7 天柱形与薄弱学科）
-│   │   └── views/                 # 页面（错题本页管理书目；详情页所属错题本切换）
-│   ├── tests/                     # Vitest 单测
+│   │   ├── utils/                 # markdown/sanitize/format/error/password/passwordReset（FE-040 密码申请校验）/authGuard（登录/改密门禁决策）/redirect（安全回跳）/notebook（3D 本子）/questionBooks（学科书架聚合）/questionStats（近 7 天柱形与薄弱学科）
+│   │   └── views/                 # 页面（ForgotPasswordView/FE-040 找回密码；错题本页管理书目；详情页所属错题本切换）
+│   ├── tests/                     # Vitest 单测（含 forgot-password/api-errors/auth-guard）
 │   └── e2e/                       # Playwright
 ├── admin/                         # 内部运维台（独立 Vue 3 + Vite + TS + Arco；ADR-005/009）
 │   ├── package.json
@@ -189,7 +191,8 @@ BababoiLearningMachine/
 │   │   ├── router/                # base=/admin/；route: /login、/、/users、/password-requests、/questions、/tasks、/ai-logs、/audit、/alerts、/system
 │   │   ├── stores/                # 独立 admin auth（bababoi:admin-token）
 │   │   ├── layouts/               # AdminShell
-│   │   ├── components/            # KPI card/DataTable/StatusTag/ConfirmWithReason
+│   │   ├── components/            # AdminPageHeader/AppIcon/MetricCard/StatusTag/TrendChart/MarkdownContent
+│   │   ├── utils/                 # markdown + latex（与 frontend 同源的渲染管线）、plainText（列表摘要去标记）
 │   │   └── views/                 # Login/Dashboard/Users/PasswordRequests/Questions/Tasks/AiLogs/Audit/Alerts/System
 │   └── README.md
 ├── backend/
@@ -245,7 +248,7 @@ BababoiLearningMachine/
 | `docs/adr/` | 不可逆/跨模块决策 | 日常小决定 |
 | `docs/interaction/` | 交互参考 demo（历史参考，非契约） | 业务代码、API 字段定义 |
 | `admin/` | 内部运维台（独立 Vue app，进入 11.29 演示）：总览/用户/内容/任务/AI 日志/审计/密码申请 | 学生端功能、教师端、密钥、完整 RBAC |
-| `frontend/src/api/` | Axios 实例、端点函数、请求/响应类型 | 业务组件、页面状态 |
+| `frontend/src/api/` | Axios 实例、端点函数、请求/响应类型、CSRF Cookie 读取（`csrf.ts`） | 业务组件、页面状态 |
 | `frontend/src/components/` | 可复用展示/交互组件 | 页面级数据请求（放 views/composables） |
 | `frontend/src/components/common/` | 共享 UI（PageHeader/Empty/Error/Loading/Markdown/Tag/CursorOrb 光标光球） | 业务组件、API 调用 |
 | `frontend/src/components/home/` | 首页工作台、7 天曲线、3D 小纸（Three.js） | 页面级数据请求（放 views/composables） |

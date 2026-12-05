@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.db.base import utcnow
 from app.models import GeneratedQuestion, PracticeRecord, Question
+from app.utils.choice_answer import parse_choice_answer
 from tests.conftest import auth_headers, register_user
 
 
@@ -57,6 +58,62 @@ def _post(client, token, **overrides) -> dict:
     return client.post("/api/v1/practice-records", json=body, headers=auth_headers(token))
 
 
+def _create_choice_generated(db, user, answer_md: str) -> int:
+    _, user_id = user
+    with db() as s:
+        parent = Question(
+            user_id=user_id,
+            subject="数学",
+            content_md="1+1=?",
+            question_type="choice",
+            options=[
+                {"label": "A", "text": "1"},
+                {"label": "B", "text": "2"},
+            ],
+        )
+        s.add(parent)
+        s.flush()
+        gq = GeneratedQuestion(
+            parent_question_id=parent.id,
+            user_id=user_id,
+            content_md="2+2=?",
+            answer_md=answer_md,
+            explanation_md="",
+            question_type="choice",
+            options=[
+                {"label": "A", "text": "3"},
+                {"label": "B", "text": "4"},
+            ],
+        )
+        s.add(gq)
+        s.commit()
+        return gq.id
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("选 B", "B"),
+        ("选项B", "B"),
+        ("选项 B", "B"),
+        ("答案：C", "C"),
+        ("答案是：C", "C"),
+        ("答案是C", "C"),
+        ("**D**", "D"),
+        ("（B）", "B"),
+        ("D（$1$）", "D"),
+        ("A（$\\frac{\\sqrt{\\pi}}{4}$）", "A"),
+        ("(A) $\\frac{\\sqrt{\\pi}}{4}$", "A"),
+        ("b", "B"),
+        ("b（1）", "B"),
+        ("因为 A 正确", None),
+        ("\\frac{1}{2}", None),
+    ],
+)
+def test_parse_choice_answer(raw: str, expected: str | None) -> None:
+    assert parse_choice_answer(raw) == expected
+
+
 def test_create_and_get_record(client, db, user, generated_question) -> None:
     token, _ = user
     resp = _post(client, token)
@@ -64,7 +121,9 @@ def test_create_and_get_record(client, db, user, generated_question) -> None:
     body = resp.json()
     assert body["generated_question_id"] == generated_question.id
     assert body["is_correct"] is True
+    assert body["grading_source"] == "client"
     assert body["duration_seconds"] == 45
+    assert body["error_reason"] is None
 
     page = client.get(
         "/api/v1/practice-records",
@@ -151,3 +210,94 @@ def test_record_on_regenerated_old_question_is_gone(client, db, user, generated_
     resp = _post(client, token)
     assert resp.status_code == 404
     assert resp.json()["detail"]["code"] == "NOT_FOUND"
+
+
+def test_choice_grade_overrides_client_claim(client, db, user) -> None:
+    """#156 P2-16：选择题按标准答案判定，学生自报的 is_correct 会被覆写。"""
+    token, user_id = user
+    with db() as s:
+        parent = Question(
+            user_id=user_id,
+            subject="数学",
+            content_md="1+1=?",
+            question_type="choice",
+            options=[
+                {"label": "A", "text": "1"},
+                {"label": "B", "text": "2"},
+            ],
+        )
+        s.add(parent)
+        s.flush()
+        gq = GeneratedQuestion(
+            parent_question_id=parent.id,
+            user_id=user_id,
+            content_md="2+2=?",
+            answer_md="选 B",
+            explanation_md="",
+            question_type="choice",
+            options=[
+                {"label": "A", "text": "3"},
+                {"label": "B", "text": "4"},
+            ],
+        )
+        s.add(gq)
+        s.commit()
+        gq_id = gq.id
+
+    resp = _post(
+        client,
+        token,
+        generated_question_id=gq_id,
+        user_answer="A",
+        is_correct=True,
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["is_correct"] is False
+    assert body["grading_source"] == "server"
+
+
+    assert body["is_correct"] is False
+    assert body["grading_source"] == "server"
+
+
+def test_choice_grade_normalizes_wrapped_answer(client, db, user) -> None:
+    """带全角/半角括号或公式包裹的答案也要能判分，不能退回客户端自评。"""
+    token, _ = user
+    gq_id = _create_choice_generated(db, user, answer_md="（B）")
+
+    resp = _post(client, token, generated_question_id=gq_id, user_answer="A", is_correct=True)
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["is_correct"] is False
+    assert body["grading_source"] == "server"
+
+
+def test_choice_grade_fails_closed_on_unparseable_answer(client, db, user) -> None:
+    """标准答案解析不出来时拒绝判分，不能接受客户端自报的 is_correct。"""
+    token, _ = user
+    gq_id = _create_choice_generated(db, user, answer_md="见解析")
+
+    resp = _post(client, token, generated_question_id=gq_id, user_answer="A", is_correct=True)
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["detail"]["code"] == "PRACTICE_GRADE_UNAVAILABLE"
+    with db() as s:
+        assert s.scalar(select(PracticeRecord.id)) is None
+
+
+def test_error_reason_is_optional_and_validated(client, db, user, generated_question) -> None:
+    """#127：错因标签只接受四个枚举值，缺省 NULL，非法值按校验错误拒绝。"""
+    token, _ = user
+    first = _post(client, token, is_correct=False, error_reason="stuck")
+    assert first.status_code == 201, first.text
+    assert first.json()["error_reason"] == "stuck"
+
+    invalid = _post(
+        client,
+        token,
+        is_correct=False,
+        error_reason="too_hard",
+        user_answer="另一份作答",
+    )
+    assert invalid.status_code == 400, invalid.text
+    assert invalid.json()["detail"]["code"] == "VALIDATION_ERROR"

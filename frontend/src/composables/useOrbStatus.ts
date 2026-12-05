@@ -27,23 +27,32 @@ const PRIORITY: Record<CursorOrbMode, number> = {
 
 const TRANSIENT_MODES = new Set<CursorOrbMode>(['success', 'error'])
 
+const sources = reactive(new Map<string, OrbStatus>())
+
+export function pickOrbStatus(candidates: Iterable<OrbStatus>): OrbStatus {
+  let best: OrbStatus | null = null
+  for (const candidate of candidates) {
+    if (!best || PRIORITY[candidate.mode] >= PRIORITY[best.mode]) best = candidate
+  }
+  return best ?? IDLE
+}
+
 interface Candidate {
   source: string
   status: OrbStatus
   key: string
 }
 
-const sources = reactive(new Map<string, OrbStatus>())
-
 function pickCandidate(allowTransient: boolean): Candidate | null {
-  let best: Candidate | null = null
+  const candidates = allowTransient
+    ? sources.values()
+    : [...sources.values()].filter((status) => !TRANSIENT_MODES.has(status.mode))
+  const best = pickOrbStatus(candidates)
+  if (best === IDLE) return null
   for (const [source, status] of sources) {
-    if (!allowTransient && TRANSIENT_MODES.has(status.mode)) continue
-    if (!best || PRIORITY[status.mode] >= PRIORITY[best.status.mode]) {
-      best = { source, status, key: `${source}:${status.mode}` }
-    }
+    if (status === best) return { source, status, key: `${source}:${status.mode}` }
   }
-  return best
+  return null
 }
 
 const top = computed(() => pickCandidate(true))

@@ -19,6 +19,26 @@
 └── .env      # 密钥，chmod 600；不进仓库
 ```
 
+## 2026-12-04 安全加固上线注意（#156）
+
+- **nginx.conf 需同步到宿主机**：新增了安全响应头（所有带 `add_header` 的 location 各自配置，不继承 server 级）、点文件 `404`、`server_tokens off`、管理端 `/admin/*` 与 `/health` 路由，以及 SPA 路由白名单（白名单外真实 404）。改完 `nginx -t && systemctl reload nginx`。
+- **ACME 验证路径**：`/.well-known/acme-challenge/<token>` 由 `location ^~ /.well-known/` 直接读 `/srv/bababoi/web`，不会被 SPA 白名单或点文件 404 吃掉；certbot 续期前先确认该目录可写。
+- **`server_name _` 只是 IP 直连阶段的占位**：绑定域名后改成实际域名（Host 白名单），并清理系统 stock server block（见下节）。
+- **新增 `TASK_STALE_RUNNING_S`**（默认 180s）：必须大于 `TASK_HARD_TIMEOUT_S`（默认 120s），否则后端启动校验会直接失败。`.env.example` 已补。
+- **`/api/v1/health` body 变了**：从 `{status, version, db}` 收敛为 `{status}`（仍靠 200/503 探活）；外部监控若解析旧字段需同步。`/ready` 也去掉了 version，保留 `checks`。
+- **429 带 `Retry-After`**：前端/脚本可按它显示冷却；CORS 已 expose。
+- HSTS 暂未启用（纯 HTTP）；HTTPS 上线后要逐个带 `add_header` 的 location 加，不能只加在 server 级。
+
+### 清理系统 nginx 的 stock server block（一次性）
+
+系统 `/etc/nginx/nginx.conf` 在 `include /etc/nginx/conf.d/*.conf;` 之后还有一个默认的
+`server { listen 80; server_name _; root /usr/share/nginx/html; }`。它和本站重名，
+`nginx -t` 会报 `conflicting server name "_"`。实际流量一直进 conf.d 的 bababoi
+（include 在前，是 80 端口的默认 server），这个警告只是噪音。
+
+建议备份后把 `/etc/nginx/nginx.conf` 里那段 stock `server { ... }` 注释掉（不要动
+`include /etc/nginx/conf.d/*.conf;`），再 `nginx -t && systemctl reload nginx`。
+
 ## 阿里云（国内网络）要额外做的三件事
 
 - **Docker 镜像加速**：控制台「容器镜像服务 → 镜像加速器」拿专属地址，写进 `/etc/docker/daemon.json` 的 `registry-mirrors` 后 `systemctl restart docker`。Dockerfile 用的是 `python:3.13-slim`（Docker Hub），没配加速器大概率拉不动。
@@ -51,6 +71,9 @@
    cp /srv/bababoi/repo/deploy/.env.example /srv/bababoi/.env
    chmod 600 /srv/bababoi/.env
    # 填 JWT_SECRET（≥32 字节）、DEMO_PASSWORD、CORS_ORIGINS=["http://<IP>"]
+   # 会话走 HttpOnly Cookie（#156 P2-15）：HTTPS 上线后把 SESSION_COOKIE_SECURE=true；
+   # 纯 HTTP staging 保持 false，否则浏览器不会回传 Cookie、直接登不上。
+   # JWT_SECRET 轮换会让所有会话失效，按“改密 + 通知”窗口执行。
    # TRUSTED_PROXIES 保持 JSON 数组，且必须含后端看到的对端网段（Docker 下是网桥网关，
    # 支持 CIDR，例如 ["127.0.0.1", "172.16.0.0/12"]）；只写 127.0.0.1 会让限流变全站一个桶
    ```
@@ -155,7 +178,7 @@ ls -lh /srv/bababoi/backup/
 
 ## 验收
 
-- `http://<IP>/api/v1/health`、`/ready` 200；`ready.checks.db == "ok"`
+- `http://<IP>/api/v1/health`、`http://<IP>/api/v1/ready` 200；`ready.checks.db == "ok"`
 - 首页能开，`/questions/3` 刷新不 404
 - student01 登录；刷新仍在线
 - 传一张手机实拍多题图 → ≥4 条；同一张再传一次走缓存（`vision_extract_cache.hit_count` 有值）
@@ -172,3 +195,46 @@ ls -lh /srv/bababoi/backup/
 - **mock 期缓存不与真 Key 互通**：缓存键含 model（mock 记 `"mock"`），切真 Key 后第一次识图必慢、第二次才命中。
 - **容器以 root 运行**：`/srv/bababoi/data` 里的文件属主是 root，宿主机备份要 sudo；将来改非 root 用户必须先 `chown -R` 数据目录。
 - 11.14 前必须有可访问地址；11.28 冻结部署。
+
+## SPA 路由白名单（issue #156 P1-11）
+
+白名单已落在 `deploy/nginx.conf`：只对下面这些真实路由回 `index.html`，其余路径（如 `/debug`、`/admin/debug`、`/backup.zip`）返回真实 404。静态资源 `assets/`、`admin/assets/`、`favicon.svg` 单独放行。
+
+学生端（`frontend/src/router/index.ts`，部署在 `/`）：
+
+- `/login`、`/forgot-password`
+- `/`、`/questions`、`/questions/new`、`/questions/print`、`/questions/:id`、`/questions/:id/edit`
+- `/tasks`、`/practice`、`/practice/:id`、`/stats`、`/settings`
+- 兜底 `/:pathMatch(.*)*` 是应用内 404 页；nginx 白名单会先返回真实 404，应用内 404 页不会渲染
+
+管理端（`admin/src/router/index.ts`，base `/admin/`）：
+
+- `/admin/login`
+- `/admin/`、`/admin/users`、`/admin/password-requests`、`/admin/questions`、`/admin/tasks`、`/admin/ai-logs`、`/admin/audit`、`/admin/alerts`、`/admin/system`
+- 兜底 `/admin/:pathMatch(.*)*` 重定向到 `/admin/`；nginx 白名单会先返回真实 404，该重定向不会执行
+
+白名单骨架（完整版含安全头/缓存/反向代理，见 `deploy/nginx.conf`）：
+
+```nginx
+location ~ /\.(?!well-known) { return 404; }
+location ^~ /.well-known/ { root /srv/bababoi/web; try_files $uri =404; }
+location = /            { try_files /index.html =404; add_header Cache-Control "no-cache"; }
+location = /favicon.svg { try_files /favicon.svg =404; }
+location /assets/       { add_header Cache-Control "no-cache"; }
+
+location ~ ^/(login|forgot-password|questions|tasks|practice|stats|settings)(/.*)?$ {
+    try_files $uri /index.html;
+}
+
+location = /admin     { return 301 /admin/; }
+location = /admin/    { try_files /admin/index.html =404; add_header Cache-Control "no-cache"; }
+location /admin/assets/ { add_header Cache-Control "no-cache"; }
+location ~ ^/admin/(login|users|password-requests|questions|tasks|ai-logs|audit|alerts|system)(/.*)?$ {
+    try_files $uri /admin/index.html;
+}
+
+location / { return 404; }
+```
+
+> 注意：管理端不能再用 `location /admin/` 做兜底，否则 `/admin/debug` 也会回
+> index.html；必须按上面的已知路由前缀白名单。学生端同理。

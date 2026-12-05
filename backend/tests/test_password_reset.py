@@ -45,7 +45,7 @@ def _user(db, username: str) -> User:
 
 
 def _approve(client, headers, request_id: int, **payload):
-    body = {"reason": "已核验身份", "verified": True, "delivery_channel": "wechat"}
+    body = {"reason": "已核验身份", "admin_confirmed": True, "delivery_channel": "wechat"}
     body.update(payload)
     return client.post(f"{ADMIN_REQUESTS}/{request_id}/approve", json=body, headers=headers)
 
@@ -185,7 +185,7 @@ def test_approve_issues_temp_password_and_forces_change(client, db):
     assert login.json()["must_change_password"] is True
 
     # 临时密码登录后被门禁挡住业务接口，但 /auth/me 与 /auth/logout 放行
-    temp_token = login.json()["access_token"]
+    temp_token = login.cookies.get("bababoi_session")
     assert client.get("/api/v1/questions", headers=auth_headers(temp_token)).status_code == 403
     assert client.get("/api/v1/auth/me", headers=auth_headers(temp_token)).status_code == 200
     assert client.post("/api/v1/auth/logout", headers=auth_headers(temp_token)).status_code == 204
@@ -219,11 +219,11 @@ def test_approve_issues_temp_password_and_forces_change(client, db):
     assert user.password_hash != body["temporary_password"]
 
 
-def test_approve_requires_verified_flag(client, db):
+def test_approve_requires_admin_confirmed_flag(client, db):
     register_user(client, username="stu04")
     _submit(client, "stu04")
     row = _only_request(db)
-    resp = _approve(client, admin_headers(client, db), row.id, verified=False)
+    resp = _approve(client, admin_headers(client, db), row.id, admin_confirmed=False)
     assert resp.status_code == 400
     assert resp.json()["detail"]["code"] == "VALIDATION_ERROR"
 
@@ -389,7 +389,7 @@ def test_regenerate_after_used_is_409(client, db):
     login = client.post(
         "/api/v1/auth/login", json={"username": "stu_used", "password": temp_password}
     )
-    token = login.json()["access_token"]
+    token = login.cookies.get("bababoi_session")
     changed = client.post(
         "/api/v1/auth/change-password",
         json={"current_password": temp_password, "new_password": "settled-pass-1"},
@@ -426,7 +426,7 @@ def test_expired_temp_password_blocks_login_and_business_but_not_me_or_logout(cl
         "/api/v1/auth/login", json={"username": "stu10", "password": temp_password}
     )
     assert login.status_code == 200
-    token = login.json()["access_token"]
+    token = login.cookies.get("bababoi_session")
 
     session = db()
     try:

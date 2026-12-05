@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { IconEye, IconEyeInvisible, IconLock, IconPoweroff } from '@arco-design/web-vue/es/icon'
 import HomeMascot from '../components/home/HomeMascot.vue'
 import ChangePasswordCard from '../components/settings/ChangePasswordCard.vue'
@@ -33,6 +33,7 @@ const FIELD_IDS: Record<AiSettingsField, string> = {
 
 const FIELD_ORDER: AiSettingsField[] = ['provider', 'model', 'base_url', 'api_key']
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
@@ -77,6 +78,7 @@ const accountStatus = computed(() => (auth.isAuthenticated ? '已登录' : '未�
 const accountEmail = computed(() => user.value?.email || '未填写')
 const accountCreatedText = computed(() => formatSettingsTime(user.value?.created_at ?? null))
 const configured = computed(() => settings.value?.configured === true)
+const forcePasswordChange = computed(() => auth.mustChangePassword)
 const canReuseKey = computed(
   () => configured.value && form.provider === (settings.value?.provider ?? form.provider),
 )
@@ -85,6 +87,7 @@ const updatedText = computed(() => formatSettingsTime(settings.value?.updated_at
 const preferenceUpdatedText = computed(() => formatSettingsTime(preferenceUpdatedAt.value))
 
 const keyStateLabel = computed(() => {
+  if (forcePasswordChange.value) return '改密后可用'
   if (loading.value) return '读取中'
   if (loadError.value) return '读取失败'
   if (byokUnavailable.value) return '未启用'
@@ -92,6 +95,7 @@ const keyStateLabel = computed(() => {
 })
 
 const preferenceStateLabel = computed(() => {
+  if (forcePasswordChange.value) return '改密后可用'
   if (preferenceLoading.value) return '读取中'
   if (preferenceError.value) return '读取失败'
   if (preferenceUnavailable.value) return '未启用'
@@ -309,6 +313,12 @@ async function handleSave(): Promise<void> {
       text: '个人 API Key 已保存；输入框已清空，前端只保留服务端返回的脱敏值。',
     }
   } catch (cause) {
+    const apiError = normalizeApiError(cause)
+    if (apiError.status === 503) {
+      settings.value = null
+      byokUnavailable.value = true
+      return
+    }
     feedback.value = { tone: 'danger', text: errorText(cause) }
   } finally {
     saving.value = false
@@ -360,9 +370,22 @@ function handleLogout(): void {
   void router.push('/login')
 }
 
+function scrollToSecurity(): void {
+  document.getElementById('settings-security')?.scrollIntoView({ block: 'start' })
+}
+
 onMounted(() => {
+  if (forcePasswordChange.value) {
+    loading.value = false
+    preferenceLoading.value = false
+    void nextTick(scrollToSecurity)
+    return
+  }
+
   void loadSettings()
   void loadPreferences()
+
+  if (route.query.password === 'change') void nextTick(scrollToSecurity)
 })
 
 onBeforeUnmount(() => {
@@ -436,7 +459,7 @@ onBeforeUnmount(() => {
         <a class="hero__side-link" href="#settings-account">查看账号资料 →</a>
       </aside>
 
-      <aside class="hero__side hero__side--right" aria-label="AI 接入摘要">
+      <aside v-if="!forcePasswordChange" class="hero__side hero__side--right" aria-label="AI 接入摘要">
         <p class="hero__side-label">AI 接入</p>
         <p class="hero__side-value">
           <b>{{ keyStateLabel }}</b>
@@ -448,15 +471,28 @@ onBeforeUnmount(() => {
       </aside>
     </header>
 
+    <div
+      v-if="forcePasswordChange"
+      class="settings-alert settings-alert--password"
+      role="alert"
+    >
+      <span class="settings-alert__mark" aria-hidden="true"></span>
+      <div class="settings-alert__body">
+        <p>当前使用临时密码，需先设置新密码才能继续使用其他功能。</p>
+        <a class="btn btn--primary btn--sm" href="#settings-security">立即修改密码</a>
+      </div>
+    </div>
+
     <nav class="settings-toc" aria-label="本页导航">
       <span class="settings-toc__label">本页</span>
-      <a href="#settings-preference"><b>01</b>生成偏好</a>
+      <a v-if="!forcePasswordChange" href="#settings-preference"><b>01</b>生成偏好</a>
       <a href="#settings-account"><b>02</b>账号资料</a>
       <a href="#settings-security"><b>03</b>安全</a>
-      <a href="#settings-ai"><b>04</b>AI 接入</a>
+      <a v-if="!forcePasswordChange" href="#settings-ai"><b>04</b>AI 接入</a>
     </nav>
 
     <section
+      v-if="!forcePasswordChange"
       id="settings-preference"
       class="settings-section"
       aria-labelledby="settings-preference-title"
@@ -613,11 +649,16 @@ onBeforeUnmount(() => {
           <span class="section-head__en">Security</span>
         </header>
 
-        <ChangePasswordCard />
+        <ChangePasswordCard :forced="forcePasswordChange" />
       </section>
     </div>
 
-    <section id="settings-ai" class="settings-section" aria-labelledby="settings-ai-title">
+    <section
+      v-if="!forcePasswordChange"
+      id="settings-ai"
+      class="settings-section"
+      aria-labelledby="settings-ai-title"
+    >
       <header class="section-head">
         <span class="section-head__no" aria-hidden="true">04</span>
         <h2 id="settings-ai-title">AI 接入</h2>
@@ -1570,6 +1611,13 @@ onBeforeUnmount(() => {
   border-color: var(--color-success-border);
   background: var(--color-success-soft);
   color: var(--color-success-text);
+}
+
+.settings-alert--password {
+  margin-top: 16px;
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
 }
 
 .settings-alert__mark {

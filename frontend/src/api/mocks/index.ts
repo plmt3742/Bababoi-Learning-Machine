@@ -17,6 +17,7 @@ import type {
   ImageUploadResult,
   LoginPayload,
   MasteryStatus,
+  PasswordResetSubmitPayload,
   PreferenceSettings,
   PracticeRecord,
   PracticeRecordCreate,
@@ -343,24 +344,22 @@ function createMockImageUrl(file: File): string {
   }
 }
 
-function issueToken(user: MockUser): string {
-  return `mock-token-${user.id}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
-}
-
 function toPublicUser(user: MockUser): User {
   return {
     id: user.id,
     username: user.username,
     email: user.email,
     created_at: user.created_at,
+    role: user.role,
+    must_change_password: user.must_change_password,
+    temp_password_expires_at: user.temp_password_expires_at ?? null,
   }
 }
 
 function authResponse(user: MockUser): AuthResponse {
   return {
-    access_token: issueToken(user),
-    token_type: 'bearer',
     user: toPublicUser(user),
+    must_change_password: user.must_change_password,
   }
 }
 
@@ -408,24 +407,9 @@ function isHttpsUrl(value: string): boolean {
   }
 }
 
-function authorizedUser(config: AxiosRequestConfig, state: MockState): MockUser | null {
-  const headers: unknown = config.headers
-  if (!isRecord(headers)) return null
-
-  const getHeader = headers.get
-  const raw: unknown =
-    typeof getHeader === 'function'
-      ? getHeader.call(headers, 'Authorization')
-      : (headers.Authorization ?? headers.authorization)
-
-  const header = Array.isArray(raw) ? raw[0] : raw
-  if (typeof header !== 'string' || !header.startsWith('Bearer ')) return null
-
-  const match = /^mock-token-(\d+)-[a-z0-9]+$/i.exec(header.slice('Bearer '.length))
-  if (!match) return null
-
-  const userId = Number.parseInt(match[1], 10)
-  return state.users.find((user) => user.id === userId) ?? null
+function authorizedUser(_config: AxiosRequestConfig, state: MockState): MockUser | null {
+  if (state.sessionUserId === null) return null
+  return state.users.find((user) => user.id === state.sessionUserId) ?? null
 }
 
 function ensureTags(state: MockState, names: string[]): QuestionTag[] {
@@ -954,8 +938,12 @@ export function setupMocks(): void {
     if (body.password.length < 8) {
       return apiError(400, 'VALIDATION_ERROR', '密码至少 8 位')
     }
-    if (state.users.some((user) => user.username === username)) {
-      return apiError(409, 'USERNAME_TAKEN', '用户名已被使用')
+    if (
+      state.users.some(
+        (user) => user.username.toLowerCase() === username.toLowerCase(),
+      )
+    ) {
+      return apiError(409, 'USERNAME_TAKEN', '用户名已被占用（用户名不区分大小写）')
     }
 
     const user: MockUser = {
@@ -964,9 +952,12 @@ export function setupMocks(): void {
       password: body.password,
       email: body.email?.trim() || null,
       created_at: nowIso(),
+      role: 'student',
+      must_change_password: false,
     }
     state.nextUserId += 1
     state.users.push(user)
+    state.sessionUserId = user.id
 
     return [200, authResponse(user)]
   })
@@ -978,13 +969,30 @@ export function setupMocks(): void {
     }
 
     const user = state.users.find(
-      (item) => item.username === body.username.trim() && item.password === body.password,
+      (item) =>
+        item.username.toLowerCase() === body.username.trim().toLowerCase() &&
+        item.password === body.password,
     )
     if (!user) {
       return apiError(401, 'AUTH_INVALID_CREDENTIALS', '用户名或密码错误')
     }
+    state.sessionUserId = user.id
 
     return [200, authResponse(user)]
+  })
+
+  adapter.onPost('/auth/logout').reply(() => {
+    state.sessionUserId = null
+    return [204]
+  })
+
+  // FE-040：公开密码申请在 mock 下也返回固定 202，不区分账号是否存在。
+  adapter.onPost('/auth/password-reset-requests').reply((config) => {
+    const body = readBody<PasswordResetSubmitPayload>(config)
+    if (!body || typeof body.username !== 'string' || body.username.trim().length < 3) {
+      return apiError(400, 'VALIDATION_ERROR', '请填写用户名')
+    }
+    return [202, { message: '如果账号存在，申请已提交' }]
   })
 
   adapter.onGet('/auth/me').reply((config) => {
@@ -1658,7 +1666,9 @@ export function setupMocks(): void {
       generated_question_id: body.generated_question_id,
       user_answer: body.user_answer ?? null,
       is_correct: body.is_correct,
+      grading_source: 'client',
       duration_seconds: body.duration_seconds,
+      error_reason: body.error_reason ?? null,
       created_at: nowIso(),
     }
     state.nextPracticeId += 1

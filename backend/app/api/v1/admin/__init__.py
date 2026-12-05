@@ -19,8 +19,9 @@ _protected = APIRouter(
 
 _public.include_router(auth.router)
 _protected.include_router(auth.protected_router)
-_protected.include_router(read.router)
+# write 先于 read 挂载：/audit/export.csv 必须抢在 /audit/{audit_id} 之前匹配
 _protected.include_router(write.router)
+_protected.include_router(read.router)
 
 router.include_router(_public)
 router.include_router(_protected)

@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+  watchEffect,
+} from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import type { FieldRule, FormInstance } from '@arco-design/web-vue'
@@ -17,8 +26,6 @@ import ErrorState from '../components/common/ErrorState.vue'
 import LoadingSkeleton from '../components/common/LoadingSkeleton.vue'
 import BlankEditor from '../components/question/editor/BlankEditor.vue'
 import ChoiceEditor from '../components/question/editor/ChoiceEditor.vue'
-import LatexToolbar from '../components/question/editor/LatexToolbar.vue'
-import QuestionPreview from '../components/question/editor/QuestionPreview.vue'
 import {
   analyzeQuestion,
   createQuestion,
@@ -34,7 +41,6 @@ import { formatStatsTime } from '../utils/stats'
 import { normalizeApiError } from '../api/errors'
 import {
   createDefaultChoiceOptions,
-  insertLatexTemplate,
   optionLabel,
   syncBlankAnswers,
   toBlankAnswers,
@@ -77,10 +83,6 @@ const route = useRoute()
 const auth = useAuthStore()
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
-type StemViewMode = 'edit' | 'split' | 'preview'
-const viewMode = ref<StemViewMode>('edit')
-const isWideEditor = ref(false)
-let wideEditorQuery: MediaQueryList | null = null
 const intakeMode = ref<'text' | 'image' | null>(null)
 
 const errorMessage = ref('')
@@ -438,7 +440,6 @@ function applyDraftContent(content: QuestionDraftContent): void {
       : createDefaultChoiceOptions()
   form.blanks = content.blanks.map((blank) => ({ answer_md: blank.answer_md }))
   choiceCorrectLabel.value = resolveCorrectLabel(content)
-  viewMode.value = 'edit'
   intakeMode.value = 'text'
 }
 
@@ -486,7 +487,6 @@ async function loadEditingQuestion(): Promise<void> {
     form.options = optionsToDrafts(detail.options)
     form.blanks = blanksToDrafts(detail.blanks)
     choiceCorrectLabel.value = correctLabelFromAnswer(detail.answer_md ?? '')
-    viewMode.value = 'edit'
     intakeMode.value = 'text'
     editBaseline.value = formFingerprint()
   } catch (cause) {
@@ -762,7 +762,6 @@ async function submitTextAnalysis(): Promise<void> {
   const content = form.content_md.trim()
   if (!content) {
     Message.warning('先写题干再提交分析')
-    viewMode.value = 'edit'
     return
   }
 
@@ -1072,9 +1071,6 @@ async function handleSubmit(): Promise<void> {
     }
     validationSummary.value = messages
 
-    // Keep the stem error visible when the user submits from preview mode.
-    if (validationErrors.content_md) viewMode.value = 'edit'
-
     await nextTick()
     const firstField = FIELD_FOCUS_ORDER.find((field) => fields.includes(field)) ?? fields[0]
     if (firstField) focusField(firstField)
@@ -1156,7 +1152,6 @@ async function handleSubmit(): Promise<void> {
 }
 
 async function handleRestoreDraft(): Promise<void> {
-  viewMode.value = 'edit'
   restoreDraft()
   await nextTick()
   focusField('content_md')
@@ -1226,28 +1221,6 @@ function handleSaveShortcut(event: KeyboardEvent): void {
   void handleSubmit()
 }
 
-function syncWideEditor(match: MediaQueryList | MediaQueryListEvent): void {
-  isWideEditor.value = match.matches
-  if (!match.matches && viewMode.value === 'split') viewMode.value = 'edit'
-}
-
-function handleInsertLatex(template: string, caretOffset: number): void {
-  if (viewMode.value === 'preview') viewMode.value = 'edit'
-
-  const textarea = document.getElementById('content-md') as HTMLTextAreaElement | null
-  const start = textarea?.selectionStart ?? form.content_md.length
-  const end = textarea?.selectionEnd ?? start
-  const inserted = insertLatexTemplate(form.content_md, start, end, template, caretOffset)
-  form.content_md = inserted.value
-
-  void nextTick(() => {
-    const next = document.getElementById('content-md') as HTMLTextAreaElement | null
-    if (!next) return
-    next.focus()
-    next.setSelectionRange(inserted.caret, inserted.caret)
-  })
-}
-
 const hasUnsavedEdit = computed(
   () => isEditing.value && editBaseline.value !== '' && formFingerprint() !== editBaseline.value,
 )
@@ -1285,10 +1258,6 @@ onMounted(() => {
   void loadSubjectDirectory()
   window.addEventListener('keydown', handleSaveShortcut)
   window.addEventListener('beforeunload', handleBeforeUnload)
-
-  wideEditorQuery = window.matchMedia('(min-width: 1200px)')
-  syncWideEditor(wideEditorQuery)
-  wideEditorQuery.addEventListener('change', syncWideEditor)
 
   if (saveBarSentinel.value) {
     saveBarObserver = new IntersectionObserver(([entry]) => {
@@ -1379,8 +1348,6 @@ onBeforeUnmount(() => {
   stopSimilarPolling()
   window.removeEventListener('keydown', handleSaveShortcut)
   window.removeEventListener('beforeunload', handleBeforeUnload)
-  wideEditorQuery?.removeEventListener('change', syncWideEditor)
-  wideEditorQuery = null
   saveBarObserver?.disconnect()
   saveBarObserver = null
   clearOrbStatus('create')
@@ -2120,94 +2087,19 @@ onBeforeUnmount(() => {
                   <span class="intake-step__no" aria-hidden="true">01</span>
                   <div>
                     <h2 id="edit-stem-heading">原始题面</h2>
-                    <p class="intake-step__lede">改动会直接更新原题；可切换编辑、分栏与预览。</p>
-                  </div>
-                  <div class="seg edit-head-tools" role="group" aria-label="题干显示模式">
-                    <button
-                      type="button"
-                      :aria-pressed="viewMode === 'edit'"
-                      @click="viewMode = 'edit'"
-                    >
-                      编辑
-                    </button>
-                    <button
-                      v-if="isWideEditor"
-                      type="button"
-                      :aria-pressed="viewMode === 'split'"
-                      @click="viewMode = 'split'"
-                    >
-                      分栏
-                    </button>
-                    <button
-                      type="button"
-                      :aria-pressed="viewMode === 'preview'"
-                      @click="viewMode = 'preview'"
-                    >
-                      预览
-                    </button>
+                    <p class="intake-step__lede">
+                      直接修改原题面，公式用 $...$ 包住；点上方符号插入。
+                    </p>
                   </div>
                 </div>
 
-                <article class="produce-card">
-                  <header class="produce-card__head">
-                    <h3>题干</h3>
-                    <span class="produce-badge">必填</span>
-                    <span class="produce-card__meta">
-                      {{ editingQuestion?.source_type === 'image' ? '图片录入' : '文字录入' }} ·
-                      {{ editingQuestion ? formatStatsTime(editingQuestion.created_at) : '' }}
-                    </span>
-                  </header>
-                  <div class="produce-card__body">
-                    <div class="stem-stage" :class="{ 'stem-stage--split': viewMode === 'split' }">
-                      <div v-show="viewMode !== 'preview'" class="stem-editor">
-                        <label class="field-label" for="content-md">题目原文</label>
-                        <LatexToolbar @insert="handleInsertLatex" />
-                        <a-form-item field="content_md" hide-label>
-                          <a-textarea
-                            v-model="form.content_md"
-                            class="editor-area"
-                            placeholder="例如：求函数 $f(x)=x^3-3x+1$ 的极值。"
-                            :auto-size="{ minRows: 4, maxRows: 18 }"
-                            :max-length="MAX_CONTENT_LENGTH"
-                            :textarea-attrs="{
-                              id: 'content-md',
-                              'aria-required': 'true',
-                              'aria-invalid': fieldHasError('content_md') ? 'true' : undefined,
-                              'aria-describedby': fieldAria('content_md', 'content-md-help'),
-                            }"
-                            allow-clear
-                          />
-                        </a-form-item>
-                        <div id="content-md-help" class="editor-meta">
-                          <span>支持 Markdown；公式用 $...$ 或 $$...$$ 包裹</span>
-                          <span class="editor-meta__count">
-                            {{ form.content_md.length }} / {{ MAX_CONTENT_LENGTH }}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div class="preview" :class="{ 'preview--solo': viewMode === 'preview' }">
-                        <p class="preview__label">渲染预览</p>
-                        <div class="preview__body">
-                          <QuestionPreview
-                            v-if="form.content_md.trim()"
-                            :content="form.content_md"
-                            :question-type="form.question_type"
-                            :options="form.options"
-                            :correct-label="choiceCorrectLabel"
-                          />
-                          <p v-else class="preview__empty">
-                            {{
-                              viewMode === 'preview'
-                                ? '还没有内容，切换到编辑模式输入题干。'
-                                : '输入题干后，这里会显示渲染结果。'
-                            }}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </article>
+                <a-form-item field="content_md" hide-label class="edit-editor-item">
+                  <MathEditor
+                    v-model="form.content_md"
+                    class="produce-editor"
+                    :maxlength="MAX_CONTENT_LENGTH"
+                  />
+                </a-form-item>
               </section>
 
               <section class="edit-section" aria-labelledby="edit-meta-heading">
@@ -3800,89 +3692,6 @@ onBeforeUnmount(() => {
   font-weight: 650;
 }
 
-/* Stem editor */
-.editor-area.editor-area :deep(.arco-textarea) {
-  min-height: 138px;
-  padding: 13px var(--space-4);
-  background: var(--color-surface);
-  font-size: var(--text-base);
-  line-height: var(--text-base-leading);
-  resize: vertical;
-}
-
-.panel__body.panel__body :deep(.arco-form-item) {
-  margin-bottom: 0;
-}
-
-.editor-meta {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: 7px;
-  color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-}
-
-.editor-meta__count {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.stem-stage {
-  min-width: 0;
-}
-
-.stem-stage--split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.stem-stage--split .preview {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.stem-stage--split .preview__body {
-  max-width: none;
-}
-
-.preview {
-  margin-top: var(--space-4);
-  padding-top: 13px;
-  border-top: 1px dashed var(--color-border-strong);
-}
-
-.preview--solo {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.preview__label {
-  color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-.preview__body {
-  max-width: 46em;
-  margin-top: var(--space-1);
-}
-
-.preview__empty {
-  color: var(--color-text-3);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm-leading);
-}
-
 /* Answer + structure */
 .field + .field {
   margin-top: var(--space-3);
@@ -4004,11 +3813,6 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.edit-head-tools {
-  margin-left: auto;
-  align-self: center;
-}
-
 .edit-inline-item {
   flex: 1 1 220px;
   min-width: 0;
@@ -4072,11 +3876,6 @@ onBeforeUnmount(() => {
   .edit-section .intake-step__head {
     flex-wrap: wrap;
   }
-
-  .edit-head-tools {
-    width: 100%;
-    margin-left: 0;
-  }
 }
 
 @media (max-width: 767px) {
@@ -4089,16 +3888,6 @@ onBeforeUnmount(() => {
     grid-template-columns: 18px minmax(0, 1fr);
     column-gap: 10px;
     row-gap: 8px;
-  }
-
-  .edit-head-tools {
-    grid-column: 1 / -1;
-    margin-top: 2px;
-    margin-left: 0;
-  }
-
-  .edit-head-tools button {
-    flex: 1;
   }
 
   .edit-inline-item,
@@ -4161,12 +3950,6 @@ onBeforeUnmount(() => {
 
   .save-info-card {
     display: none;
-  }
-
-  .editor-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
   }
 
   .mode-panel {

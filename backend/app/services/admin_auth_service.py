@@ -53,7 +53,9 @@ def admin_login(
     key = username.strip().casefold()
     admin_account_limiter.check(_ACCOUNT_NS, key)
     admin_login_ip_limiter.check(_IP_NS, ip)
-    user = session.scalar(select(User).where(User.username == username))
+    user = session.scalar(
+        select(User).where(User.username_key == username.casefold())
+    )
 
     if user is None:
         verify_password(password, _ADMIN_DUMMY)  # 时间对齐，不判断结果

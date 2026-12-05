@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.errors import ApiError, ErrorCode
 from app.core.security import decode_access_token
+from app.core.session import session_token, verify_csrf
 from app.db.base import utcnow
 from app.db.session import get_session
 from app.models import User
@@ -48,11 +49,18 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     session: Session = Depends(get_session),
 ) -> User:
-    """所有需要登录的端点都挂这个依赖；拿到的 user 一定存在。"""
-    if credentials is None:
-        raise ApiError(ErrorCode.AUTH_INVALID_CREDENTIALS, "缺少登录凭证", 401)
+    """所有需要登录的端点都挂这个依赖；拿到的 user 一定存在。
 
-    user_id, version = decode_access_token(credentials.credentials)
+    Bearer 优先（CLI/测试/接口客户端）：攻击者无法跨站伪造该头，不需要 CSRF。
+    没有 Bearer 才回退到 HttpOnly 会话 Cookie；此时非安全方法必须过 CSRF 双提交。
+    """
+    token = credentials.credentials if credentials is not None else session_token(request)
+    if not token:
+        raise ApiError(ErrorCode.AUTH_INVALID_CREDENTIALS, "缺少登录凭证", 401)
+    if credentials is None:
+        verify_csrf(request)
+
+    user_id, version = decode_access_token(token)
     user = session.get(User, user_id)
     if user is None:
         # token 有效但用户已不存在（如换了数据库）——按凭证无效处理

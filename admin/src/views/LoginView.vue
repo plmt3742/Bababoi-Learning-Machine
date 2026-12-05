@@ -17,7 +17,10 @@ const error = ref('')
 const demoUsername = import.meta.env.VITE_ADMIN_DEMO_USERNAME ?? ''
 const demoPassword = import.meta.env.VITE_ADMIN_DEMO_PASSWORD ?? ''
 const demoEnabled =
-  import.meta.env.VITE_ADMIN_DEMO === 'true' && demoUsername.length > 0 && demoPassword.length > 0
+  import.meta.env.DEV &&
+  import.meta.env.VITE_ADMIN_DEMO === 'true' &&
+  demoUsername.length > 0 &&
+  demoPassword.length > 0
 
 function resolveRedirect(value: unknown): string {
   if (typeof value !== 'string') return '/'

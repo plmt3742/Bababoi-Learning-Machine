@@ -49,7 +49,9 @@ def generate_question(
         target_index=params.target_index,
         difficulties=params.difficulties,
         difficulty=params.difficulty,
+        force=params.force,
     )
+    reused = not params.force and bool(tasks) and all(t.status == "done" for t in tasks)
     # 14 号 D1 / Q3：不再返回单个 task_id，一次切净（前端 FE-023 #28 已按 tasks[] 兼容过）
     return GenerateTasksOut(
         tasks=[
@@ -59,7 +61,8 @@ def generate_question(
                 difficulty=task.difficulty,
             )
             for task in tasks
-        ]
+        ],
+        reused=reused,
     )
 
 

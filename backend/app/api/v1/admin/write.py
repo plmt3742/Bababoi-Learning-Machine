@@ -5,7 +5,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.v1.deps import get_current_user, require_admin
@@ -14,14 +16,27 @@ from app.db.base import utcnow
 from app.db.session import get_session
 from app.models import Question, User
 from app.schemas.admin import (
+    AiLogRawRequest,
+    AiLogRawResult,
+    AlertAckRequest,
+    AlertItem,
     ApprovePasswordRequest,
+    ForceLogoutResult,
     PasswordApproveResult,
     PasswordRejectResult,
     QuestionModerationRequest,
     QuestionModerationResult,
     RejectPasswordRequest,
+    TaskMutationResult,
+    UserStatusRequest,
+    UserStatusResult,
 )
-from app.services import admin_serializers, audit_service, password_reset_service
+from app.services import (
+    admin_serializers,
+    admin_write_service,
+    audit_service,
+    password_reset_service,
+)
 from app.utils.admin_time import to_display
 
 router = APIRouter()
@@ -123,7 +138,7 @@ def approve_password_request(
         admin,
         request_id,
         reason=body.reason,
-        verified=body.verified,
+        admin_confirmed=body.admin_confirmed,
         delivery_channel=body.delivery_channel,
         request=request,
     )
@@ -179,3 +194,160 @@ def regenerate_temp_password(
         expires_at=to_display(expires, seconds=False) or "",
         audit_id=audit_id,
     )
+
+
+# --- 用户（ADM-005 / ADM-012） ----------------------------------------------
+
+
+@router.post("/users/{user_id}/status", response_model=UserStatusResult)
+def set_user_status(
+    user_id: int,
+    body: UserStatusRequest,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> UserStatusResult:
+    user, audit_id = admin_write_service.set_user_status(
+        session, admin, user_id, body, request=request
+    )
+    return UserStatusResult(user=user, audit_id=audit_id)
+
+
+@router.post("/users/{user_id}/force-logout", response_model=ForceLogoutResult)
+def force_logout_user(
+    user_id: int,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ForceLogoutResult:
+    audit_id = admin_write_service.force_logout(
+        session, admin, user_id, request=request
+    )
+    return ForceLogoutResult(audit_id=audit_id)
+
+
+# --- 任务（ADM-007） --------------------------------------------------------
+
+
+@router.post("/tasks/{task_id}/retry", response_model=TaskMutationResult)
+def retry_task(
+    task_id: int,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> TaskMutationResult:
+    task, audit_id = admin_write_service.retry_task(
+        session, admin, task_id, request=request
+    )
+    return TaskMutationResult(task=task, audit_id=audit_id)
+
+
+@router.post("/tasks/{task_id}/cancel", response_model=TaskMutationResult)
+def cancel_task(
+    task_id: int,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> TaskMutationResult:
+    task, audit_id = admin_write_service.cancel_task(
+        session, admin, task_id, request=request
+    )
+    return TaskMutationResult(task=task, audit_id=audit_id)
+
+
+# --- AI 日志（ADM-007） -----------------------------------------------------
+
+
+@router.post("/ai-logs/{log_id}/raw", response_model=AiLogRawResult)
+def reveal_ai_log_raw(
+    log_id: int,
+    body: AiLogRawRequest,
+    response: Response,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> AiLogRawResult:
+    raw, truncated, audit_id = admin_write_service.reveal_ai_log_raw(
+        session, admin, log_id, body, request=request
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return AiLogRawResult(raw=raw, truncated=truncated, audit_id=audit_id)
+
+
+# --- 审计导出（ADM-008） ----------------------------------------------------
+
+
+@router.get(
+    "/audit/export.csv",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "UTF-8 BOM CSV，最多 1000 行",
+            "content": {
+                "text/csv": {"schema": {"type": "string", "format": "binary"}}
+            },
+            "headers": {
+                "X-Total-Count": {
+                    "description": "匹配总数（截断前）",
+                    "schema": {"type": "integer"},
+                },
+                "X-Truncated": {
+                    "description": "是否截断到 1000 行",
+                    "schema": {"type": "string", "enum": ["true", "false"]},
+                },
+                "Content-Disposition": {
+                    "description": "附件文件名",
+                    "schema": {"type": "string"},
+                },
+            },
+        }
+    },
+)
+def export_audit_csv(
+    request: Request,
+    q: str | None = Query(default=None, max_length=64),
+    result: Literal["success", "failed", "all"] = "all",
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    text, count, total = admin_write_service.export_audit(
+        session, admin, q, result, request=request
+    )
+    filename = f"audit-{utcnow().strftime('%Y%m%d-%H%M')}.csv"
+    return Response(
+        content=text.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Total-Count": str(total),
+            "X-Truncated": "true" if total > count else "false",
+        },
+    )
+
+
+# --- 告警确认（ADM-011） ----------------------------------------------------
+
+
+@router.post("/alerts/{alert_key}/ack", response_model=AlertItem)
+def ack_alert(
+    alert_key: str,
+    request: Request,
+    body: AlertAckRequest | None = None,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> AlertItem:
+    return admin_write_service.ack_alert(
+        session, admin, alert_key, note=body.note if body else None, request=request
+    )
+
+
+@router.post("/alerts/{alert_key}/unack", status_code=204)
+def unack_alert(
+    alert_key: str,
+    request: Request,
+    admin: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    admin_write_service.unack_alert(session, admin, alert_key, request=request)
+    return Response(status_code=204)

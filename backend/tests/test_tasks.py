@@ -75,8 +75,8 @@ def test_cancel_queued_task_keeps_it_from_running(client, db) -> None:
         assert task_worker._claim_next(s) is None, "canceled 不能被 worker 领取"
 
 
-def test_cancel_running_task_is_rejected(client, db) -> None:
-    """在途同步请求打断不了：running 取消直接 400，避免「取消了但还在扣费」。"""
+def test_cancel_running_task_discards_late_result(client, db) -> None:
+    """#156 P0-2：running 也允许取消，模型调用照样扣费但结果不再写回。"""
     token = register_user(client)["access_token"]
     _create_question(client, token)
     with db() as s:
@@ -85,11 +85,12 @@ def test_cancel_running_task_is_rejected(client, db) -> None:
         task_id = claimed.id
 
     resp = _cancel(client, token, task_id)
-    assert resp.status_code == 400, resp.text
-    assert resp.json()["detail"]["code"] == "VALIDATION_ERROR"
-    assert "已开始执行" in resp.json()["detail"]["message"]
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "canceled"
+
+    task_worker._fail_or_requeue(db, task_id, "AI_TIMEOUT", "迟到的失败")
     with db() as s:
-        assert s.get(GenerationTask, task_id).status == "running"
+        assert s.get(GenerationTask, task_id).status == "canceled"
 
 
 def test_cancel_done_task_is_rejected(client, db, fake_llm) -> None:
@@ -195,7 +196,7 @@ def test_worker_executes_analysis_and_writes_back(client, db, fake_llm) -> None:
         assert log is not None
         assert log.operation == "analysis"
         assert log.status == "success"
-        assert log.prompt_version == "analyze_v1"
+        assert log.prompt_version == "analyze_v3"
 
 
 def test_generate_enqueues_three_segments(client, db) -> None:
@@ -319,7 +320,7 @@ def test_group_regenerate_soft_deletes_old_group_on_enqueue(client, db, fake_llm
         task_worker.execute_task(db, task["task_id"])
     assert len(_generated_rows(db, qid)) == 3
 
-    _generate(client, token, qid)  # 只入队，一段都还没跑
+    _generate(client, token, qid, force=True)  # 只入队，一段都还没跑；默认复用需要显式覆盖
     assert _generated_rows(db, qid) == []
     # 软删不物理删：practice_records 的外键还要指回这些行
     assert len(_generated_rows(db, qid, alive_only=False)) == 3
@@ -388,7 +389,7 @@ def test_dirty_foreign_task_does_not_block_regenerate_or_leak_id(client, db, fak
         s.commit()
         dirty_id = dirty.id
 
-    tasks = _generate(client, token_a, qid)
+    tasks = _generate(client, token_a, qid, force=True)
     assert dirty_id not in [t["task_id"] for t in tasks], "把别人的 task_id 返回给了本用户"
     assert _generated_rows(db, qid) == []  # 脏行没把 has_active 顶成 true
 
@@ -872,3 +873,274 @@ def test_task_out_exposes_slot_and_error_message(client, db, fake_llm) -> None:
     assert sorted(quiz_items) == [1, 2, 3]
     assert quiz_items[2]["difficulty"] == "medium"
     assert quiz_items[2]["error_message"] == "与原题高度重复"
+
+
+def test_missing_question_fails_instead_of_staying_running(client, db) -> None:
+    """父题被物理删除：payload 读取失败也必须落 failed（#156 / ARTEX L10）。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    with db() as s:
+        question = s.get(Question, qid)
+        s.delete(question)
+        s.commit()
+
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.status == "failed"
+        assert task.finished_at is not None
+        assert task.retry_index == 0
+        assert task.error_code == "QUESTION_NOT_FOUND"
+        assert task.error_message == task_worker.TaskInputError.public_message
+
+
+def test_soft_deleted_question_fails_quiz_task(client, db) -> None:
+    """父题软删后任务也要落 failed，不能生成一条永远不可达的孤儿题。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    deleted = client.delete(f"/api/v1/questions/{qid}", headers=auth_headers(token))
+    assert deleted.status_code == 204, deleted.text
+
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.status == "failed"
+        assert task.finished_at is not None
+        assert task.error_code == "QUESTION_NOT_FOUND"
+        assert task.error_message == task_worker.TaskInputError.public_message
+        assert (
+            s.scalar(
+                select(GeneratedQuestion.id).where(
+                    GeneratedQuestion.parent_question_id == qid
+                )
+            )
+            is None
+        )
+        log = s.scalar(select(AiCallLog))
+        assert log is not None and log.status == "error"
+        assert log.input_tokens is None and log.output_tokens is None
+
+
+def test_soft_deleted_question_fails_analysis_task(client, db) -> None:
+    """分析任务同理：软删后不能再把分析结果写回已删除的父题。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    with db() as s:
+        task_id = s.scalar(
+            select(GenerationTask.id).where(GenerationTask.stage == "analysis")
+        )
+
+    deleted = client.delete(f"/api/v1/questions/{qid}", headers=auth_headers(token))
+    assert deleted.status_code == 204, deleted.text
+
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.status == "failed"
+        assert task.error_code == "QUESTION_NOT_FOUND"
+        assert task.error_message == task_worker.TaskInputError.public_message
+        assert s.get(Question, qid).analysis is None
+        log = s.scalar(select(AiCallLog))
+        assert log is not None and log.status == "error"
+        assert log.input_tokens is None and log.output_tokens is None
+
+
+def test_internal_error_message_is_sanitized(client, db, fake_llm, monkeypatch) -> None:
+    """原始异常只进日志/调用日志，error_message 不暴露 SQL/列名（#156 / ARTEX L9）。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("INSERT INTO generated_questions 失败 secret-param")
+
+    monkeypatch.setattr(task_worker, "_apply_segment", boom)
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.error_code == "INTERNAL_ERROR"
+        assert task.error_message == task_worker._PUBLIC_INTERNAL_ERROR
+        assert "INSERT INTO" not in (task.error_message or "")
+        raw = [
+            log.raw_response
+            for log in s.scalars(select(AiCallLog)).all()
+            if log.error_code == "INTERNAL_ERROR"
+        ]
+        assert any("secret-param" in (text or "") for text in raw)
+
+
+def test_stale_running_task_is_failed_by_watchdog(client, db) -> None:
+    """运行期看门狗：running 超过 TASK_STALE_RUNNING_S 没有终态就置 failed。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        task.status = "running"
+        task.started_at = utcnow() - timedelta(seconds=settings.task_stale_running_s + 5)
+        s.commit()
+
+    changed = task_worker.sweep_stale_running(db)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert changed == 1
+        assert task.status == "failed"
+        assert task.finished_at is not None
+        assert task.error_code == "TASK_TIMEOUT"
+
+
+def test_late_success_does_not_overwrite_failed_task(client, db, fake_llm) -> None:
+    """看门狗置 failed 后，仍在跑的 worker 迟到成功不能把状态改回 done（#158 review P3）。"""
+    token = register_user(client)["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    task_id = _generate(client, token, qid)[0]["task_id"]
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        task.status = "failed"
+        task.finished_at = utcnow()
+        task.error_code = "TASK_TIMEOUT"
+        s.commit()
+
+    task_worker.execute_task(db, task_id)
+
+    with db() as s:
+        task = s.get(GenerationTask, task_id)
+        assert task.status == "failed"
+        assert task.error_code == "TASK_TIMEOUT"
+        rows = s.scalars(
+            select(GeneratedQuestion).where(
+                GeneratedQuestion.parent_question_id == qid,
+                GeneratedQuestion.deleted_at.is_(None),
+            )
+        ).all()
+        assert rows == []
+
+
+def _seed_done_generation(db, qid: int) -> set[int]:
+    with db() as s:
+        question = s.get(Question, qid)
+        for slot in (1, 2, 3):
+            s.add(
+                GeneratedQuestion(
+                    parent_question_id=qid,
+                    user_id=question.user_id,
+                    content_md=f"历史题 {slot}",
+                    answer_md="A",
+                    explanation_md="",
+                    target_index=slot,
+                )
+            )
+            s.add(
+                GenerationTask(
+                    question_id=qid,
+                    user_id=question.user_id,
+                    stage="quiz",
+                    status="done",
+                    target_index=slot,
+                    started_at=utcnow(),
+                    finished_at=utcnow(),
+                )
+            )
+        s.commit()
+        return set(
+            s.scalars(
+                select(GenerationTask.id).where(
+                    GenerationTask.question_id == qid,
+                    GenerationTask.stage == "quiz",
+                )
+            )
+        )
+
+
+def test_generate_reuses_completed_result_without_force(client, db) -> None:
+    """#156 P1-6：已有完整 3 道题时默认不重复调用 LLM。"""
+    token = register_user(client, username="reuse_gen")["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    seeded = _seed_done_generation(db, qid)
+
+    resp = client.post(
+        f"/api/v1/questions/{qid}/generate", json={}, headers=auth_headers(token)
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["reused"] is True
+    assert {task["task_id"] for task in body["tasks"]} == seeded
+
+    with db() as s:
+        assert s.scalar(
+            select(GenerationTask.id).where(
+                GenerationTask.question_id == qid,
+                GenerationTask.stage == "quiz",
+                GenerationTask.status.in_(("queued", "running")),
+            )
+        ) is None
+
+
+def test_generate_force_creates_new_tasks(client, db) -> None:
+    token = register_user(client, username="force_gen")["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    seeded = _seed_done_generation(db, qid)
+
+    resp = client.post(
+        f"/api/v1/questions/{qid}/generate",
+        json={"force": True},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["reused"] is False
+    assert len(body["tasks"]) == 3
+    assert {task["task_id"] for task in body["tasks"]}.isdisjoint(seeded)
+
+
+def test_generate_daily_quota_returns_429(client, db, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "generation_daily_limit", 3)
+    token = register_user(client, username="quota_gen")["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    _seed_done_generation(db, qid)
+
+    resp = client.post(
+        f"/api/v1/questions/{qid}/generate",
+        json={"force": True},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 429, resp.text
+    assert resp.json()["detail"]["code"] == "GENERATION_QUOTA_EXCEEDED"
+
+
+def test_active_segment_wins_over_reuse(client, db) -> None:
+    """有在跑的单段时，整组点击不能被旧 done 结果顶掉（#156 P1-6）。"""
+    token = register_user(client, username="active_reuse")["access_token"]
+    qid = _create_question(client, token)["question"]["id"]
+    _seed_done_generation(db, qid)
+
+    with db() as s:
+        question = s.get(Question, qid)
+        s.add(
+            GenerationTask(
+                question_id=qid,
+                user_id=question.user_id,
+                stage="quiz",
+                status="running",
+                target_index=2,
+                started_at=utcnow(),
+            )
+        )
+        s.commit()
+
+    resp = client.post(
+        f"/api/v1/questions/{qid}/generate", json={}, headers=auth_headers(token)
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["reused"] is False

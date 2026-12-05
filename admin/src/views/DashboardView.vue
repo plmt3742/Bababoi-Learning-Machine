@@ -7,6 +7,7 @@ import AdminPageHeader from '../components/AdminPageHeader.vue'
 import AppIcon from '../components/AppIcon.vue'
 import MetricCard from '../components/MetricCard.vue'
 import TrendChart from '../components/TrendChart.vue'
+import { plainText } from '../utils/plainText'
 import { useAdminData } from '../stores/adminData'
 
 const data = useAdminData()
@@ -251,7 +252,7 @@ onMounted(() => {
             <tbody>
               <tr v-for="task in failedTasks" :key="task.id">
                 <td>
-                  <div class="adm-table__primary">{{ task.question }}</div>
+                  <div class="adm-table__primary">{{ plainText(task.question) }}</div>
                   <div class="adm-table__sub">{{ task.code }} · {{ task.username }}</div>
                 </td>
                 <td>{{ task.stage === 'analysis' ? '分析' : `生题 · 第 ${task.targetIndex ?? 1} 段` }}</td>

@@ -140,7 +140,6 @@
 
 <script>
 const API = "/api/v1";
-let token = localStorage.getItem("tc_token") || "";
 let me = null;
 let currentQid = null;
 let pollTimer = null;
@@ -157,9 +156,17 @@ function toast(text, isErr) {
   clearTimeout(el._t);
   el._t = setTimeout(() => el.style.display = "none", 4000);
 }
+function csrf() {
+  const m = document.cookie.match(/(?:^|; )bababoi_csrf=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
 async function api(method, path, body) {
-  const opts = { method, headers: { "Content-Type": "application/json" } };
-  if (token) opts.headers["Authorization"] = "Bearer " + token;
+  const opts = {
+    method,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+  };
+  if (method !== "GET" && method !== "HEAD") opts.headers["X-CSRF-Token"] = csrf();
   if (body !== undefined) opts.body = JSON.stringify(body);
   const resp = await fetch(API + path, opts);
   const text = await resp.text();
@@ -174,14 +181,20 @@ async function api(method, path, body) {
 }
 
 // ---- 认证 ----
-function setAuth(t, user) {
-  token = t; me = user;
-  localStorage.setItem("tc_token", t);
+function setAuth(user) {
+  me = user;
   document.getElementById("whoami").textContent = "已登录：" + user.username + " (#" + user.id + ")";
   loadList(); loadTaskCenter();
 }
-function doLogout() {
-  token = ""; me = null; localStorage.removeItem("tc_token");
+async function doLogout() {
+  try {
+    await fetch(API + "/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": csrf() },
+    });
+  } catch {}
+  me = null;
   document.getElementById("whoami").textContent = "未登录";
   document.getElementById("qlist").textContent = "登录后显示";
   document.getElementById("tc_list").textContent = "登录后显示";
@@ -192,7 +205,7 @@ async function doRegister() {
     const data = await api("POST", "/auth/register", {
       username: val("username"), password: val("password")
     });
-    setAuth(data.access_token, data.user);
+    setAuth(data.user);
     toast("注册成功并已登录");
   } catch (e) { toast(e.message, true); }
 }
@@ -201,7 +214,7 @@ async function doLogin() {
     const data = await api("POST", "/auth/login", {
       username: val("username"), password: val("password")
     });
-    setAuth(data.access_token, data.user);
+    setAuth(data.user);
     toast("登录成功");
   } catch (e) { toast(e.message, true); }
 }
@@ -268,7 +281,7 @@ function collectBody() {
   return body;
 }
 async function doCreate() {
-  if (!token) return toast("先登录", true);
+  if (!me) return toast("先登录", true);
   const body = collectBody();
   if (!body.content_md) return toast("题干不能为空", true);
   try {
@@ -280,7 +293,7 @@ async function doCreate() {
 
 // ---- 列表 / 详情 ----
 async function loadList() {
-  if (!token) return;
+  if (!me) return;
   try {
     const page = await api("GET", "/questions?page=1&page_size=50");
     const box = document.getElementById("qlist");
@@ -299,7 +312,7 @@ function esc(s) { const d = document.createElement("div"); d.textContent = s ?? 
 function selectQ(id) { currentQid = id; loadDetail(); loadList(); }
 
 async function loadDetail() {
-  if (!currentQid || !token) return;
+  if (!currentQid || !me) return;
   try {
     // 作答记录只是附属信息：练习接口一旦失败（401/500），不能把整张详情卡带走
     try { await loadPracticeRecords(); }
@@ -475,7 +488,7 @@ async function doPatchMastery(value) {
 let lastUpload = null;
 
 async function doUploadImage() {
-  if (!token) { toast("先登录", true); return; }
+  if (!me) { toast("先登录", true); return; }
   const f = document.getElementById("vi_file").files[0];
   if (!f) { toast("先选一张图", true); return; }
   const fd = new FormData();
@@ -484,7 +497,11 @@ async function doUploadImage() {
   try {
     // 走 FormData，不能复用 api()（它固定 Content-Type: application/json）
     const resp = await fetch(API + "/uploads/images", {
-      method: "POST", headers: { "Authorization": "Bearer " + token }, body: fd });
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": csrf() },
+      body: fd,
+    });
     const text = await resp.text();
     document.getElementById("raw").textContent = "POST /uploads/images (" + f.name + ")\n→ " + resp.status + "\n" + text;
     if (!resp.ok) { let j = {}; try { j = JSON.parse(text); } catch {} throw new Error((j.detail || {}).message || resp.status + " 错误"); }
@@ -541,16 +558,16 @@ async function checkImageAuth() {
   const path = lastUpload.url.replace("/api/v1", "");
   // 必须 no-store：图片带 `immutable` 长缓存，浏览器会直接从缓存回 200，
   // 看起来就像"不带 token 也放行"——那是缓存不是鉴权失效（实测踩过）。
-  const withTok = await fetch(API + path, { headers: { "Authorization": "Bearer " + token }, cache: "no-store" });
-  const bytes = withTok.ok ? (await withTok.blob()).size : 0;
-  const noTok = await fetch(API + path, { cache: "no-store" });
+  const withCookie = await fetch(API + path, { credentials: "same-origin", cache: "no-store" });
+  const bytes = withCookie.ok ? (await withCookie.blob()).size : 0;
+  const noCookie = await fetch(API + path, { credentials: "omit", cache: "no-store" });
   const mine = (me || {}).id;
   const other = mine ? await fetch(API + path.replace("/" + mine + "/", "/999999/"),
-    { headers: { "Authorization": "Bearer " + token }, cache: "no-store" }) : null;
+    { credentials: "same-origin", cache: "no-store" }) : null;
   document.getElementById("vi_out").innerHTML += `<div class="muted" style="margin-top:6px">`
-    + `鉴权取图（no-store）：带 JWT=${withTok.status}（应 200，${bytes} 字节）· 不带=${noTok.status}（应 401）· `
+    + `鉴权取图（no-store）：带 Cookie=${withCookie.status}（应 200，${bytes} 字节）· 不带=${noCookie.status}（应 401）· `
     + `别人的 uid=${other ? other.status : "未登录，跳过"}（应 404，不给 403）· `
-    + `Cache-Control=${esc(withTok.headers.get("cache-control") || "-")}</div>`;
+    + `Cache-Control=${esc(withCookie.headers.get("cache-control") || "-")}</div>`;
 }
 
 // ---- 任务 ----
@@ -592,7 +609,7 @@ function startPolling() {
   }, 1500);
 }
 async function loadTaskCenter() {
-  if (!token) return;
+  if (!me) return;
   try {
     const d = await api("GET", "/tasks");
     const box = document.getElementById("tc_list");
@@ -629,10 +646,8 @@ function fillSample() {
 }
 window.addEventListener("DOMContentLoaded", () => {
   renderTypeFields(); fillSample();
-  if (token) {
-    // 用旧 token 试探，过期就静默丢弃
-    api("GET", "/auth/me").then(u => setAuth(token, u)).catch(() => doLogout());
-  }
+  // Cookie 会话：有就有，没有就安静停在未登录
+  api("GET", "/auth/me").then(u => setAuth(u)).catch(() => {});
 });
 </script>
 </body>

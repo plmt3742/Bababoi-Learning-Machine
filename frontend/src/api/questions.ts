@@ -48,7 +48,9 @@ export function normalizeGenerateResponse(data: unknown): GenerateTasksResponse 
       const task = toGenerateTaskRef(item)
       if (task) tasks.push(task)
     }
-    if (tasks.length > 0) return { tasks }
+    if (tasks.length > 0) {
+      return data.reused === true ? { tasks, reused: true } : { tasks }
+    }
   }
 
   throw new Error('生成接口返回格式不正确')

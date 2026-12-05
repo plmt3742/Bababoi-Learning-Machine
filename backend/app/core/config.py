@@ -45,7 +45,13 @@ class Settings(BaseSettings):
     access_token_expire_days: int = 7
     # ADM-002：管理员 token 单独 8h（交接单 §12 待确认项 1 的默认值）。
     # 同一签名密钥与 token_version 校验链，只是签发时 exp 更短。
+    # #156 P1-7：学生端登录签发的 token 也按角色派生，admin 走这里，不再有 7 天窗口。
     admin_token_expire_hours: int = 8
+    # #156 P2-15 方案 B：会话只放 HttpOnly Cookie，JS 读不到；CSRF 用双提交 Cookie。
+    # SECURE 在 HTTPS 上线后置 true（staging 若还是 http，开了会直接登不上）。
+    session_cookie_name: str = "bababoi_session"
+    csrf_cookie_name: str = "bababoi_csrf"
+    session_cookie_secure: bool = False
     # 登录失败限流（05 §6.3）：账号 5 次/分钟（主防线）+ IP 300 次/小时。
     # IP 桶是横向上限（换用户名每个试几次），不因某次成功登录清零；
     # 300 的依据：全班 30 人一个 NAT 出口，正常手误约 90 次/小时，300 留出余量。
@@ -115,9 +121,14 @@ class Settings(BaseSettings):
     # 所以默认给 6（两段满速）。生产仍要看 RPM/TPM 监控再调。
     task_max_concurrency: int = 6
     task_retry_limit: int = 1
+    # #156 P1-6：每用户 24h 内新建的 quiz 任务上限（含排队与已执行；取消未执行的回收）。
+    generation_daily_limit: int = 20
     # 自动重排队的时间上限：一段跑了 90s 还没出结果，再排一次只会让用户更久看不到终态，
     # 直接置 failed 让前端出"重试"卡（14 号 D8）。
     task_requeue_deadline_s: int = 90
+    # 运行期看门狗：running 超过它仍没有终态就置 failed。必须大于单次 LLM 超时
+    # （TASK_HARD_TIMEOUT_S=120），否则正常长调用会被误杀。
+    task_stale_running_s: int = 180
     task_workers_enabled: bool = True  # API 测试里关掉，worker 单测直接调同步函数
 
     # 图片（12号 §5；上传兜底 10MB，落库前压到 5MB/2000px）
@@ -156,6 +167,16 @@ class Settings(BaseSettings):
                 "VISION_CALL_TIMEOUT_S 过大：第一跳会吃光整单预算"
                 f"（必须 ≤ 整单 − {slack}，其中结构化最坏 {STRUCTURE_WORST_CASE_S}s"
                 f" + 安全垫 {SAFETY_MARGIN_S}s，见 config 模块常量）"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_task_stale_window(self) -> Settings:
+        """看门狗窗口必须大于单次 LLM 超时，否则正常长调用会被误判卡死。"""
+        if self.task_stale_running_s <= self.task_hard_timeout_s:
+            raise ValueError(
+                "TASK_STALE_RUNNING_S 必须大于 TASK_HARD_TIMEOUT_S"
+                f"（当前 {self.task_stale_running_s} <= {self.task_hard_timeout_s}）"
             )
         return self
 

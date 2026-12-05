@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '../components/layout/AppShell.vue'
 import { useAuthStore } from '../stores/auth'
 import { pinia } from '../stores'
+import { resolveAuthGuard } from '../utils/authGuard'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -19,6 +20,12 @@ const router = createRouter({
       meta: { title: '登录' },
     },
     {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: () => import('../views/ForgotPasswordView.vue'),
+      meta: { title: '找回密码' },
+    },
+    {
       path: '/',
       component: AppShell,
       children: [
@@ -32,7 +39,7 @@ const router = createRouter({
           path: 'questions',
           name: 'questions',
           component: () => import('../views/QuestionListView.vue'),
-          meta: { title: '错题本', navKey: 'questions', requiresAuth: true },
+          meta: { title: '错题本', navKey: 'questions', navTrail: true, requiresAuth: true },
         },
         {
           path: 'questions/new',
@@ -56,7 +63,7 @@ const router = createRouter({
           path: 'questions/:id',
           name: 'question-detail',
           component: () => import('../views/QuestionDetailView.vue'),
-          meta: { title: '错题详情', navKey: 'questions', requiresAuth: true },
+          meta: { title: '错题详情', navKey: 'questions', navTrail: true, requiresAuth: true },
         },
         {
           path: 'questions/:id/edit',
@@ -68,7 +75,7 @@ const router = createRouter({
           path: 'practice/:id?',
           name: 'practice',
           component: () => import('../views/PracticeView.vue'),
-          meta: { title: '练习', navKey: 'practice', requiresAuth: true },
+          meta: { title: '练习', navKey: 'practice', navTrail: true, requiresAuth: true },
         },
         {
           path: 'stats',
@@ -95,19 +102,21 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuthStore(pinia)
+  const decision = resolveAuthGuard(
+    {
+      isAuthenticated: auth.isAuthenticated,
+      mustChangePassword: auth.mustChangePassword,
+      tempPasswordExpiresAt: auth.tempPasswordExpiresAt,
+    },
+    {
+      name: typeof to.name === 'string' ? to.name : null,
+      fullPath: to.fullPath,
+      requiresAuth: Boolean(to.meta.requiresAuth),
+    },
+  )
 
-  if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return {
-      name: 'login',
-      query: { redirect: to.fullPath },
-    }
-  }
-
-  if (auth.isAuthenticated && to.name === 'login') {
-    return { name: 'home' }
-  }
-
-  return true
+  if (decision.logout) auth.logout()
+  return decision.redirect ?? true
 })
 
 router.afterEach((to) => {

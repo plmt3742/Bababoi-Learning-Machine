@@ -26,12 +26,10 @@ Body `{"username":"admin","password":"..."}`.
 Uses the same login limiter as student login; if user is not admin or is disabled -> 403.
 Writes `admin.login` audit on success.
 
-Response:
+Response sets an HttpOnly `bababoi_session` cookie (8h) and returns:
 
 ```json
 {
-  "access_token": "...",
-  "token_type": "bearer",
   "user": {
     "id": 1,
     "username": "admin",
@@ -48,7 +46,7 @@ Returns the same `user` object. 401 if invalid/expired; 403 if not admin/disable
 
 ### POST `/api/v1/admin/logout`
 
-204; writes `admin.logout` audit (best-effort). Client clears its own token.
+204; server clears the session cookie and writes `admin.logout` audit (best-effort).
 
 ### POST `/api/v1/auth/password-reset-requests` (public)
 
@@ -174,8 +172,8 @@ temporary password or password hash here.
 
 ### POST `/api/v1/admin/password-requests/{id}/approve`
 
-Body `{"reason":"...","verified":true,"delivery_channel":"wechat"}`.
-- only pending; reason >= 4 chars; verified must be true.
+Body `{"reason":"...","admin_confirmed":true,"delivery_channel":"wechat"}`.
+- only pending; reason >= 4 chars; admin_confirmed must be true and is written to the audit `after`.
 - target must not be admin, must exist, must not be disabled.
 - generate a 12-char temporary password, hash it into `users.password_hash`, set
   `must_change_password=true`, `temp_password_expires_at=now+24h`, increment `token_version`.
@@ -298,7 +296,9 @@ Same DTO plus `timeline`:
 
 ### POST `/api/v1/admin/tasks/{id}/retry`
 
-Only failed; max `retry_index < 3`; sets queued, clears errors, increments retry_index; audit.
+Only failed; max `retry_index < 3`; sets queued, clears errors and `started_at` /
+`finished_at`, increments retry_index; audit records before/after retry_index.
+Parent question must not be deleted or hidden (400 otherwise).
 Returns `{task: TaskDTO, audit_id: 123}`. If the worker is disabled, the task remains queued
 and is still a valid real DB state.
 
@@ -344,7 +344,7 @@ Same DTO; no raw.
 
 ### POST `/api/v1/admin/ai-logs/{id}/raw`
 
-Body `{"reason":"排查超时"}`; reason >= 2 chars; writes `ai_log.view_raw` audit;
+Body `{"reason":"排查超时"}`; reason is trimmed, >= 2 chars; writes `ai_log.view_raw` audit;
 returns `{"raw":"...","truncated":false,"audit_id":123}`.
 `raw` is capped at 8000 chars (same as service). `Cache-Control: no-store`.
 
@@ -386,6 +386,8 @@ Same DTO, full before/after.
 
 Returns a UTF-8 BOM CSV with Chinese headers, quoted fields, current filters, max 1000 rows;
 writes `audit.export` audit. Optional but recommended; frontend may call it.
+Response headers `X-Total-Count` and `X-Truncated` report the full match count (exposed via
+CORS). Cells starting with `= + - @` are prefixed with `'` to block spreadsheet formula injection.
 
 ## 9. Alerts
 
@@ -412,16 +414,17 @@ Alerts are **derived from real data**; acknowledgement state is stored in `admin
 ]
 ```
 
-Derive at least: `tasks_failed`, `password_pending`, `ai_latency` (P95 > 45s in 1h),
+Derive at least: `tasks_failed` (window/latest event use `finished_at`, fallback `created_at`), `password_pending`, `ai_latency` (P95 > 45s in 1h),
 `ai_error_rate` (>10% error+invalid in 1h). If a condition is no longer true, omit the alert.
-If an ack row exists for an active condition, status is `acknowledged`; otherwise `active`.
+An ack only covers the current incident: if a newer event arrives after `acknowledged_at`
+(new failed task, pending request, or bad AI call), status returns to `active`.
 
 ### POST `/api/v1/admin/alerts/{key}/ack`
 
 Body `{"note":"..."}` optional; inserts/updates ack; audit; returns the current alert DTO.
 ### POST `/api/v1/admin/alerts/{key}/unack`
 
-Removes ack; audit; returns 204.
+Removes ack; audit when a row existed; idempotent 204 when no ack. Returns 204.
 
 ## 10. System
 

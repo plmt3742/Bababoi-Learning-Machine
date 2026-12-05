@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from datetime import timedelta
 from functools import partial
 
 from sqlalchemy import select, update
@@ -28,8 +29,23 @@ from app.models import GeneratedQuestion, GenerationTask, Question, User
 from app.services import ai_log, subject_service
 from app.services.question_service import sync_tags, to_storage
 from app.services.task_service import segment_difficulty
+from app.utils.choice_answer import parse_choice_answer
 
 logger = logging.getLogger(__name__)
+
+# 用户可见的兜底文案：原始异常只进日志 / ai_call_logs（#156 / ARTEX L9）。
+_PUBLIC_INTERNAL_ERROR = "任务执行失败，请稍后重试"
+_STALE_TASK_ERROR_CODE = "TASK_TIMEOUT"
+_STALE_TASK_MESSAGE = "任务执行超时，请重试"
+_SWEEP_INTERVAL_S = 30.0
+
+
+class TaskInputError(Exception):
+    """任务依赖的数据已不可用（父题被物理删除或软删）。不重试，直接落 failed。"""
+
+    code = "QUESTION_NOT_FOUND"
+    public_message = "关联错题已删除或不存在，无法继续处理"
+
 
 def _llm_client(session_factory=None, user_id=None):
     """worker 用的客户端；测试 monkeypatch 这个函数换替身。
@@ -78,8 +94,16 @@ def _claim_next(session: Session) -> GenerationTask | None:
     return session.get(GenerationTask, candidate_id)
 
 
-def _question_payload(session: Session, question_id: int) -> dict:
+def _active_question(session: Session, question_id: int) -> Question:
+    """父题必须物理存在且未软删；软删后不能再写回结果或生成孤儿题。"""
     question = session.get(Question, question_id)
+    if question is None or question.deleted_at is not None:
+        raise TaskInputError(f"关联错题 {question_id} 已删除或不存在")
+    return question
+
+
+def _question_payload(session: Session, question_id: int) -> dict:
+    question = _active_question(session, question_id)
     analysis = question.analysis or {}
     return {
         "subject": question.subject,
@@ -125,6 +149,45 @@ def _write_call_log(
     )
 
 
+def _safe_write_call_log(session_factory: sessionmaker, task: GenerationTask, *args, **kwargs) -> None:
+    """调用日志失败不能改变任务终态，更不能把异常穿出 execute_task。"""
+    try:
+        _write_call_log(session_factory, task, *args, **kwargs)
+    except Exception:  # noqa: BLE001
+        logger.warning(
+            "任务 %s 的 AI 调用日志写入失败（不改变任务终态）",
+            getattr(task, "id", "?"),
+            exc_info=True,
+        )
+
+
+def sweep_stale_running(session_factory: sessionmaker, *, now=None) -> int:
+    """运行期看门狗：running 超过 TASK_STALE_RUNNING_S 仍无终态的一律置 failed。
+
+    覆盖 worker 在异常路径上彻底退出（例如 payload 读取失败）而没有落终态的情况；
+    启动时的 reset_stale_running 只处理进程重启，管不到活着的进程。
+    """
+    now = now or utcnow()
+    cutoff = now - timedelta(seconds=settings.task_stale_running_s)
+    with session_factory() as session:
+        result = session.execute(
+            update(GenerationTask)
+            .where(
+                GenerationTask.status == "running",
+                GenerationTask.started_at.is_not(None),
+                GenerationTask.started_at < cutoff,
+            )
+            .values(
+                status="failed",
+                finished_at=now,
+                error_code=_STALE_TASK_ERROR_CODE,
+                error_message=_STALE_TASK_MESSAGE,
+            )
+        )
+        session.commit()
+        return result.rowcount
+
+
 def execute_task(session_factory: sessionmaker, task_id: int) -> None:
     """执行单个任务：调 pipeline，写结果。所有异常都转成任务失败，不往外抛。"""
     with session_factory() as session:
@@ -133,7 +196,6 @@ def execute_task(session_factory: sessionmaker, task_id: int) -> None:
             return
         is_analysis = task.stage == "analysis"
         operation = OPERATION_ANALYSIS if is_analysis else OPERATION_QUIZ
-        payload = _question_payload(session, task.question_id)
         user_id = task.user_id
         question_id = task.question_id
         # 迁移前入队的 quiz 任务没有这两列，按默认递增档跑（slot 落 1），
@@ -147,32 +209,36 @@ def execute_task(session_factory: sessionmaker, task_id: int) -> None:
         owner = session.get(User, user_id)
         enforce = bool(owner.enforce_same_question_type) if owner else True
         type_policy = None if is_analysis else ("strict" if enforce else "soft")
-        if is_analysis:
-            messages = prompts.analysis_messages(payload)
-        else:
-            messages = prompts.quiz_messages(
-                payload, target_index=slot, difficulty=difficulty,
-                type_policy=type_policy or "soft",
-            )
-            siblings = tuple(
-                row.content_md
-                for row in session.scalars(
-                    select(GeneratedQuestion).where(
-                        GeneratedQuestion.parent_question_id == question_id,
-                        GeneratedQuestion.deleted_at.is_(None),
-                    )
-                )
-                # 同组其它格：用 Python 比而不是 SQL 的 !=，因为 target_index
-                # 可能是 NULL（迁移前的老行），NULL != 1 在 SQL 里不成立，
-                # 那些老题就会既不被排除、也不参与查重
-                if row.target_index != slot
-            )
 
-    # Key 也在执行时解析：用户在排队期间换了 Key，跑的就该是新的那把。
-    # 放进下面的 try：解析失败（密文解不开 / 两边都没 Key）也要让任务落终态，
-    # 放在 try 外会穿出 execute_task，任务永远停在 running 且不能手动 retry
+    # Key 和 payload 都在 try 内解析：父题被删除、密文解不开、两边都没 Key，
+    # 都必须让任务落终态；放在 try 外会穿出 execute_task，任务永远停在 running
+    # 且不能手动 retry（#156 / ARTEX L10）。
     client = None
     try:
+        with session_factory() as payload_session:
+            payload = _question_payload(payload_session, question_id)
+            siblings: tuple[str, ...] = ()
+            if is_analysis:
+                messages = prompts.analysis_messages(payload)
+            else:
+                messages = prompts.quiz_messages(
+                    payload, target_index=slot, difficulty=difficulty,
+                    type_policy=type_policy or "soft",
+                )
+                siblings = tuple(
+                    row.content_md
+                    for row in payload_session.scalars(
+                        select(GeneratedQuestion).where(
+                            GeneratedQuestion.parent_question_id == question_id,
+                            GeneratedQuestion.deleted_at.is_(None),
+                        )
+                    )
+                    # 同组其它格：用 Python 比而不是 SQL 的 !=，因为 target_index
+                    # 可能是 NULL（迁移前的老行），NULL != 1 在 SQL 里不成立，
+                    # 那些老题就会既不被排除、也不参与查重
+                    if row.target_index != slot
+                )
+
         client = _llm_client(session_factory, user_id)
         # retry_limit=0：任务级重试由 _fail_or_requeue 统一做（12号 §3.2 只重试 1 次），
         # pipeline 内部不再叠加重试，否则一个坏输出任务最多打 4 次 LLM
@@ -196,45 +262,80 @@ def execute_task(session_factory: sessionmaker, task_id: int) -> None:
             retry_limit=0,
         )
         # 写回也在这一段里：落库异常一样得有终态，
-        # 否则任务会永远停在 running，队列里白占一个并发位
+        # 否则任务会永远停在 running，队列里白占一个并发位。
+        # 看门狗可能已在 LLM 调用期间把任务置 failed；迟到结果不再写回。
         if is_analysis:
-            _apply_analysis(session_factory, task_id, result)
+            applied = _apply_analysis(session_factory, task_id, result)
         else:
-            _apply_segment(session_factory, task_id, result, user_id, slot, difficulty,
-                           type_policy)
+            applied = _apply_segment(session_factory, task_id, result, user_id, slot,
+                                     difficulty, type_policy)
+        # 无论是否写回，LLM 调用本身都发生了：成功日志照记，避免成本漏账。
+        _safe_write_call_log(session_factory, task, operation, status="success",
+                             usage=result.usage, raw_text=result.usage.text,
+                             type_policy=type_policy,
+                             key_source=getattr(client, "key_source", None))
+        if not applied:
+            logger.warning("任务 %s 已不在运行中，丢弃迟到的成功结果", task_id)
+            return
+    except TaskInputError as exc:
+        logger.warning("任务 %s 输入不可用：%s", task_id, exc)
+        _safe_write_call_log(session_factory, task, operation, status="error",
+                             error_code=exc.code, raw_text=str(exc),
+                             type_policy=type_policy,
+                             key_source=getattr(client, "key_source", None),
+                             model_override=getattr(client, "model", None))
+        _fail_or_requeue(session_factory, task_id, exc.code, exc.public_message)
+        return
     except AIError as exc:
         # 坏输出的原文（pipeline 挂在 exc.raw_text 上）一定要落库：
         # 只记「AI_INVALID_OUTPUT」的话，没法定位是 prompt 的问题还是模型的问题
-        _write_call_log(session_factory, task, operation, status="error",
-                        error_code=exc.error_code, raw_text=exc.raw_text,
-                        type_policy=type_policy, key_source=getattr(client, "key_source", None),
-                        model_override=getattr(client, "model", None))
+        _safe_write_call_log(session_factory, task, operation, status="error",
+                             error_code=exc.error_code, raw_text=exc.raw_text,
+                             type_policy=type_policy,
+                             key_source=getattr(client, "key_source", None),
+                             model_override=getattr(client, "model", None))
         _fail_or_requeue(session_factory, task_id, exc.error_code, exc.message)
         return
     except Exception as exc:  # noqa: BLE001  # 未预期异常也要让任务有终态
         logger.exception("任务 %s 执行异常", task_id)
-        _write_call_log(session_factory, task, operation, status="error",
-                        error_code="INTERNAL_ERROR", raw_text=str(exc),
-                        type_policy=type_policy, key_source=getattr(client, "key_source", None),
-                        model_override=getattr(client, "model", None))
-        _fail_or_requeue(session_factory, task_id, "INTERNAL_ERROR", str(exc))
+        _safe_write_call_log(session_factory, task, operation, status="error",
+                             error_code="INTERNAL_ERROR", raw_text=str(exc),
+                             type_policy=type_policy,
+                             key_source=getattr(client, "key_source", None),
+                             model_override=getattr(client, "model", None))
+        # 原始异常只进日志/调用日志，用户可见文案不带 SQL/列名/参数。
+        _fail_or_requeue(session_factory, task_id, "INTERNAL_ERROR", _PUBLIC_INTERNAL_ERROR)
         return
 
-    _write_call_log(session_factory, task, operation, status="success", usage=result.usage,
-                    raw_text=result.usage.text, type_policy=type_policy,
-                    key_source=getattr(client, "key_source", None))
     with session_factory() as session:
-        t = session.get(GenerationTask, task_id)
-        t.status = "done"
-        t.finished_at = utcnow()
+        # 条件更新：只有仍是 running 才置 done，避免看门狗已置 failed 后被迟到结果
+        # 反向覆盖成 done（failed→done 跳变会让任务中心状态与用户预期不一致）。
+        result_update = session.execute(
+            update(GenerationTask)
+            .where(
+                GenerationTask.id == task_id,
+                GenerationTask.status.in_(("running", "queued")),
+            )
+            .values(status="done", finished_at=utcnow())
+        )
+        rowcount = result_update.rowcount
         session.commit()
+    if rowcount != 1:
+        logger.warning("任务 %s 在写回后被置为终态，保留原状态", task_id)
 
 
-def _apply_analysis(session_factory: sessionmaker, task_id: int, result) -> None:
+def _apply_analysis(session_factory: sessionmaker, task_id: int, result) -> bool:
     analysis = result.value
     with session_factory() as session:
         task = session.get(GenerationTask, task_id)
-        question = session.get(Question, task.question_id)
+        if task is None or task.status not in ("running", "queued"):
+            logger.warning(
+                "任务 %s 当前状态为 %s，丢弃迟到的分析结果",
+                task_id,
+                getattr(task, "status", None),
+            )
+            return False
+        question = _active_question(session, task.question_id)
         # answer_md/explanation_md 属于题目本体，不塞进 analysis JSON（确认单 14 号 §3）：
         # 两处都存就会各说各话，前端详情页读的是 question.answer_md。
         question.analysis = analysis.model_dump(exclude={"answer_md", "explanation_md"})
@@ -254,12 +355,13 @@ def _apply_analysis(session_factory: sessionmaker, task_id: int, result) -> None
         # merge=True：AI 知识点是追加，冲掉用户手动标签是数据丢失
         sync_tags(session, question, analysis.knowledge_points, merge=True)
         session.commit()
+        return True
 
 
 def _apply_segment(
     session_factory: sessionmaker, task_id: int, result, user_id: int,
     slot: int, difficulty: str, type_policy: str | None = None,
-) -> None:
+) -> bool:
     """一段成功只写自己那一格（14 号 Q2-A 的按格替换）。
 
     软删范围限定在同一个 target_index：一段成功就删整组会把另外两段刚写好的题抹掉，
@@ -270,6 +372,19 @@ def _apply_segment(
     spec = result.value
     with session_factory() as session:
         task = session.get(GenerationTask, task_id)
+        if task is None or task.status not in ("running", "queued"):
+            logger.warning(
+                "任务 %s 当前状态为 %s，丢弃迟到的生成结果",
+                task_id,
+                getattr(task, "status", None),
+            )
+            return False
+        _active_question(session, task.question_id)
+        answer_md = spec.answer_md
+        if spec.question_type == "choice":
+            label = parse_choice_answer(answer_md)
+            if label is not None:
+                answer_md = label
         session.execute(
             update(GeneratedQuestion)
             .where(
@@ -286,7 +401,7 @@ def _apply_segment(
                 user_id=user_id,
                 target_index=slot,
                 content_md=spec.content_md,
-                answer_md=spec.answer_md,
+                answer_md=answer_md,
                 explanation_md=spec.explanation_md,
                 question_type=spec.question_type,
                 options=to_storage(spec.options),
@@ -300,16 +415,20 @@ def _apply_segment(
             )
         )
         session.commit()
+        return True
 
 
-# 重试无意义的错误：Key 不换，第二次还是同样的 401/403，白等一轮还多打一次 LLM
-NO_RETRY_ERROR_CODES = frozenset({"AI_INVALID_KEY"})
+# 重试无意义的错误：Key 不换 / 父题已删除，第二次仍是同样的结果，白等一轮还多打一次 LLM
+NO_RETRY_ERROR_CODES = frozenset({"AI_INVALID_KEY", "QUESTION_NOT_FOUND"})
 
 
 def _fail_or_requeue(session_factory: sessionmaker, task_id: int, code: str, message: str) -> None:
     with session_factory() as session:
         task = session.get(GenerationTask, task_id)
         if task is None:
+            return
+        if task.status not in ("running", "queued"):
+            logger.warning("任务 %s 已是 %s，忽略迟到的失败回写", task_id, task.status)
             return
         # 14 号 D8：跑过 90s 的段不再自动重排。三段并发下一个坏输出如果排队重试，
         # 用户会在骨架卡上等到 4 分钟；直接 failed 让前端出"这一格可重试"的卡更快有终态。
@@ -333,8 +452,16 @@ def _fail_or_requeue(session_factory: sessionmaker, task_id: int, code: str, mes
 
 def worker_loop(session_factory: sessionmaker, stop_event: threading.Event) -> None:
     """轮询队列直到 stop_event；空转间隔 1 秒。"""
+    last_sweep = 0.0
     while not stop_event.is_set():
         try:
+            now = time.monotonic()
+            if now - last_sweep >= _SWEEP_INTERVAL_S:
+                try:
+                    sweep_stale_running(session_factory)
+                except Exception:  # noqa: BLE001  # 看门狗失败不能杀死 worker
+                    logger.exception("扫描卡在 running 的任务失败")
+                last_sweep = now
             with session_factory() as session:
                 task = _claim_next(session)
             if task is None:

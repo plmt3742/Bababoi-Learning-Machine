@@ -1,31 +1,46 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pickOrbStatus } from '../src/composables/useOrbStatus'
 import type { OrbStatus } from '../src/composables/useOrbStatus'
 
-const success: OrbStatus = {
-  mode: 'success',
-  label: '完成',
-  description: '',
-  progress: 100,
+function status(mode: OrbStatus['mode'], label: string): OrbStatus {
+  return { mode, label, description: label, progress: null }
 }
 
-const error: OrbStatus = {
-  mode: 'error',
-  label: '失败',
-  description: '',
-  progress: 100,
-}
-
-const thinking: OrbStatus = {
-  mode: 'thinking',
-  label: '思考中',
-  description: '',
-  progress: null,
-}
+const success: OrbStatus = status('success', '完成')
+const error: OrbStatus = status('error', '失败')
+const thinking: OrbStatus = status('thinking', '思考中')
 
 async function loadStatusModule() {
   vi.resetModules()
   return import('../src/composables/useOrbStatus')
 }
+
+describe('pickOrbStatus', () => {
+  it('falls back to idle when no source is active', () => {
+    expect(pickOrbStatus([]).mode).toBe('idle')
+  })
+
+  it('renders the highest-priority state regardless of insertion order', () => {
+    const candidates = [
+      status('thinking', '排队'),
+      status('error', '失败'),
+      status('generating', '生成中'),
+      status('success', '完成'),
+    ]
+
+    expect(pickOrbStatus(candidates).mode).toBe('error')
+    expect(pickOrbStatus([...candidates].reverse()).mode).toBe('error')
+  })
+
+  it('uses generating above thinking and thinking above success', () => {
+    expect(pickOrbStatus([status('success', '完成'), status('thinking', '排队')]).mode).toBe(
+      'thinking',
+    )
+    expect(pickOrbStatus([status('thinking', '排队'), status('generating', '生成中')]).mode).toBe(
+      'generating',
+    )
+  })
+})
 
 describe('useOrbStatus transient feedback', () => {
   beforeEach(() => {

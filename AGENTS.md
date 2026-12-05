@@ -8,7 +8,7 @@
 
 - 仓库：https://github.com/plmt3742/Bababoi-Learning-Machine
 - 产品定位：学生录入错题 → AI 分析知识点/错误原因 → 生成 3 道相似题 → 练习 → 统计薄弱点
-- 当前阶段：答辩后收尾（核心闭环 + 管理端 UI 已合）；FE-001~039 页面已合入 main；后端核心闭环与 #114/#115/#136-#138 安全修复已合；`admin/` 为内部运维台，进入 11.29 演示（ADR-009；范围见 `docs/agent/28-admin-console.md`），前端 UI #120、后端地基/只读端点 #123/#124 已合，写端点与密码审批待 BE-030，密码流程见 ADR-010；BYOK 见 ADR-007
+- 当前阶段：答辩后收尾（核心闭环 + 管理端 UI 已合）；FE-001~040 已完成（FE-040 找回密码/强制改密已接 BE-030）；后端核心闭环、#114/#115/#136-#138 安全修复已合；`admin/` 为内部运维台（ADR-009；范围见 `docs/agent/28-admin-console.md`），前端 UI #120、后端地基/只读端点 #123/#124、密码审批 #145 已合，8 个写端点已在 PR #149 合入 main，admin 前端真实模式已接线，验收口径见 `docs/agent/32-frontend-backend-requirements-20261203.md`；BYOK 见 ADR-007
 - 详细上下文：`docs/agent/00-context.md`
 
 ## 团队与分工
@@ -89,7 +89,7 @@ cd backend && uv run ruff check app tests && uv run pytest
 docker compose -f deploy/docker-compose.dev.yml up -d
 ```
 
-> 前端开发模式默认 mock（`VITE_USE_MOCK !== 'false'`）；演示账号 `student01 / password123`。真实后端目前只有认证/错题/分析/生成/任务/练习；图片/草稿/统计/BYOK 仍待后端实现。不要从仓库根目录执行 `pnpm dev`。
+> 前端开发模式默认 mock（`VITE_USE_MOCK !== 'false'`）；演示账号 `student01 / password123`。真实后端已覆盖认证/错题/分析/生成/任务/练习/图片/草稿/统计/BYOK/书目/密码申请；剩余字段与管理端写端点见 32 号单。不要从仓库根目录执行 `pnpm dev`。
 
 ## 共享边界
 

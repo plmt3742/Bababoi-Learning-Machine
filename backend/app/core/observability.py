@@ -5,12 +5,15 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 import uuid
 
 from fastapi import FastAPI, Request, Response
 
 REQUEST_ID_HEADER = "X-Request-ID"
+# 客户端可控的 request_id 会进日志与审计：只接受单行安全字符，避免污染/注入。
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 logger = logging.getLogger("bababoi.access")
 
 
@@ -30,8 +33,14 @@ def register_observability(app: FastAPI) -> None:
     async def tag_request_id_and_log(
         request: Request, call_next
     ) -> Response:
-        # 复用上游传进来的 id，方便前端把同一次操作串起来
-        request_id = request.headers.get(REQUEST_ID_HEADER) or new_request_id()
+        # 复用上游传进来的 id，方便前端把同一次操作串起来；非法值一律重新生成，
+        # 不让客户端把任意文本写进日志/审计的 request_id（#156 / ARTEX L5）。
+        incoming = request.headers.get(REQUEST_ID_HEADER)
+        request_id = (
+            incoming
+            if incoming and _REQUEST_ID_RE.fullmatch(incoming)
+            else new_request_id()
+        )
         request.state.request_id = request_id
 
         started = time.perf_counter()

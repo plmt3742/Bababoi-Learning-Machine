@@ -1,4 +1,4 @@
-import { apiBlob, apiRequest, type QueryValue } from './client'
+import { apiFile, apiRequest, type FileResponse, type QueryValue } from './client'
 import type {
   AdminOverview,
   AdminProfile,
@@ -25,8 +25,6 @@ export interface Page<T> {
 }
 
 export interface AdminLoginResponse {
-  access_token: string
-  token_type: string
   user: AdminProfile
 }
 
@@ -76,7 +74,7 @@ export interface ListAuditParams {
 
 export interface ApprovePasswordPayload {
   reason: string
-  verified: boolean
+  admin_confirmed: boolean
   delivery_channel: string
 }
 
@@ -267,8 +265,8 @@ export function getAudit(id: number): Promise<AuditLog> {
 
 export function exportAuditCsv(
   params: Pick<ListAuditParams, 'q' | 'result'> = {},
-): Promise<Blob> {
-  return apiBlob('/admin/audit/export.csv', { query: toQuery(params) })
+): Promise<FileResponse> {
+  return apiFile('/admin/audit/export.csv', { query: toQuery(params) })
 }
 
 // --- Alerts -------------------------------------------------------------

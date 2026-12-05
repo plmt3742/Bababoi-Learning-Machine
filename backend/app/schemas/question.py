@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -15,6 +15,7 @@ from pydantic import (
     Field,
     TypeAdapter,
     ValidationError,
+    field_serializer,
     field_validator,
     model_validator,
 )
@@ -331,6 +332,8 @@ class GeneratedTaskRef(BaseModel):
 
 class GenerateTasksOut(BaseModel):
     tasks: list[GeneratedTaskRef]
+    # #156 P1-6：未带 force 且已有完整结果时直接复用，前端据此跳过“生成中”动画。
+    reused: bool = False
 
 
 class GenerateRequest(BaseModel):
@@ -345,6 +348,8 @@ class GenerateRequest(BaseModel):
     target_index: int | None = Field(default=None, ge=1, le=3)
     difficulty: SegmentDifficulty | None = None
     difficulties: list[SegmentDifficulty] | None = None
+    # 已生成过时默认复用既有结果；前端确认“覆盖已有题目”后才传 true。
+    force: bool = False
 
     @model_validator(mode="after")
     def shape_matches_scope(self) -> GenerateRequest:
@@ -445,6 +450,19 @@ class GeneratedQuestionOut(BaseModel):
     prompt_version: str | None
     validation_status: str
     created_at: datetime
+    # #105：相似题卡练习状态；按 practice_records 聚合，没练过为 0 / null。
+    practice_count: int = 0
+    correct_count: int = 0
+    last_practiced_at: datetime | None = None
+
+    @field_serializer("last_practiced_at")
+    def _utc_z(self, value: datetime | None) -> str | None:
+        """#105：新增时间字段统一 UTC + Z，前端按 UTC 解析。"""
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 class QuestionDetail(QuestionOut):

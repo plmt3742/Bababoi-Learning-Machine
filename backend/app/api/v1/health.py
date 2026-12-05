@@ -32,7 +32,9 @@ def _database_state() -> str:
 
 
 def _body(db: str) -> dict:
-    return {"status": "ok" if db == "ok" else "degraded", "version": settings.version, "db": db}
+    # #156 / ARTEX L3：公网探活只回答"活着没有"，不带版本号与依赖明细；
+    # 版本会帮助对齐 CVE，db 字段可被轮询出起停窗口。
+    return {"status": "ok" if db == "ok" else "degraded"}
 
 
 @router.get("/health")
@@ -51,5 +53,5 @@ def ready():
     llm = "mock" if settings.llm_mock else ("configured" if settings.llm_api_key else "missing_key")
     checks = {"db": db, "llm": llm}
     ok = db == "ok" and llm != "missing_key"
-    payload = {"status": "ok" if ok else "degraded", "version": settings.version, "checks": checks}
+    payload = {"status": "ok" if ok else "degraded", "checks": checks}
     return payload if ok else JSONResponse(payload, status_code=503)

@@ -1,6 +1,6 @@
 # admin · 内部运维台
 
-> 状态：Admin 前端已完成真实 API 接线（#120）；后端 ADM-002 地基已合（#123：角色/禁用/审计/管理员登录），只读/写端点见 #124 等，真实联调未完成。
+> 状态：Admin 前端已完成真实 API 接线（#120）；后端地基 #123、只读 #124、密码审批 #145、写端点 #149 已合。**真实模式写操作已接线，不再被 `requireBackendWrite()` 拦截**；三处「待接入」文案与密码页过期提示已同步。
 > 决策：`docs/adr/ADR-005-admin-console.md` + ADR-009。
 > 新会话交接：`docs/agent/30-admin-frontend-handoff.md`。
 > 重要：默认没有管理员账号；真实登录依赖后端 seed；本地演示模式可用 `admin / admin123`，仅用于看页面。
@@ -10,7 +10,7 @@
 - 前端是独立 Vue 3 + Vite + TS + Arco 应用，保留 Calm Academic 视觉。
 - 所有页面已从 mock 数据切到真实 API 层；`src/mock/data.ts` 已删除。
 - 管理员登录、总览、用户、密码申请、内容、任务、AI 日志、审计、告警、系统健康均已接线。
-- 后端 ADM-002 地基已合（#123）：`users.role`、`require_admin`、管理员登录与审计基础；只读端点 #124 已合，写端点与完整 `/api/v1/admin/*` 联调未完成。关闭演示模式后，未实现端点仍会 404，这不是前端回退。
+- 后端 ADM-002 地基已合（#123）：`users.role`、`require_admin`、管理员登录与审计基础；只读端点 #124、密码审批 #145、内容治理（`/admin/questions` + moderation）已合，8 个写端点（用户禁用/强制下线、任务重试/取消、AI raw、审计 CSV、告警 ack/unack）已由 PR #149 合入 main。前端已完成真实模式接线，按钮直接调用这些接口；逐项验收见 `../docs/agent/32-frontend-backend-requirements-20261203.md` §4。
 - 本地演示模式会拦截 `/api/v1/admin/*`，可直接看完整页面；数据只在内存里，刷新会重置。
 - 前端 `pnpm typecheck` 与 `pnpm build` 通过；真实 E2E 待后端写端点完成后进行。
 
@@ -44,7 +44,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-账号：`admin` / `admin123`。该模式只用于本地看页面，数据不持久化；生产构建必须保持 `VITE_ADMIN_DEMO=false` 或删除 `.env.local`。
+账号：`admin` / `admin123`。该模式只用于本地看页面，数据不持久化。demo 模块只在 `pnpm dev` 下动态加载；`pnpm build` 会连同演示数据与口令一起从产物中剔除，生产包不含 demo 分支。
 
 ## 后端合同
 
@@ -104,13 +104,13 @@ admin/
 
 ## 安全边界
 
-- 管理端使用独立 `bababoi:admin-token` / `bababoi:admin-user`，与学生端 localStorage 分开。
+- 管理端会话与学生端一样走 HttpOnly `bababoi_session` Cookie（8h TTL）+ CSRF 双提交（#156 P2-15），localStorage 不保存 token。
 - 不返回 `password_hash`、API Key 密文、完整 Key 或临时密码。
 - 原始 AI 输出需要单独请求并写审计。
 - 所有管理员写操作由后端写审计；前端不做本地伪造。
 
 ## 已知未完成
 
-- 后端只读/写端点（overview/users/tasks/ai-logs/audit/system 等）见 #124 等，仍在合入；真实端到端联调未完成。
-- 密码申请审批、内容审核、告警确认等写端点待后端。
+- 后端只读/写端点（overview/users/tasks/ai-logs/audit/system 等）均已合入 main（#124/#145/#149）；真实端到端联调仍需在部署环境走一遍。
+- 密码申请审批、内容审核、用户禁用/强制下线、任务重试/取消、AI raw、审计 CSV、告警确认均已接线并可用（32 号单 §4）。
 - 部分后端合同没有的聚合指标在页面上显示 `—`，不编造数字。
