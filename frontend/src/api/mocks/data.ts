@@ -266,6 +266,7 @@ export function createMockState(): MockState {
       is_correct: true,
       grading_source: 'client',
       duration_seconds: 185,
+      error_reason: null,
       created_at: '2026-11-05T10:02:00Z',
     },
     {
@@ -275,6 +276,7 @@ export function createMockState(): MockState {
       is_correct: false,
       grading_source: 'client',
       duration_seconds: 240,
+      error_reason: null,
       created_at: '2026-11-05T10:08:00Z',
     },
   ]

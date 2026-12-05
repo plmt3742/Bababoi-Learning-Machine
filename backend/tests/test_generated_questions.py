@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from app.db.base import utcnow
-from app.models import GeneratedQuestion, GenerationTask, Question, User
+from app.models import GeneratedQuestion, GenerationTask, PracticeRecord, Question, User
 from tests.conftest import auth_headers, register_user
 
 REGEN = "/api/v1/generated-questions/{}/regenerate"
@@ -111,6 +111,49 @@ def test_regenerate_rejects_foreign_deleted_and_legacy_rows(client, db):
     )
     assert legacy.status_code == 400
     assert legacy.json()["detail"]["code"] == "VALIDATION_ERROR"
+
+
+def test_generated_question_includes_practice_stats(client, db):
+    """#105：生成题详情与父题 include=generated 都带练习次数/答对次数/最近练习时间。"""
+    student = register_user(client, username="stu_stats")
+    question_id, generated_id = _seed_generated(db, "stu_stats")
+    session = db()
+    try:
+        user_id = session.scalar(
+            select(User.id).where(User.username == "stu_stats")
+        )
+        for is_correct in (True, False, True):
+            session.add(
+                PracticeRecord(
+                    user_id=user_id,
+                    generated_question_id=generated_id,
+                    user_answer="作答",
+                    is_correct=is_correct,
+                    duration_seconds=20,
+                )
+            )
+        session.commit()
+    finally:
+        session.close()
+
+    headers = auth_headers(student["access_token"])
+    detail = client.get(DETAIL.format(generated_id), headers=headers)
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert body["practice_count"] == 3
+    assert body["correct_count"] == 2
+    assert body["last_practiced_at"].endswith("Z")
+
+    parent = client.get(
+        f"/api/v1/questions/{question_id}",
+        params={"include": "generated"},
+        headers=headers,
+    )
+    assert parent.status_code == 200, parent.text
+    generated = parent.json()["generated_questions"][0]
+    assert generated["practice_count"] == 3
+    assert generated["correct_count"] == 2
+    assert generated["last_practiced_at"].endswith("Z")
 
 
 def test_get_generated_question_is_owner_scoped(client, db):

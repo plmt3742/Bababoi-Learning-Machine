@@ -13,13 +13,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, ErrorCode
 from app.db.base import utcnow
 from app.models import GeneratedQuestion, PracticeRecord, Question
 from app.schemas.practice import DUPLICATE_WINDOW_SECONDS, PracticeRecordCreate
+from app.schemas.question import GeneratedQuestionOut
 from app.utils.choice_answer import parse_choice_answer
 
 
@@ -55,6 +56,40 @@ def _grade_choice(
     return (user_answer or "").strip().upper() == label, "server"
 
 
+def generated_out(
+    session: Session, user_id: int, rows: list[GeneratedQuestion]
+) -> list[GeneratedQuestionOut]:
+    """生成题输出 + #105 练习聚合字段（练习次数 / 答对次数 / 最近练习时间）。"""
+    if not rows:
+        return []
+    ids = [row.id for row in rows]
+    totals = session.execute(
+        select(
+            PracticeRecord.generated_question_id,
+            func.count(PracticeRecord.id),
+            func.coalesce(func.sum(case((PracticeRecord.is_correct, 1), else_=0)), 0),
+            func.max(PracticeRecord.created_at),
+        )
+        .where(
+            PracticeRecord.user_id == user_id,
+            PracticeRecord.generated_question_id.in_(ids),
+        )
+        .group_by(PracticeRecord.generated_question_id)
+    ).all()
+    stats = {
+        generated_id: {
+            "practice_count": int(practice_count),
+            "correct_count": int(correct_count),
+            "last_practiced_at": last_practiced_at,
+        }
+        for generated_id, practice_count, correct_count, last_practiced_at in totals
+    }
+    return [
+        GeneratedQuestionOut.model_validate(row).model_copy(update=stats.get(row.id, {}))
+        for row in rows
+    ]
+
+
 def create(
     session: Session, user_id: int, data: PracticeRecordCreate
 ) -> PracticeRecord:
@@ -81,6 +116,7 @@ def create(
         is_correct=is_correct,
         grading_source=grading_source,
         duration_seconds=data.duration_seconds,
+        error_reason=data.error_reason,
     )
     session.add(record)
     session.commit()

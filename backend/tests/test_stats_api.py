@@ -107,6 +107,8 @@ def test_empty_overview(client: TestClient, user) -> None:
     assert body["total_generated_questions"] == 0
     assert body["total_practice_records"] == 0
     assert body["accuracy"] == 0  # 契约：无记录返回 0，不是 null
+    assert body["total_duration_seconds"] == 0
+    assert body["average_duration_seconds"] == 0
     assert body["mastered_count"] == body["reviewing_count"] == body["unmastered_count"] == 0
     assert body["weak_knowledge_points"] == []
     assert body["recent_trend"] == []
@@ -132,6 +134,8 @@ def test_counts_accuracy_and_mastery_sum(client: TestClient, db, user) -> None:
     assert body["total_generated_questions"] == 1
     assert body["total_practice_records"] == 3
     assert body["accuracy"] == 0.667  # 2/3，三位小数
+    assert body["total_duration_seconds"] == 90
+    assert body["average_duration_seconds"] == 30
     assert body["mastered_count"] == 1
     assert body["reviewing_count"] == 1
     assert body["unmastered_count"] == 1

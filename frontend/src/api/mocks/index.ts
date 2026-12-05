@@ -1668,6 +1668,7 @@ export function setupMocks(): void {
       is_correct: body.is_correct,
       grading_source: 'client',
       duration_seconds: body.duration_seconds,
+      error_reason: body.error_reason ?? null,
       created_at: nowIso(),
     }
     state.nextPracticeId += 1

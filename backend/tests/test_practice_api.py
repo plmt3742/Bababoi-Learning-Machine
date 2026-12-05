@@ -123,6 +123,7 @@ def test_create_and_get_record(client, db, user, generated_question) -> None:
     assert body["is_correct"] is True
     assert body["grading_source"] == "client"
     assert body["duration_seconds"] == 45
+    assert body["error_reason"] is None
 
     page = client.get(
         "/api/v1/practice-records",
@@ -256,6 +257,10 @@ def test_choice_grade_overrides_client_claim(client, db, user) -> None:
     assert body["grading_source"] == "server"
 
 
+    assert body["is_correct"] is False
+    assert body["grading_source"] == "server"
+
+
 def test_choice_grade_normalizes_wrapped_answer(client, db, user) -> None:
     """带全角/半角括号或公式包裹的答案也要能判分，不能退回客户端自评。"""
     token, _ = user
@@ -278,3 +283,21 @@ def test_choice_grade_fails_closed_on_unparseable_answer(client, db, user) -> No
     assert resp.json()["detail"]["code"] == "PRACTICE_GRADE_UNAVAILABLE"
     with db() as s:
         assert s.scalar(select(PracticeRecord.id)) is None
+
+
+def test_error_reason_is_optional_and_validated(client, db, user, generated_question) -> None:
+    """#127：错因标签只接受四个枚举值，缺省 NULL，非法值按校验错误拒绝。"""
+    token, _ = user
+    first = _post(client, token, is_correct=False, error_reason="stuck")
+    assert first.status_code == 201, first.text
+    assert first.json()["error_reason"] == "stuck"
+
+    invalid = _post(
+        client,
+        token,
+        is_correct=False,
+        error_reason="too_hard",
+        user_answer="另一份作答",
+    )
+    assert invalid.status_code == 400, invalid.text
+    assert invalid.json()["detail"]["code"] == "VALIDATION_ERROR"

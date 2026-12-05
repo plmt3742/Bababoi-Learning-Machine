@@ -20,7 +20,8 @@ from app.ai.client import (
 # 改了生成的 prompt 会把分析的版本号也带上去，排查效果时分不开。
 # v2（2026-12-04）：答案/解析/解法摘要补公式定界符硬约束。文本变了必须升版，
 # 否则 ai_call_logs 分不清"公式没渲染"是哪一版 prompt 产生的。
-PROMPT_VERSION_ANALYZE = "analyze_v2"
+# v3（2026-12-05）：#105 关系型题目允许最多 1 张 Mermaid 图（mermaid_v1 约定）。
+PROMPT_VERSION_ANALYZE = "analyze_v3"
 # ADR-006 把生成从"一次 3 道"改成"一次 1 道 × 3 段"，输出形状变了，必须升版本。
 # soft = 题型首选一致、允许换（这一段 prompt 文本从 generate_v2 起没再动过）
 PROMPT_VERSION_GENERATE = "generate_v2"
@@ -81,7 +82,12 @@ def analysis_messages(question: dict) -> list[dict]:
         "对数似然等也算公式。不要在定界符外写 θ、∑、∏、^、_、\\frac、\\sum 等裸公式，"
         "希腊字母用 \\theta 等 LaTeX 命令，不要用 \\( \\) 或 \\[ \\]。示例："
         "$P(T>t)=1-F(t;\\theta,m)=\\exp\\{-(t/\\theta)^m\\}$。"
-        "answer_md、explanation_md、solution_summary 都要遵守。"
+        "answer_md、explanation_md、solution_summary 都要遵守。\n"
+        "Mermaid（可选，mermaid_v1）：题目涉及概念关系、分类或流程时，可以在 "
+        "explanation_md 或 solution_summary 里放最多 1 张 ```mermaid 代码块"
+        "（flowchart / graph / timeline），图前后各写一句人话说明，正文必须能脱离图读懂；"
+        "不确定就不画，画坏不能影响其它字段。图内禁止 click、外链、HTML 标签和"
+        "%%{init}%% 指令；源码不超过 2000 字符、节点不超过 12 个。"
     )
     user = f"<question>\n{json.dumps(question, ensure_ascii=False)}\n</question>"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]

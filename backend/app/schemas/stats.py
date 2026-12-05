@@ -37,4 +37,7 @@ class StatsOverview(BaseModel):
     unmastered_count: int
     weak_knowledge_points: list[WeakKnowledgePoint]
     recent_trend: list[TrendPoint]
+    # #105：练习时长展示字段；历史客户端不带也不影响，缺省 0。
+    total_duration_seconds: int = 0
+    average_duration_seconds: int = 0
     updated_at: datetime

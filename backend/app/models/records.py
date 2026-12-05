@@ -32,6 +32,8 @@ class PracticeRecord(Base, TimestampMixin):
         String(16), nullable=False, default="client", server_default="client"
     )
     duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # #127：可选的错因微标签；历史流水与未选择时都是 NULL。
+    error_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     generated_question: Mapped[GeneratedQuestion] = relationship(lazy="selectin")
 

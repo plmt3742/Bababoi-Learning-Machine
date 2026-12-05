@@ -1,6 +1,6 @@
 ---
 owner: 霹雳马桶
-last_updated: 2026-12-04
+last_updated: 2026-12-05
 status: active
 read_when: 每天开工领取任务；每天收工更新状态；周会同步进度
 ---
@@ -145,7 +145,7 @@ ID:
 | FE-040 | 忘记密码线上申请 + 强制改密引导 | 霹雳马桶 | P1 | BE-030/ADM-010 | 路由守卫 + 拦截器对 `PASSWORD_CHANGE_REQUIRED` 跳改密页且不清 token；`TEMP_PASSWORD_EXPIRED`/`ACCOUNT_DISABLED` 回登录页并提示；`/forgot-password` 提交 202 泛化文案；临时密码用户在 `/settings` 只显示账号/安全区 | DONE（2026-12-03；`ForgotPasswordView`、`utils/passwordReset`、auth guard/拦截器、413/503 降级；lint/typecheck/test 115/build 通过；真实后端手工验证 202/强制改密/过期/403/503） |
 | BE-030 | 线上密码申请 + 审批 + 临时密码（后端） | 人机 | P1 | ADM-002/009 | 公开 202 泛化响应；审批入口拒绝 `role != student`；审批/拒绝/重新生成；24h；审计；吊销 token；不新增姓名/学号；改密回写 `password_reset_requests.used_at` 与清 `must_change_password` 同一事务。**硬门槛**：第一次写 `must_change_password=true` 的 PR 必须同时包含 `get_current_user` 全局门禁 + 三端点白名单（`/auth/me`、`/auth/change-password`、`/auth/logout`）——门禁已在 #124；若 #124 未合则 BE-030 必须一并带上，拆开就是假门禁或空跑 | 已合（#145，2026-12-02；公开申请固定 202 + 管理端审批/拒绝/重发 + 临时密码 24h/强制改密/全踢 + 审计同事务；两轮前端 review 收口 no-store/审计旧值/统一限流记账/`username.strip()`/`reason min_length=4`；全量 410 项测试通过） |
 | BE-031 | 今日待复习队列（#126 / #107 后端） | 人机 | P1 | BE-012 | `GET /practice/due?limit=6&subject=`；未练过优先，unmastered 1d / reviewing 3d / mastered 7d；每原题 1 道生成题；UTC 带 Z；测试 | DONE（#131 已于 2026-11-29 合并；05 v0.6.41） |
-| BE-032 | #105 v0.5 展示字段 + Mermaid prompt | 人机 | P1 | BE-005/BE-013 | `stats/overview` 两个时长字段（与流水同口径）；generated 三个练习字段（UTC Z）；`knowledge-points.mastery_history` 暂缓；分析 prompt 加 `mermaid_v1`；围栏原样往返测试 | 部分完成（围栏回归测试已补；剩余两个时长字段 + 生成题三字段，见 32 §3.2/§3.3） |
+| BE-032 | #105 v0.5 展示字段 + Mermaid prompt | 人机 | P1 | BE-005/BE-013 | `stats/overview` 两个时长字段（与流水同口径）；generated 三个练习字段（UTC Z）；`knowledge-points.mastery_history` 暂缓；分析 prompt 加 `mermaid_v1`；围栏原样往返测试 | DONE（2026-12-05：时长/练习字段 + `analyze_v3` mermaid_v1，OpenAPI 已重导） |
 | BE-033 | `/auth/me` 暴露临时密码到期时间 | 人机 | P1 | BE-030 | `UserResponse` 增加 `temp_password_expires_at`（UTC Z，非临时密码为 null）；登录与 `/auth/me` 都返回；前端据此提前提示重新申请；无迁移 | TODO（见 32 §3.1） |
 | BE-034 | `/practice/due` 全量学科分布 | 人机 | P1 | BE-031 | `PracticeDueOut` 增加 `subjects:[{subject,count}]`，在 limit 之前按完整 due 集合聚合；排序 count 降序、subject 升序；前端用它替代前 20 条本地计数 | TODO（见 32 §3.4；若不做则前端标注“前 20 道”） |
 

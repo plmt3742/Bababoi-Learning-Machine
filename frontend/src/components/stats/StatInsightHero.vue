@@ -110,9 +110,9 @@ const dueTo = computed(() => {
       </div>
     </div>
 
-    <aside class="insight__panel" aria-label="掌握度摘要">
+    <aside class="insight__panel" aria-label="掌握度摘要（练习自评）">
       <div class="insight__panel-head">
-        <span>掌握度</span>
+        <span>掌握度（自评）</span>
         <span>MASTERY</span>
       </div>
 

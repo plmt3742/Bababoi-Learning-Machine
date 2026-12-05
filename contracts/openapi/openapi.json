@@ -2070,6 +2070,11 @@
             "title": "Content Md",
             "type": "string"
           },
+          "correct_count": {
+            "default": 0,
+            "title": "Correct Count",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2093,6 +2098,17 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "last_practiced_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Practiced At"
           },
           "model": {
             "anyOf": [
@@ -2119,6 +2135,11 @@
           },
           "parent_question_id": {
             "title": "Parent Question Id",
+            "type": "integer"
+          },
+          "practice_count": {
+            "default": 0,
+            "title": "Practice Count",
             "type": "integer"
           },
           "prompt_version": {
@@ -3082,6 +3103,23 @@
             "title": "Duration Seconds",
             "type": "integer"
           },
+          "error_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stuck",
+                  "formula",
+                  "careless",
+                  "misread"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Reason"
+          },
           "generated_question_id": {
             "title": "Generated Question Id",
             "type": "integer"
@@ -3122,6 +3160,23 @@
           "duration_seconds": {
             "title": "Duration Seconds",
             "type": "integer"
+          },
+          "error_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stuck",
+                  "formula",
+                  "careless",
+                  "misread"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Reason"
           },
           "generated_question_id": {
             "title": "Generated Question Id",
@@ -4011,6 +4066,11 @@
             "title": "Accuracy",
             "type": "number"
           },
+          "average_duration_seconds": {
+            "default": 0,
+            "title": "Average Duration Seconds",
+            "type": "integer"
+          },
           "mastered_count": {
             "title": "Mastered Count",
             "type": "integer"
@@ -4024,6 +4084,11 @@
           },
           "reviewing_count": {
             "title": "Reviewing Count",
+            "type": "integer"
+          },
+          "total_duration_seconds": {
+            "default": 0,
+            "title": "Total Duration Seconds",
             "type": "integer"
           },
           "total_generated_questions": {
