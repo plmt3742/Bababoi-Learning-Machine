@@ -122,7 +122,8 @@ class Settings(BaseSettings):
     task_max_concurrency: int = 6
     task_retry_limit: int = 1
     # #156 P1-6：每用户 24h 内新建的 quiz 任务上限（含排队与已执行；取消未执行的回收）。
-    generation_daily_limit: int = 20
+    # 默认 500 段（约 166 整组）；调高会直接放大 LLM 成本，生产按预算/监控再收。
+    generation_daily_limit: int = 500
     # 自动重排队的时间上限：一段跑了 90s 还没出结果，再排一次只会让用户更久看不到终态，
     # 直接置 failed 让前端出"重试"卡（14 号 D8）。
     task_requeue_deadline_s: int = 90
