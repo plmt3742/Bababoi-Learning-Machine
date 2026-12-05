@@ -25,7 +25,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 | `tags` | 知识点/自定义标签 | `name`、`type` |
 | `question_tags` | 错题↔标签多对多 | `question_id`、`tag_id` |
 | `generated_questions` | 3 道生成题 | `parent_question_id`、`content_md`、`answer_md`、`explanation_md`、`question_type`、`options`、`blanks`、`difficulty` |
-| `practice_records` | 练习记录 | `user_id`、`generated_question_id`、`user_answer`、`is_correct`、`duration_seconds` |
+| `practice_records` | 练习记录 | `user_id`、`generated_question_id`、`user_answer`、`is_correct`、`grading_source`、`duration_seconds`、`error_reason` |
 | `ai_call_logs` | AI 调用日志 | `operation`、`model`、`latency_ms`、`status`、`error_code`、`queue_wait_ms` |
 | `draft` | 每账号 1 份录入草稿 | `user_id` UNIQUE、`content_json`、`version`、`updated_at` |
 | `generation_task` | 后台整理/生题任务 | `question_id`、`stage`、`status`、`retry_index`、`timestamps` |
