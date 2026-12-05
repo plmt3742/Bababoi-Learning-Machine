@@ -171,7 +171,7 @@ def _check_generation_quota(session: Session, user_id: int, planned: int) -> Non
     if used + planned > settings.generation_daily_limit:
         raise ApiError(
             ErrorCode.GENERATION_QUOTA_EXCEEDED,
-            f"24 小时内最多生成 {settings.generation_daily_limit} 次，请稍后再试",
+            f"24 小时内最多生成 {settings.generation_daily_limit} 段（整组 3 段），请稍后再试",
             429,
         )
 
