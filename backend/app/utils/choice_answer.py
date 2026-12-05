@@ -9,11 +9,10 @@ from __future__ import annotations
 import re
 
 _FULLWIDTH = str.maketrans({"（": "(", "）": ")", "【": "[", "】": "]", "　": " "})
-_PREFIX = re.compile(r"^(?:选|答案|故选|选项)\s*[:：]?\s*", re.I)
+_PREFIX = re.compile(r"^(?:故选|选项|答案是|答案|选)\s*[:：]?\s*", re.I)
 _LEADING = re.compile(r"^[\(\[（【]+")
 _TRAILING = re.compile(r"[\)\]）】]+$")
-_LETTER = re.compile(r"^([A-F])(?=$|[\(\[\)\]\s.。，,、:：])")
-_SINGLE_LOWER = re.compile(r"^([a-f])$")
+_LETTER = re.compile(r"^([A-F])(?=$|[\(\[\)\]\s.。，,、:：])", re.I)
 
 
 def parse_choice_answer(answer_md: str | None) -> str | None:
@@ -23,7 +22,4 @@ def parse_choice_answer(answer_md: str | None) -> str | None:
     text = _LEADING.sub("", text)
     text = _TRAILING.sub("", text).strip()
     match = _LETTER.match(text)
-    if match:
-        return match.group(1)
-    match = _SINGLE_LOWER.match(text)
     return match.group(1).upper() if match else None

@@ -521,7 +521,7 @@ erDiagram
 |---|---|---|
 | GET | `/generated-questions/{id}` | 单题详情；仅本人、生成题未删除且父题未删除/未隐藏，否则 404；#105 的练习聚合字段仍待实现（见 §6.5c） |
 | POST | `/generated-questions/{id}/regenerate` | 单题重生成（BE-015，已实现）：解析出 `parent_question_id + target_index` 后复用单段入队，只排那一段；成功后 worker 按格替换（软删同格旧行、写新行），不影响其它两段。父题已删除/已隐藏或不属于当前用户时 404；`target_index` 为 NULL 的历史行返回 400 `VALIDATION_ERROR`，请走整组重生成；同段已有 active 任务时复用 |
-| POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds}`；返回 201，响应含 `grading_source`。**#156 P2-16**：选择题按 `answer_md` 解析出的标准选项由服务端判定并覆写 `is_correct`（`server`）；`（B）`/`D（$1$）`/`(A) ...` 等包裹写法先归一化，解析失败返回 409 `PRACTICE_GRADE_UNAVAILABLE`（fail-closed，不接受客户端自评）；填空/解答无法可靠自动判分，保留学生自评并标 `client` |
+| POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds}`；返回 201，响应含 `grading_source`。**#156 P2-16**：选择题按 `answer_md` 解析出的标准选项由服务端判定并覆写 `is_correct`（`server`）；`（B）`/`D（$1$）`/`(A) ...` 等包裹写法先归一化，解析失败返回 409 `PRACTICE_GRADE_UNAVAILABLE`（fail-closed，不接受客户端自评）；填空/解答无法可靠自动判分，保留学生自评并标 `client`。前端收到该 409 时必须提供「跳过本题」入口（不落记录、不参与掌握度），否则会卡在该题；该交互由独立前端 PR 处理 |
 | GET | `/practice-records` | 分页；`?page&page_size`；附加过滤 `?generated_question_id=`（BE-012 新增，练习页回显用） |
 | GET | `/practice/due` | 今日待复习队列；`?limit=6&subject=`；返回 `{items: [{generated_question, parent: {id, subject, excerpt, mastery_status}, last_practiced_at, due_reason}], total}` |
 
@@ -1298,7 +1298,7 @@ TASK_HARD_TIMEOUT_S=120       # 单段/单任务服务端硬超时
 TASK_REQUEUE_DEADLINE_S=90    # 跑过 90s 的段不再自动重排队，直接 failed
 TASK_STALE_RUNNING_S=180      # 运行期看门狗：running 超它无终态 → failed（须 > HARD_TIMEOUT）
 TASK_RETRY_LIMIT=1
-GENERATION_DAILY_LIMIT=20      # 每用户 24h 新建 quiz 任务上限（含排队/已执行）
+GENERATION_DAILY_LIMIT=20      # 每用户 24h 新建 quiz 任务上限，按段计（整组 3 段；含排队/已执行）
 RECOGNIZE_CLIENT_TIMEOUT_S=180 # 旧同步端点的单次调用上限（不是整单）
 # --- 识图任务化（B 档）---
 VISION_CALL_TIMEOUT_S=100      # 单次调用上限；≤ RUN_DEADLINE-35（105），否则第一跳吃光预算
@@ -1369,9 +1369,9 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
-| 2026-12-05 | v0.7.8 | **定向回归修复**：任务 worker 对父题同时判物理删除与 `deleted_at`，软删后不再写回孤儿生成题/分析（落 `QUESTION_NOT_FOUND`）；选择题判分先归一化 `（B）`/`D（$1$）`/`(A) ...` 等包裹答案，解析失败改 fail-closed 409 `PRACTICE_GRADE_UNAVAILABLE`，不再接受客户端自评；生成成功写回时把 choice `answer_md` 归一成单个字母；配额文案改为「{limit} 段（整组 3 段）」；无迁移，OpenAPI 快照重导 | 人机 |
-| 2026-12-04 | v0.7.6 | **分析答案公式格式收口**：`analysis` prompt 增加硬性要求——`answer_md`/`explanation_md`/`solution_summary` 中所有数学表达式必须用 `$...$` / `$$...$$` 包住，禁止裸写 θ/∑/∏/`^`/`_`/`\frac`/`\sum` 等（prompt 级约束；服务端目前只做定界符归一化，不做裸公式拒绝）；`PROMPT_VERSION_ANALYZE` `analyze_v1`→`analyze_v2`；新增提示词单测。已有历史行不自动重写，需人工编辑或重新生成 | 人机 |
+| 2026-12-05 | v0.7.8 | **定向回归修复**：任务 worker 对父题同时判物理删除与 `deleted_at`，软删后不再写回孤儿生成题/分析（落 `QUESTION_NOT_FOUND`）；选择题判分先归一化 `（B）`/`D（$1$）`/`(A) ...` 等包裹答案，解析失败改 fail-closed 409 `PRACTICE_GRADE_UNAVAILABLE`，不再接受客户端自评；生成成功写回时把 choice `answer_md` 归一成单个字母；配额文案改为「{limit} 段（整组 3 段）」；无迁移，OpenAPI 快照无变化 | 人机 |
 | 2026-12-04 | v0.7.7 | **#156 产品决策落地（方案 B）**：会话改 HttpOnly Cookie + CSRF 双提交（响应体不再回传 token；`AUTH_CSRF_INVALID`；Origin 校验）；admin 角色 TTL 统一 8h（含学生端登录）；`users.username_key` casefold 唯一（迁移 `b2d4e6f8a0c1`，已有同形账号需人工合并）；生成默认复用既有结果、`force` 覆盖、`GENERATION_DAILY_LIMIT` 配额 429；密码审批 `verified` → `admin_confirmed` 并写审计；running 任务可取消且迟到结果不写回；`practice_records.grading_source` 选择题服务端判分；`/questions/{id}` 改 int 转换器；生产关闭 `/docs` `/redoc` `/openapi.json`；`analysis` 可写维持 05 §6.4 契约（P2-17 记录为接受行为）；OpenAPI 快照重导 | 霹雳马桶 / agent |
+| 2026-12-04 | v0.7.6 | **分析答案公式格式收口**：`analysis` prompt 增加硬性要求——`answer_md`/`explanation_md`/`solution_summary` 中所有数学表达式必须用 `$...$` / `$$...$$` 包住，禁止裸写 θ/∑/∏/`^`/`_`/`\frac`/`\sum` 等（prompt 级约束；服务端目前只做定界符归一化，不做裸公式拒绝）；`PROMPT_VERSION_ANALYZE` `analyze_v1`→`analyze_v2`；新增提示词单测。已有历史行不自动重写，需人工编辑或重新生成 | 人机 |
 | 2026-12-04 | v0.7.5 | **红队报告后端加固（#156）**：用户可控字符串拒绝孤立 surrogate（login / admin login / 密码申请 / 草稿 content；未预期路径由 `UnicodeEncodeError` handler 兜底为 400）；任务异常必落终态（payload 读取移入 try、父题删除 `QUESTION_NOT_FOUND` 不重试、`error_message` 脱敏、运行期看门狗 `TASK_STALE_RUNNING_S=180` → `TASK_TIMEOUT`）；关闭 `redirect_slashes` 消除 Host 头 307；API 与 nginx 补安全响应头、nginx 点文件 404；限流 429 补 `Retry-After`；`/health`/`/ready` 去掉版本号；`X-Request-ID` 只接受安全字符；并发改密改 CAS（新增 `PASSWORD_CHANGE_CONFLICT`）；无迁移，OpenAPI 快照无变化 | 人机 |
 | 2026-12-03 | v0.7.4 | **管理端写端点补齐（ADM-005/007/008/011）**：用户禁用/启用（禁用 +1 `token_version` 全踢）与强制下线；任务重试（仅 failed、`retry_index < 3`，清 `started_at/finished_at`，父题删除/隐藏拒绝，审计按旧值 +1）与取消（仅 queued）、AI 原始输出查看（截 8000、`Cache-Control: no-store`、审计只记规模、reason 去空白）；审计 CSV 导出（UTF-8 BOM/中文表头/最多 1000 行，`X-Total-Count`/`X-Truncated`，公式前缀转义）；告警 ack/unack（`admin_alert_acks`；失败事件按 `finished_at` 计，确认只对当前事件有效，新事件到达后自动回 active）；写操作与审计同一事务；write 路由先于 read 挂载，避免 `/audit/{id}` 抢 `/audit/export.csv`；OpenAPI 快照重导 | 人机 |
 | 2026-12-03 | v0.7.3 | **BE-015 生成题单题详情 + 重生成**：新增 `GET /generated-questions/{id}`（仅本人、生成题/父题未删除且父题未隐藏，否则 404）与 `POST .../regenerate`（解析 parent+target_index 后复用单段入队，按格替换；父题删除/隐藏/越权 404；NULL 段位的历史行返回 400；历史非法难度按该段默认档归一化）；质量反馈随学生端功能移除，不做端点/表；#105 练习聚合字段仍待实现；无迁移；OpenAPI 快照已重导 | 人机 |
