@@ -12,6 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from app.schemas.question import GeneratedQuestionOut
 
+# #127：错因微标签；前端 PracticeErrorReason 与 mock 必须同形
+PracticeErrorReason = Literal["stuck", "formula", "careless", "misread"]
+
 
 class PracticeRecordCreate(BaseModel):
     """POST /practice-records；05 §6.4 的扁平结构。"""
@@ -20,6 +23,8 @@ class PracticeRecordCreate(BaseModel):
     user_answer: str | None = Field(default=None, max_length=8000)
     is_correct: bool
     duration_seconds: int = Field(ge=0, le=3600)
+    # #127：点「不会」时可选的一键错因；老客户端不传即 NULL。
+    error_reason: PracticeErrorReason | None = None
 
 
 class PracticeRecordOut(BaseModel):
@@ -33,6 +38,7 @@ class PracticeRecordOut(BaseModel):
     is_correct: bool
     grading_source: str = "client"
     duration_seconds: int
+    error_reason: PracticeErrorReason | None = None
     created_at: datetime
 
 

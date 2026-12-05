@@ -20,6 +20,7 @@ import type {
   GeneratedQuestion,
   MasteryStatus,
   PracticeDueItem,
+  PracticeErrorReason,
   QuestionDetail,
   StatsOverview,
 } from '../api/types'
@@ -58,6 +59,7 @@ const submitting = ref(false)
 const submitError = ref('')
 const lastGrade = ref<boolean | null>(null)
 const lastUserAnswer = ref<string | null>(null)
+const lastErrorReason = ref<PracticeErrorReason | null>(null)
 
 const masteryStatus = ref<MasteryStatus | null>(null)
 const masterySyncing = ref(false)
@@ -407,7 +409,11 @@ function recordAndAdvance(
   currentIndex.value += 1
 }
 
-async function handleGrade(isCorrect: boolean, userAnswer: string | null): Promise<void> {
+async function handleGrade(
+  isCorrect: boolean,
+  userAnswer: string | null,
+  errorReason: PracticeErrorReason | null = null,
+): Promise<void> {
   const current = currentQuestion.value
   if (!current || submitting.value || finished.value) return
 
@@ -415,6 +421,7 @@ async function handleGrade(isCorrect: boolean, userAnswer: string | null): Promi
   submitError.value = ''
   lastGrade.value = isCorrect
   lastUserAnswer.value = userAnswer
+  lastErrorReason.value = errorReason
 
   const durationSeconds = readElapsedSeconds()
 
@@ -424,6 +431,7 @@ async function handleGrade(isCorrect: boolean, userAnswer: string | null): Promi
       user_answer: userAnswer,
       is_correct: isCorrect,
       duration_seconds: durationSeconds,
+      error_reason: errorReason,
     })
     recordAndAdvance(current.id, userAnswer, saved.is_correct, durationSeconds)
   } catch (cause) {
@@ -440,7 +448,7 @@ async function handleGrade(isCorrect: boolean, userAnswer: string | null): Promi
 
 function retrySubmit(): void {
   if (lastGrade.value === null || submitting.value) return
-  void handleGrade(lastGrade.value, lastUserAnswer.value)
+  void handleGrade(lastGrade.value, lastUserAnswer.value, lastErrorReason.value)
 }
 
 function restartPractice(): void {

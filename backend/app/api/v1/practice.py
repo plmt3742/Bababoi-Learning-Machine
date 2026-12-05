@@ -16,7 +16,7 @@ from app.schemas.practice import (
     PracticeRecordOut,
     PracticeRecordPage,
 )
-from app.schemas.question import GeneratedQuestionOut, make_excerpt
+from app.schemas.question import make_excerpt
 from app.services import practice_service
 
 router = APIRouter(prefix="/practice-records", tags=["practice"])
@@ -64,10 +64,16 @@ def list_due_practice(
     rows, total = practice_service.list_due(
         session, user.id, limit=limit, subject=subject or None
     )
+    generated_by_id = {
+        item.id: item
+        for item in practice_service.generated_out(
+            session, user.id, [row.generated for row in rows]
+        )
+    }
     return PracticeDueOut(
         items=[
             PracticeDueItem(
-                generated_question=GeneratedQuestionOut.model_validate(row.generated),
+                generated_question=generated_by_id[row.generated.id],
                 parent=PracticeDueParent(
                     id=row.question.id,
                     subject=row.question.subject,

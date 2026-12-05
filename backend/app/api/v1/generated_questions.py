@@ -8,7 +8,7 @@ from app.api.v1.deps import get_current_user
 from app.db.session import get_session
 from app.models import User
 from app.schemas.question import GeneratedQuestionOut, GeneratedTaskRef, GenerateTasksOut
-from app.services import generated_question_service
+from app.services import generated_question_service, practice_service
 
 router = APIRouter(prefix="/generated-questions", tags=["generated-questions"])
 
@@ -20,7 +20,7 @@ def get_generated_question(
     session: Session = Depends(get_session),
 ) -> GeneratedQuestionOut:
     row = generated_question_service.get_owned_generated(session, user.id, generated_id)
-    return GeneratedQuestionOut.model_validate(row)
+    return practice_service.generated_out(session, user.id, [row])[0]
 
 
 @router.post("/{generated_id}/regenerate", response_model=GenerateTasksOut)

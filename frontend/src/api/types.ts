@@ -248,14 +248,19 @@ export interface PracticeRecord {
   /** server = 选择题由后端判定；client = 填空/解答保留学生自评（#156 P2-16）。 */
   grading_source: 'server' | 'client'
   duration_seconds: number
+  /** #127：点「不会」时可选的一键错因。 */
+  error_reason: PracticeErrorReason | null
   created_at: string
 }
+
+export type PracticeErrorReason = 'stuck' | 'formula' | 'careless' | 'misread'
 
 export interface PracticeRecordCreate {
   generated_question_id: number
   user_answer?: string | null
   is_correct: boolean
   duration_seconds: number
+  error_reason?: PracticeErrorReason | null
 }
 
 export type PracticeDueReason = 'never' | 'unmastered_1d' | 'reviewing_3d' | 'mastered_7d'

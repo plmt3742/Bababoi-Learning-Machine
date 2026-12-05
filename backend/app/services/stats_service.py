@@ -137,6 +137,7 @@ def overview(session: Session, user_id: int) -> StatsOverview:
                     PracticeRecord.id,
                     PracticeRecord.generated_question_id,
                     PracticeRecord.is_correct,
+                    PracticeRecord.duration_seconds,
                     PracticeRecord.created_at,
                 ),
                 lazyload(PracticeRecord.generated_question),
@@ -144,6 +145,8 @@ def overview(session: Session, user_id: int) -> StatsOverview:
         )
     )
     correct_records = sum(1 for record in records if record.is_correct)
+    total_duration = sum(record.duration_seconds for record in records)
+    average_duration = round(total_duration / len(records)) if records else 0
 
     mastery = {"mastered": 0, "reviewing": 0, "unmastered": 0}
     for question in questions:
@@ -175,5 +178,7 @@ def overview(session: Session, user_id: int) -> StatsOverview:
         unmastered_count=mastery["unmastered"],
         weak_knowledge_points=_weak_points(questions, records, parent_by_generated),
         recent_trend=_recent_trend(records),
+        total_duration_seconds=total_duration,
+        average_duration_seconds=average_duration,
         updated_at=latest.replace(tzinfo=UTC),
     )

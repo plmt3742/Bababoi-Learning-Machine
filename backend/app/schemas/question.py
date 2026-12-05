@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -15,6 +15,7 @@ from pydantic import (
     Field,
     TypeAdapter,
     ValidationError,
+    field_serializer,
     field_validator,
     model_validator,
 )
@@ -449,6 +450,19 @@ class GeneratedQuestionOut(BaseModel):
     prompt_version: str | None
     validation_status: str
     created_at: datetime
+    # #105：相似题卡练习状态；按 practice_records 聚合，没练过为 0 / null。
+    practice_count: int = 0
+    correct_count: int = 0
+    last_practiced_at: datetime | None = None
+
+    @field_serializer("last_practiced_at")
+    def _utc_z(self, value: datetime | None) -> str | None:
+        """#105：新增时间字段统一 UTC + Z，前端按 UTC 解析。"""
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 class QuestionDetail(QuestionOut):

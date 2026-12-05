@@ -165,7 +165,7 @@ def test_strict_prompt_states_type_rule_and_bumps_version() -> None:
     assert prompts.prompt_version(OPERATION_QUIZ) == "generate_v2"
     assert prompts.prompt_version(OPERATION_QUIZ, type_policy="soft") == "generate_v2"
     # 其它操作的版本不受 type_policy 影响
-    assert prompts.prompt_version(OPERATION_ANALYSIS, type_policy="strict") == "analyze_v2"
+    assert prompts.prompt_version(OPERATION_ANALYSIS, type_policy="strict") == "analyze_v3"
 
 
 def test_pipeline_fails_fast_on_truncated_output() -> None:
@@ -389,8 +389,8 @@ def test_sampling_is_per_operation() -> None:
 
 
 def test_prompt_versions_are_per_operation() -> None:
-    """05 §7.3：analyze_v2 / generate_v2 各自计版，v2 = 一段一题（ADR-006）。"""
-    assert prompts.prompt_version(OPERATION_ANALYSIS) == "analyze_v2"
+    """05 §7.3：analyze_v3 / generate_v2 各自计版，v2 = 一段一题（ADR-006）。"""
+    assert prompts.prompt_version(OPERATION_ANALYSIS) == "analyze_v3"
     assert prompts.prompt_version(OPERATION_QUIZ) == "generate_v2"
     with pytest.raises(ValueError):
         prompts.prompt_version("unknown_op")
@@ -823,3 +823,15 @@ def test_analysis_prompt_requires_delimited_math() -> None:
     assert "$$...$$" in system
     assert r"\theta" in system
     assert "answer_md、explanation_md、solution_summary" in system
+
+
+def test_analysis_prompt_has_mermaid_v1_guardrails() -> None:
+    """#105 mermaid_v1：最多 1 张图、禁用 click/外链/HTML/init，图坏不影响正文。"""
+    system = prompts.analysis_messages(QUESTION)[0]["content"]
+    assert "mermaid_v1" in system
+    assert "```mermaid" in system
+    assert "最多 1 张" in system
+    assert "2000" in system
+    assert "12" in system
+    assert "click" in system
+    assert "%%{init}%%" in system

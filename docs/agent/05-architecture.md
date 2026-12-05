@@ -1,13 +1,13 @@
 ---
 owner: 人机 / 霹雳马桶
-last_updated: 2026-12-04
+last_updated: 2026-12-05
 status: active
 read_when: 写前后端代码前；改 API/数据模型前；联调前
 ---
 
 # 05 · 架构与契约
 
-> 状态：**v0.7.8**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
+> 状态：**v0.7.9**（11.7 冻结后按增量修订）。改接口/数据模型先改本文档，再改代码与 OpenAPI 快照。
 > 2026-11-07 正式决策：生成题题型一致性改为**用户设置开关** `enforce_same_question_type`，默认开启、按用户后端持久化；关闭时允许换题型。
 > 2026-11-06 正式决策：生成链路改为「三段并发，每段 1 道」（ADR-006）——`/generate` 返回 `tasks[]`，一次生题排 3 个任务。
 > 2026-11-05 正式决策：图片录入改为「用户裁剪 → 文本提取（LaTeX）→ 多题条目 → 选择生成」，不再做 AI bbox/框题确认；见 ADR-004。
@@ -25,7 +25,7 @@ read_when: 写前后端代码前；改 API/数据模型前；联调前
 | `tags` | 知识点/自定义标签 | `name`、`type` |
 | `question_tags` | 错题↔标签多对多 | `question_id`、`tag_id` |
 | `generated_questions` | 3 道生成题 | `parent_question_id`、`content_md`、`answer_md`、`explanation_md`、`question_type`、`options`、`blanks`、`difficulty` |
-| `practice_records` | 练习记录 | `user_id`、`generated_question_id`、`user_answer`、`is_correct`、`duration_seconds` |
+| `practice_records` | 练习记录 | `user_id`、`generated_question_id`、`user_answer`、`is_correct`、`grading_source`、`duration_seconds`、`error_reason` |
 | `ai_call_logs` | AI 调用日志 | `operation`、`model`、`latency_ms`、`status`、`error_code`、`queue_wait_ms` |
 | `draft` | 每账号 1 份录入草稿 | `user_id` UNIQUE、`content_json`、`version`、`updated_at` |
 | `generation_task` | 后台整理/生题任务 | `question_id`、`stage`、`status`、`retry_index`、`timestamps` |
@@ -287,6 +287,7 @@ erDiagram
 | user_answer | TEXT NULL | 学生作答，可选 |
 | is_correct | BOOLEAN | 自评/判分 |
 | duration_seconds | INT | 用时；0–3600 |
+| error_reason | VARCHAR(32) NULL | #127 错因微标签：`stuck` / `formula` / `careless` / `misread` |
 | created_at | DATETIME | |
 
 索引：`(user_id, created_at)`、`(generated_question_id)`。
@@ -519,9 +520,9 @@ erDiagram
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/generated-questions/{id}` | 单题详情；仅本人、生成题未删除且父题未删除/未隐藏，否则 404；#105 的练习聚合字段仍待实现（见 §6.5c） |
+| GET | `/generated-questions/{id}` | 单题详情；仅本人、生成题未删除且父题未删除/未隐藏，否则 404；响应含 #105 练习聚合字段（见 §6.5c） |
 | POST | `/generated-questions/{id}/regenerate` | 单题重生成（BE-015，已实现）：解析出 `parent_question_id + target_index` 后复用单段入队，只排那一段；成功后 worker 按格替换（软删同格旧行、写新行），不影响其它两段。父题已删除/已隐藏或不属于当前用户时 404；`target_index` 为 NULL 的历史行返回 400 `VALIDATION_ERROR`，请走整组重生成；同段已有 active 任务时复用 |
-| POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds}`；返回 201，响应含 `grading_source`。**#156 P2-16**：选择题按 `answer_md` 解析出的标准选项由服务端判定并覆写 `is_correct`（`server`）；`（B）`/`D（$1$）`/`(A) ...` 等包裹写法先归一化，解析失败返回 409 `PRACTICE_GRADE_UNAVAILABLE`（fail-closed，不接受客户端自评）；填空/解答无法可靠自动判分，保留学生自评并标 `client`。前端收到该 409 时必须提供「跳过本题」入口（不落记录、不参与掌握度），否则会卡在该题；该交互由独立前端 PR 处理 |
+| POST | `/practice-records` | `{generated_question_id, user_answer?, is_correct, duration_seconds, error_reason?}`；返回 201，响应含 `grading_source` 与 `error_reason`。**#156 P2-16**：选择题按 `answer_md` 解析出的标准选项由服务端判定并覆写 `is_correct`（`server`）；`（B）`/`D（$1$）`/`(A) ...` 等包裹写法先归一化，解析失败返回 409 `PRACTICE_GRADE_UNAVAILABLE`（fail-closed，不接受客户端自评）；填空/解答无法可靠自动判分，保留学生自评并标 `client`。前端收到该 409 时必须提供「跳过本题」入口（不落记录、不参与掌握度），否则会卡在该题；该交互由独立前端 PR 处理。**#127**：`error_reason` 只接受 `stuck` / `formula` / `careless` / `misread`，缺省 NULL |
 | GET | `/practice-records` | 分页；`?page&page_size`；附加过滤 `?generated_question_id=`（BE-012 新增，练习页回显用） |
 | GET | `/practice/due` | 今日待复习队列；`?limit=6&subject=`；返回 `{items: [{generated_question, parent: {id, subject, excerpt, mastery_status}, last_practiced_at, due_reason}], total}` |
 
@@ -1009,7 +1010,7 @@ POST /questions/from-image
 }
 ```
 
-约束：`knowledge_points` 3–5 个；`error_reasons` 1–3 条；`difficulty` ∈ easy/medium/hard；`answer_md`/`explanation_md` 非空（原题已有时保留，不被覆盖）；全部中文字段，数学公式必须用 LaTeX 并用 `$...$` / `$$...$$` 包住。裸写 θ/∑/∏/`^`/`_` 或 `\frac`/`\sum` 等是 `analyze_v2` 的 prompt 硬性要求；服务端目前只做 `\(...\)` / `\[...\]` → `$...$` 的定界符归一化，不做裸公式拒绝，模型不遵守时仍会入库（要硬拦截需另加校验与回归测试）。
+约束：`knowledge_points` 3–5 个；`error_reasons` 1–3 条；`difficulty` ∈ easy/medium/hard；`answer_md`/`explanation_md` 非空（原题已有时保留，不被覆盖）；全部中文字段，数学公式必须用 LaTeX 并用 `$...$` / `$$...$$` 包住。裸写 θ/∑/∏/`^`/`_` 或 `\frac`/`\sum` 等是 `analyze_v3` 的 prompt 硬性要求；服务端目前只做 `\(...\)` / `\[...\]` → `$...$` 的定界符归一化，不做裸公式拒绝，模型不遵守时仍会入库（要硬拦截需另加校验与回归测试）。`analyze_v3` 另加 `mermaid_v1` 约定：关系型题目可在 `explanation_md` / `solution_summary` 里带最多 1 张 Mermaid 图（≤2000 字符、节点 ≤12，禁 click/外链/HTML/init），图坏不影响任务成功。
 
 ### 7.2 生成
 
@@ -1079,7 +1080,7 @@ POST /questions/from-image
 
 ### 7.3 Prompt 规范
 
-- 版本化：`vision_text_v2` / `vision_structure_v3`（识图两跳，章节下线后升版）、`analyze_v2`（2026-12-04 起补公式定界符要求，prompt 级）、`generate_v2`（soft）/`generate_v3`（strict）；每次改 prompt 升版本，存 DB。`generate_v2` = 一段一题 + 软约束题型（ADR-006，输出形状从数组变对象，必须计版）。
+- 版本化：`vision_text_v2` / `vision_structure_v3`（识图两跳，章节下线后升版）、`analyze_v3`（2026-12-05 起加 `mermaid_v1` 关系图约定）、`generate_v2`（soft）/`generate_v3`（strict）；每次改 prompt 升版本，存 DB。`generate_v2` = 一段一题 + 软约束题型（ADR-006，输出形状从数组变对象，必须计版）。
 - **`generate_v2` 这个名字已经定权给三段并发了**：它只表示"一段一题 + 软约束题型"。另一条分支（PR #38）实现的是 batch + 题型硬约束，也叫 `generate_v2` —— 同版本号、相反语义，日志里分不清哪版 prompt 出的题，所以那条不得再用这个名字；要改就升 `generate_v3`（16 号 §四）。
 - **2026-11-10 更正（strict 前置，已落地）**：#58 已补 `generate_v3`，prompt 明写「题型必须与原题一致」，版本按策略分叉；本地 176 passed、真实 strict 27/27。#58 已合入 main（`06e29e7`），strict 默认开启。之前「只记 `type_policy`、不升 `prompt_version`」对 strict 作废，对 soft 仍成立。
 - 输出只允许 JSON，不要 Markdown 代码围栏，不要解释文字。
@@ -1369,6 +1370,7 @@ VITE_API_BASE_URL=/api/v1
 
 | 日期 | 版本 | 变更 | 变更人 |
 |---|---|---|---|
+| 2026-12-05 | v0.7.9 | **#105 / #127 收尾**：生成题输出补 `practice_count` / `correct_count` / `last_practiced_at`（UTC 带 `Z`），统计总览补 `total_duration_seconds` / `average_duration_seconds`，均按 `practice_records` 聚合；分析 prompt 升 `analyze_v3`，加入 `mermaid_v1` 关系图约定（最多 1 张、≤2000 字符、节点 ≤12）；`practice_records.error_reason` 落库（迁移 `c3d8e1f4a627`，可选四枚举）；练习页点「不会」出现可选错因条 | agent |
 | 2026-12-05 | v0.7.8 | **定向回归修复**：任务 worker 对父题同时判物理删除与 `deleted_at`，软删后不再写回孤儿生成题/分析（落 `QUESTION_NOT_FOUND`）；选择题判分先归一化 `（B）`/`D（$1$）`/`(A) ...` 等包裹答案，解析失败改 fail-closed 409 `PRACTICE_GRADE_UNAVAILABLE`，不再接受客户端自评；生成成功写回时把 choice `answer_md` 归一成单个字母；配额文案改为「{limit} 段（整组 3 段）」；无迁移，OpenAPI 快照无变化 | 人机 |
 | 2026-12-04 | v0.7.7 | **#156 产品决策落地（方案 B）**：会话改 HttpOnly Cookie + CSRF 双提交（响应体不再回传 token；`AUTH_CSRF_INVALID`；Origin 校验）；admin 角色 TTL 统一 8h（含学生端登录）；`users.username_key` casefold 唯一（迁移 `b2d4e6f8a0c1`，已有同形账号需人工合并）；生成默认复用既有结果、`force` 覆盖、`GENERATION_DAILY_LIMIT` 配额 429；密码审批 `verified` → `admin_confirmed` 并写审计；running 任务可取消且迟到结果不写回；`practice_records.grading_source` 选择题服务端判分；`/questions/{id}` 改 int 转换器；生产关闭 `/docs` `/redoc` `/openapi.json`；`analysis` 可写维持 05 §6.4 契约（P2-17 记录为接受行为）；OpenAPI 快照重导 | 霹雳马桶 / agent |
 | 2026-12-04 | v0.7.6 | **分析答案公式格式收口**：`analysis` prompt 增加硬性要求——`answer_md`/`explanation_md`/`solution_summary` 中所有数学表达式必须用 `$...$` / `$$...$$` 包住，禁止裸写 θ/∑/∏/`^`/`_`/`\frac`/`\sum` 等（prompt 级约束；服务端目前只做定界符归一化，不做裸公式拒绝）；`PROMPT_VERSION_ANALYZE` `analyze_v1`→`analyze_v2`；新增提示词单测。已有历史行不自动重写，需人工编辑或重新生成 | 人机 |
