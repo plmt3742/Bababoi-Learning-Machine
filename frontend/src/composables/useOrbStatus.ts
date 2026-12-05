@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { CursorOrbMode } from './useCursorOrb'
 
 export interface OrbStatus {
@@ -15,6 +15,8 @@ const IDLE: OrbStatus = {
   progress: null,
 }
 
+export const ORB_FLASH_MS = 1000
+
 const PRIORITY: Record<CursorOrbMode, number> = {
   idle: 0,
   success: 2,
@@ -23,52 +25,74 @@ const PRIORITY: Record<CursorOrbMode, number> = {
   error: 5,
 }
 
+const TRANSIENT_MODES = new Set<CursorOrbMode>(['success', 'error'])
+
+interface Candidate {
+  source: string
+  status: OrbStatus
+  key: string
+}
+
 const sources = reactive(new Map<string, OrbStatus>())
-const flash = ref<OrbStatus | null>(null)
-let flashTimer: number | null = null
 
-const active = computed<OrbStatus>(() => {
-  let best: OrbStatus | null = null
-  for (const candidate of sources.values()) {
-    if (!best || PRIORITY[candidate.mode] >= PRIORITY[best.mode]) best = candidate
+function pickCandidate(allowTransient: boolean): Candidate | null {
+  let best: Candidate | null = null
+  for (const [source, status] of sources) {
+    if (!allowTransient && TRANSIENT_MODES.has(status.mode)) continue
+    if (!best || PRIORITY[status.mode] >= PRIORITY[best.status.mode]) {
+      best = { source, status, key: `${source}:${status.mode}` }
+    }
   }
-  return best ?? IDLE
-})
+  return best
+}
 
-export const orbStatus = computed<OrbStatus>(() => flash.value ?? active.value)
+const top = computed(() => pickCandidate(true))
+const stable = computed<OrbStatus>(() => pickCandidate(false)?.status ?? IDLE)
+
+const flash = ref<{ key: string; status: OrbStatus } | null>(null)
+let flashTimer: ReturnType<typeof setTimeout> | null = null
 
 function clearFlash(): void {
   if (flashTimer !== null) {
-    window.clearTimeout(flashTimer)
+    clearTimeout(flashTimer)
     flashTimer = null
   }
   flash.value = null
 }
 
+watch(
+  () => top.value?.key ?? '',
+  () => {
+    const current = top.value
+    if (!current || !TRANSIENT_MODES.has(current.status.mode)) {
+      clearFlash()
+      return
+    }
+    clearFlash()
+    flash.value = { key: current.key, status: current.status }
+    flashTimer = setTimeout(() => {
+      flashTimer = null
+      flash.value = null
+    }, ORB_FLASH_MS)
+  },
+  { immediate: true, flush: 'sync' },
+)
+
+export const orbStatus = computed<OrbStatus>(() => flash.value?.status ?? stable.value)
+
 export function setOrbStatus(source: string, status: OrbStatus | null): void {
   if (!status || status.mode === 'idle') sources.delete(source)
   else sources.set(source, status)
-  if (status && status.mode !== 'success') clearFlash()
 }
 
 export function clearOrbStatus(source: string): void {
   sources.delete(source)
 }
 
-export function flashOrbStatus(status: OrbStatus, ttl = 2600): void {
-  clearFlash()
-  flash.value = status
-  flashTimer = window.setTimeout(() => {
-    flash.value = null
-    flashTimer = null
-  }, ttl)
-}
-
 export function useOrbStatus(): {
   status: typeof orbStatus
   set: typeof setOrbStatus
   clear: typeof clearOrbStatus
-  flash: typeof flashOrbStatus
 } {
-  return { status: orbStatus, set: setOrbStatus, clear: clearOrbStatus, flash: flashOrbStatus }
+  return { status: orbStatus, set: setOrbStatus, clear: clearOrbStatus }
 }

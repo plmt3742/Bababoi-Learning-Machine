@@ -93,6 +93,18 @@ const MODES: Record<CursorOrbMode, ModeSpec> = {
   error: { rgb: [176, 78, 66], alpha: 0.125, breath: 0.01, rate: 1.2 },
 }
 
+function modeWave(active: CursorOrbMode, time: number): number {
+  if (active === 'generating') return Math.sin(time * 2)
+  if (active === 'thinking') return Math.sin(time * 1.35)
+  return 0
+}
+
+function modeDepth(active: CursorOrbMode, wave: number): number {
+  if (active === 'generating') return 1 + 0.42 * wave
+  if (active === 'thinking') return 1 + 0.3 * wave
+  return 1
+}
+
 const HOVER_SELECTOR = 'a, button, [role="button"], label, input, textarea, select'
 
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v)
@@ -546,12 +558,7 @@ export function useCursorOrb(
     }
 
     // Deep-to-pale wave while the AI is thinking or writing; otherwise still.
-    const wave =
-      active === 'generating'
-        ? Math.sin(time * 2)
-        : active === 'thinking'
-          ? Math.sin(time * 1.35)
-          : 0
+    const wave = modeWave(active, time)
     let tr = cfg.rgb[0]
     let tg = cfg.rgb[1]
     let tb = cfg.rgb[2]
@@ -626,7 +633,7 @@ export function useCursorOrb(
     const capsules = trackCapsules(rx, ry, rOrb, cardRects, dt)
 
     const intro = Math.min(1, (now - startedAt) / 900)
-    const depthPulse = active === 'generating' ? 1 + 0.42 * wave : active === 'thinking' ? 1 + 0.3 * wave : 1
+    const depthPulse = modeDepth(active, wave)
     const opacity = clamp(
       st.alpha *
         intro *
@@ -843,7 +850,10 @@ export function useCursorOrb(
 
     const intro = Math.min(1, (now - startedAt) / 900)
     const orbOn = pointerOn && st.presence > 0.02
-    const alpha = clamp(st.alpha * intro * st.presence * (1 - shatter), 0, 1)
+    const active = mode()
+    const depthPulse = modeDepth(active, modeWave(active, time))
+    const breathe = 1 + st.breathAmp * 0.8 * Math.sin(st.phase)
+    const alpha = clamp(st.alpha * intro * st.presence * breathe * depthPulse * (1 - shatter), 0, 1)
     const baseAlpha = Math.max(alpha, BODY_ALPHA * intro)
     const cardRects = pointerOn ? collectCardRects(box) : []
     const capsules = pointerOn ? trackCapsules(st.x, st.y, rOrb, cardRects, dt) : []
@@ -1081,6 +1091,11 @@ export function useCursorOrb(
         const outside = x < 0 || y < 0 || x > cw || y > ch
         if (drop.life <= 0 || outside) state.drops.splice(i, 1)
       }
+    }
+
+    if (pointerOn) {
+      stepShards(dt)
+      drawShards(topCtx, st.color)
     }
   }
 
